@@ -129,6 +129,8 @@ from src.sign import (
 from src.usdc import pick_asset, preflight_xlm, ensure_usdc_trustline, required_usdc
 
 
+import utils.transport
+import utils.session
 DEFAULT_BASE_URL = "https://nirium-agent.fly.dev"
 HORIZON_TESTNET = "https://horizon-testnet.stellar.org"
 FRIENDBOT = "https://friendbot.stellar.org"
