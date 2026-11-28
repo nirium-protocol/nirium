@@ -137,4 +137,4 @@ Two earlier ones never made it into this log: [x402#3228](https://github.com/x40
 - `GET /api/nodes` said signals and execute settle on mainnet. They answer 501 there; only `market` charges.
 - Our Restricted Jurisdictions policy (v1.4), the Terms and the disclaimers stated legal conclusions that no lawyer has reviewed, such as "lawful in most of the world".
 
-**What we changed.** /stats, /verify, the example README ([#538](https://github.com/nirium-protocol/nirium/pull/538)) and the policy (v1.5) were corrected and checked live the same day; v1.5 is anchored on mainnet as our own notice. The /docs, Terms, disclaimers and API fixes are merged and go live with the next deploys. The example reviews now compare every hash in a README with its receipt.
+**What we changed.** /stats, /verify, the example README ([#538](https://github.com/nirium-protocol/nirium/pull/538)) and the policy (v1.5) were corrected and checked live the same day; v1.5 is anchored on mainnet as our own notice. The /docs, Terms, disclaimers and API fixes went live on 27 Nov 2026 (policy now v1.6). The example reviews now compare every hash in a README with its receipt.
