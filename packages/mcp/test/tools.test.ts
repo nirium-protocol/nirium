@@ -207,7 +207,7 @@ const TOOL_DEFINITIONS: Record<string, { validArgs: Record<string, unknown>; inv
 };
 
 test('Nirium MCP Server: verifies tool registry completeness', () => {
-    const server = createNiriumMcpServer({ fetchFn: mockAgentApiFetch });
+    const server = createNiriumMcpServer({ treasury: true, fetchFn: mockAgentApiFetch });
     const tools = (server as any)._registeredTools;
 
     const registeredNames = Object.keys(tools);
@@ -222,7 +222,7 @@ test('Nirium MCP Server: verifies tool registry completeness', () => {
 });
 
 test('Nirium MCP Server: checks input schema validation for every tool', () => {
-    const server = createNiriumMcpServer({ fetchFn: mockAgentApiFetch });
+    const server = createNiriumMcpServer({ treasury: true, fetchFn: mockAgentApiFetch });
     const tools = (server as any)._registeredTools;
 
     for (const [toolName, def] of Object.entries(TOOL_DEFINITIONS)) {
@@ -246,6 +246,7 @@ test('Nirium MCP Server: checks input schema validation for every tool', () => {
 
 test('Nirium MCP Server: calls every tool handler with valid input and verifies result shape', async () => {
     const server = createNiriumMcpServer({
+        treasury: true,
         fetchFn: mockAgentApiFetch,
         paidFetch: mockPaidFetch,
         mppFetch: mockPaidFetch,
@@ -270,6 +271,7 @@ test('Nirium MCP Server: calls every tool handler with valid input and verifies 
 test('Nirium MCP Server: calls tools with invalid input and checks clear error instead of throwing', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const server = createNiriumMcpServer({
+        treasury: true,
         fetchFn: mockAgentApiFetch,
         paidFetch: mockPaidFetch,
         mppFetch: mockPaidFetch,
@@ -313,7 +315,7 @@ test('Nirium MCP Server: calls tools with invalid input and checks clear error i
 
 test('Nirium MCP Server: tools that sign or spend refuse without explicit amount limits', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    const server = createNiriumMcpServer({ fetchFn: mockAgentApiFetch });
+    const server = createNiriumMcpServer({ treasury: true, fetchFn: mockAgentApiFetch });
     const client = new Client({ name: 'test-client', version: '1.0.0' });
 
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -355,7 +357,7 @@ test('Nirium MCP Server: tools that sign or spend refuse without explicit amount
 test('Nirium MCP Server: paid tools refuse when wallet/RPC is unset (zero keys)', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     // Default server with zero keys/secrets
-    const server = createNiriumMcpServer({ fetchFn: mockAgentApiFetch, stellarKey: '', rpcUrl: '' });
+    const server = createNiriumMcpServer({ treasury: true, fetchFn: mockAgentApiFetch, stellarKey: '', rpcUrl: '' });
     const client = new Client({ name: 'test-client', version: '1.0.0' });
 
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -388,6 +390,7 @@ test('Nirium MCP Server: paid tools refuse when STELLAR_SECRET_KEY is invalid (s
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     // Server with invalid key that causes signer creation to throw
     const server = createNiriumMcpServer({
+        treasury: true,
         fetchFn: mockAgentApiFetch,
         stellarKey: 'S_INVALID_KEY_NOT_ED25519',
         rpcUrl: 'https://soroban-testnet.stellar.org',
@@ -412,7 +415,7 @@ test('Nirium MCP Server: paid tools refuse when STELLAR_SECRET_KEY is invalid (s
 
 test('Nirium MCP Server: end-to-end client lists all 25 tools over InMemoryTransport', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    const server = createNiriumMcpServer({ fetchFn: mockAgentApiFetch });
+    const server = createNiriumMcpServer({ treasury: true, fetchFn: mockAgentApiFetch });
     const client = new Client({ name: 'test-client', version: '1.0.0' });
 
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -430,4 +433,47 @@ test('Nirium MCP Server: end-to-end client lists all 25 tools over InMemoryTrans
     assert.equal(walletData.paidToolsMpp.length, 2);
 
     await client.close();
+});
+
+const TREASURY_TOOLS = Object.keys(TOOL_DEFINITIONS).filter((n) => n.includes('treasury'));
+
+test('Nirium MCP Server: treasury tools are off by default (14 tools)', async () => {
+    assert.equal(TREASURY_TOOLS.length, 11);
+    const prev = process.env.NIRIUM_MCP_TREASURY;
+    delete process.env.NIRIUM_MCP_TREASURY;
+    try {
+        const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+        const server = createNiriumMcpServer({ fetchFn: mockAgentApiFetch });
+        const client = new Client({ name: 'test-client', version: '1.0.0' });
+        await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+        const names = (await client.listTools()).tools.map((t) => t.name);
+        assert.equal(names.length, 14, `Expected 14 tools without treasury, got ${names.length}`);
+        for (const t of TREASURY_TOOLS) assert.ok(!names.includes(t), `${t} must not load by default`);
+
+        const wallet = JSON.parse((await client.callTool({ name: 'get_wallet_info', arguments: {} })).content[0].text as string);
+        assert.equal(wallet.freeTools.length, 6);
+        assert.equal(wallet.authenticatedTools.length, 2);
+        assert.match(wallet.treasuryTools, /^off/);
+        await client.close();
+    } finally {
+        if (prev !== undefined) process.env.NIRIUM_MCP_TREASURY = prev;
+    }
+});
+
+test('Nirium MCP Server: NIRIUM_MCP_TREASURY=1 turns treasury tools on, on testnet only', () => {
+    const prev = process.env.NIRIUM_MCP_TREASURY;
+    process.env.NIRIUM_MCP_TREASURY = '1';
+    try {
+        const testnet = Object.keys((createNiriumMcpServer({ fetchFn: mockAgentApiFetch }) as any)._registeredTools);
+        assert.equal(testnet.length, 25);
+
+        const mainnet = Object.keys((createNiriumMcpServer({ fetchFn: mockAgentApiFetch, isMainnet: true }) as any)._registeredTools);
+        assert.equal(mainnet.length, 14, 'treasury tools must never load on mainnet');
+
+        const optionWins = Object.keys((createNiriumMcpServer({ fetchFn: mockAgentApiFetch, isMainnet: true, treasury: true }) as any)._registeredTools);
+        assert.equal(optionWins.length, 14, 'treasury: true must not override mainnet');
+    } finally {
+        if (prev === undefined) delete process.env.NIRIUM_MCP_TREASURY; else process.env.NIRIUM_MCP_TREASURY = prev;
+    }
 });

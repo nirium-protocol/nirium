@@ -1,6 +1,6 @@
 # nirium-mcp
 
-Model Context Protocol server for [Nirium](https://nirium.xyz) - lets any MCP-compatible AI (Claude, GPT, Cursor, VS Code Copilot, and others) anchor verifiable receipts to IPFS with Audit Trail, pay x402 endpoints (MPP tools are experimental), read market data and control the treasury loop.
+Model Context Protocol server for [Nirium](https://nirium.xyz) - lets any MCP-compatible AI (Claude, GPT, Cursor, VS Code Copilot, and others) anchor verifiable receipts to IPFS with Audit Trail, pay x402 endpoints (MPP tools are experimental), read Reporting summaries and market data. Treasury tools for DeFindex vaults are off by default and testnet-only (see below).
 
 Every receipt the `anchor_audit_record` tool returns can be re-checked by anyone with `npx nirium-cli verify <cid>` or at [nirium.xyz/verify](https://nirium.xyz/verify). Since 21 Nov 2026 the result also includes `document`, the exact JSON that was pinned: keep it, and `npx nirium-cli cid` shows a saved copy is the original.
 
@@ -57,7 +57,9 @@ No install needed - run directly with `npx`, or add to your MCP client config.
 - `get_mpp_market` - $0.05 USDC - same as `get_premium_market`, MPP-settled
 - Known issue in 0.6.13: both MPP tools go through `@stellar/mpp` 0.7.1, which does not support `@stellar/stellar-sdk` 17 yet, so they are expected to fail. Use `nirium-mcp@0.6.12` for MPP until a fixed `@stellar/mpp` is published. The x402 tools are not affected.
 
-**Treasury - requires `NIRIUM_API_KEY`**
+**Treasury - off by default, testnet only, requires `NIRIUM_API_KEY`**
+
+Since 0.7.0 these eleven tools load only when `NIRIUM_MCP_TREASURY=1` is set, and never with `STELLAR_NETWORK=mainnet`, where the treasury node is paused. Without the variable the server lists 14 tools.
 
 Reading a DeFindex vault is free. Changing one needs the key, and ten of these eleven tools only build an unsigned XDR; you sign it yourself and broadcast it with `submit_treasury_tx`. Only `execute_treasury_rebalance` signs anything, and it does so with Nirium's own key, invite-only while a specific legal question stays open (see below) - everywhere else, Nirium never holds a key that can move your funds.
 
@@ -82,6 +84,7 @@ Reading a DeFindex vault is free. Changing one needs the key, and ten of these e
 | `STELLAR_SECRET_KEY` | For paid tools | Funds x402 and MPP payments |
 | `NIRIUM_API_KEY` | For `start_loop`/`stop_loop` | Agent API key from [nirium.xyz/keys](https://nirium.xyz/keys) |
 | `STELLAR_NETWORK` | No (defaults to `testnet`) | `testnet` or `mainnet` |
+| `NIRIUM_MCP_TREASURY` | No (off by default) | `1` loads the eleven treasury tools, on testnet only |
 | `SOROBAN_RPC_URL` | **Yes on mainnet** | Soroban RPC endpoint. Testnet falls back to the public one; mainnet has no open public RPC, so paid tools stay disabled until you set this. [Providers](https://developers.stellar.org/docs/data/apis/rpc/providers) |
 
 ### A note on anchoring

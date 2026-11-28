@@ -1,0 +1,53 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.nirium-protocol/nirium-mcp",
+  "title": "Nirium",
+  "description": "Verifiable receipts for AI agent payments on Stellar: anchor, verify, x402 paid endpoints",
+  "websiteUrl": "https://nirium.xyz",
+  "repository": {
+    "url": "https://github.com/nirium-protocol/nirium",
+    "source": "github",
+    "subfolder": "packages/mcp"
+  },
+  "version": "0.7.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "nirium-mcp",
+      "version": "0.7.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "AGENT_API_URL",
+          "description": "Nirium agent API base URL, e.g. https://nirium-agent.fly.dev (testnet)",
+          "isRequired": false
+        },
+        {
+          "name": "STELLAR_SECRET_KEY",
+          "description": "Stellar wallet you control, only for paid x402 tools",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "NIRIUM_API_KEY",
+          "description": "Agent API key from nirium.xyz/keys, for authenticated tools",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "STELLAR_NETWORK",
+          "description": "testnet (default) or mainnet",
+          "isRequired": false,
+          "default": "testnet"
+        },
+        {
+          "name": "SOROBAN_RPC_URL",
+          "description": "Soroban RPC endpoint; required for paid tools on mainnet",
+          "isRequired": false
+        }
+      ]
+    }
+  ]
+}
