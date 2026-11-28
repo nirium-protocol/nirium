@@ -2,7 +2,11 @@
 
 All notable changes to the `nirium-mcp` package are documented here.
 
-## Unreleased
+## 0.7.0 - unreleased
+
+- Treasury tools (the eleven DeFindex vault tools) are off by default and testnet-only. Set `NIRIUM_MCP_TREASURY=1` to load them on testnet; they never load with `STELLAR_NETWORK=mainnet`, where the treasury node is paused. Without the variable the server lists 14 tools instead of 25. `createNiriumMcpServer({ treasury: true })` does the same in code, and still never on mainnet. `get_wallet_info` reports the state as `treasuryTools`.
+- `mcpName` in package.json and a `server.json`, to list the server in the MCP Registry as `io.github.nirium-protocol/nirium-mcp`.
+- Package description: receipts, Reporting and x402; treasury is no longer in it.
 
 Known issue in 0.6.13: the `get_mpp_*` tools go through `@stellar/mpp` 0.7.1, which does not support `@stellar/stellar-sdk` 17 yet; the same client fails in `nirium` 0.20.0 with `toEnvelope(...).v1 is not a function` (checked on testnet on 23 Nov 2026). The tools were not re-run on 0.6.13. Use `nirium-mcp@0.6.12` if you need MPP until a fixed `@stellar/mpp` is published. The x402 tools are not affected.
 
