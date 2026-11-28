@@ -10,7 +10,7 @@ Software-only. This server never holds funds - paid tools sign per-request payme
 
 ## Install
 
-No install needed - run directly with `npx`, or add to your MCP client config.
+No install needed - run directly with `npx`, or add to your MCP client config. Also listed in the official MCP Registry as [`io.github.nirium-protocol/nirium-mcp`](https://registry.modelcontextprotocol.io/?q=io.github.nirium-protocol%2Fnirium-mcp).
 
 ## Claude Desktop config
 
