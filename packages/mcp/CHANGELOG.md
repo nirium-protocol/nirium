@@ -2,7 +2,12 @@
 
 All notable changes to the `nirium-mcp` package are documented here.
 
-## 0.7.0 - unreleased
+## 0.8.0 - unreleased
+
+- `anchor_audit_record` takes `sign: true` (and an optional `agentId`): it signs `nirium-audit-v1:<content_sha256>` with `STELLAR_SECRET_KEY`, so the receipt names the declaring key. Off by default, since it publishes that public key. Without the key nothing is anchored; if the node does not confirm the same key in `attestedBy`, the tool returns an error.
+- The tool description now tells the agent to put the context (order or quote id, amount, asset, approver, request served) inside `record`, because `txHash`, `network` and `tag` are outside the hash and the signature.
+
+## 0.7.0 - 2026-11-28
 
 - Treasury tools (the eleven DeFindex vault tools) are off by default and testnet-only. Set `NIRIUM_MCP_TREASURY=1` to load them on testnet; they never load with `STELLAR_NETWORK=mainnet`, where the treasury node is paused. Without the variable the server lists 14 tools instead of 25. `createNiriumMcpServer({ treasury: true })` does the same in code, and still never on mainnet. `get_wallet_info` reports the state as `treasuryTools`.
 - `mcpName` in package.json and a `server.json`, to list the server in the MCP Registry as `io.github.nirium-protocol/nirium-mcp`.
