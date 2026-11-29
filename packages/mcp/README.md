@@ -91,6 +91,16 @@ Reading a DeFindex vault is free. Changing one needs the key, and ten of these e
 
 `anchor_audit_record` is tamper-evident, not tamper-proof: anyone can check later whether the data still matches its CID, but nothing stops someone from changing a copy. The `anchoredAt` time comes from the Nirium node's clock, not from a trusted timestamp. It is not notarization and carries no legal presumption of authenticity.
 
+**Put the context inside the record.** What settles a dispute is what the payment or action was for: the order or quote id, amount, asset, who approved it, the request served. Put that inside `record`. Only what is inside the record is covered by its hash and by the signature; `txHash`, `network` and `tag` are node metadata, outside it.
+
+**Sign it (`sign: true`).** With `sign: true` the tool signs `nirium-audit-v1:<content_sha256>` with the server's `STELLAR_SECRET_KEY`, so the receipt says which key declared it, and `npx nirium-cli verify` shows `SIGNATURE: VALID`. `agentId` adds a label (max 64 characters). It is off by default because it publishes that public key with the receipt. Without `STELLAR_SECRET_KEY` the call anchors nothing and says why, and if the node does not confirm the same key in `attestedBy` the tool returns an error instead of an unsigned receipt.
+
+```json
+{ "record": { "order": "A-12", "amount": "0.05", "asset": "USDC", "approvedBy": "policy-v1" }, "sign": true, "agentId": "my-agent" }
+```
+
+Live check, 29 Nov 2026, testnet: a signed call through the tool anchored [`QmSP1XGuFL2sgULzugG3YjREfegdAjRzaKyTcK5bamkhTe`](https://nirium.xyz/verify?cid=QmSP1XGuFL2sgULzugG3YjREfegdAjRzaKyTcK5bamkhTe); `npx nirium-cli verify` gives `HASH: MATCH`, `SIGNATURE: VALID` and `VERIFICATION PASSED`. A Nirium self-test, not third-party use.
+
 Anchor a **hash** of your data rather than the data itself. Nobody can guarantee that something is deleted from IPFS (anyone with the CID may have kept a copy), so raw personal data could outlive any erasure request.
 
 ## Run from source

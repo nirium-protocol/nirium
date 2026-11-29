@@ -44,6 +44,8 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
+import { createHash } from 'node:crypto';
+import { Keypair } from '@stellar/stellar-sdk';
 import { wrapFetchWithPayment, x402Client } from '@x402/fetch';
 import { ExactStellarScheme } from '@x402/stellar';
 import { createEd25519Signer, STELLAR_TESTNET_CAIP2, DEFAULT_TESTNET_RPC_URL } from '@x402/stellar';
@@ -351,22 +353,61 @@ export function createNiriumMcpServer(options: NiriumMcpOptions = {}): McpServer
         'anchor_audit_record',
         'Anchor evidence to IPFS and get back a CID. Tamper-evident, not tamper-proof: a changed document no longer matches its CID. Not notarization. '
         + 'Pass `hash` (sha-256 hex of your own file/event) or `record` (small JSON object, max 8KB). '
+        + 'Put what the payment or action was for INSIDE `record` (order or quote id, amount, asset, who approved, the request served): '
+        + 'that is what settles a dispute, and only what is inside the record is covered by its hash and by `sign`. '
+        + '`txHash`, `network` and `tag` are node metadata, outside the signature. '
+        + 'Set `sign: true` to sign the record with this server\'s STELLAR_SECRET_KEY, so the receipt says which key declared it '
+        + '(this publishes that public key with the receipt). '
         + 'Anchor hashes rather than raw personal data — nobody can guarantee that something is deleted from IPFS. Free during open beta.',
         {
             hash: z.string().optional().describe('sha-256 hex (64 chars), optionally prefixed "sha-256:"'),
-            record: z.record(z.unknown()).optional().describe('Small JSON object to anchor verbatim (max 8KB)'),
-            txHash: z.string().optional().describe('Related Stellar transaction hash, if any'),
+            record: z.record(z.unknown()).optional().describe('Small JSON object to anchor verbatim (max 8KB). Put the context of the payment or action here, not in txHash or tag'),
+            txHash: z.string().optional().describe('Related Stellar transaction hash, if any. Node metadata: not covered by the signature'),
             network: z.string().optional().describe('Network label to store with the anchor, e.g. mainnet'),
-            tag: z.string().optional().describe('Free-form label to group anchors'),
+            tag: z.string().optional().describe('Free-form label to group anchors. Node metadata: not covered by the signature'),
+            sign: z.boolean().optional().describe('Sign "nirium-audit-v1:<content_sha256>" with STELLAR_SECRET_KEY so the receipt names the declaring key. Off by default'),
+            agentId: z.string().max(64).optional().describe('Label for the signing agent, shown by verifiers (sign only, max 64 chars)'),
         },
         async (args) => {
             if (!args.hash && !args.record)
                 return fail('Provide `hash` (sha-256 of your evidence) or `record` (small JSON object).');
-            return callJson(`${API_URL}/api/audit/log`, {
+            const { sign, agentId, ...body } = args;
+            let signer: string | undefined;
+            if (sign) {
+                if (!STELLAR_KEY)
+                    return fail('`sign: true` needs STELLAR_SECRET_KEY in the server environment. Nothing was anchored.');
+                let kp: Keypair;
+                try {
+                    kp = Keypair.fromSecret(STELLAR_KEY);
+                } catch {
+                    return fail('STELLAR_SECRET_KEY is not a valid Stellar secret key. Nothing was anchored.');
+                }
+                // The node signs over content_sha256: the given hash, or sha-256 of JSON.stringify(record).
+                const contentSha256 = body.hash
+                    ? String(body.hash).replace(/^sha-?256:/i, '').toLowerCase()
+                    : createHash('sha256').update(JSON.stringify(body.record)).digest('hex');
+                // stellar-sdk 17 returns a Uint8Array here, not a Buffer: wrap it before encoding.
+                const signature = Buffer.from(kp.sign(Buffer.from(`nirium-audit-v1:${contentSha256}`, 'utf8'))).toString('base64');
+                signer = kp.publicKey();
+                (body as Record<string, unknown>).agent = { key: signer, signature, ...(agentId ? { id: agentId } : {}) };
+            }
+            const res = await callJson(`${API_URL}/api/audit/log`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', ...authHeaders() },
-                body: JSON.stringify(args),
+                body: JSON.stringify(body),
             }, fetchFn);
+            if (signer && !res.isError) {
+                // A signed request must come back attested by the same key, or the receipt doesn't say what we think.
+                let attestedBy: unknown;
+                try {
+                    attestedBy = JSON.parse(res.content[0].text).attestedBy;
+                } catch {
+                    attestedBy = undefined;
+                }
+                if (attestedBy !== signer)
+                    return fail(`The node did not confirm the signature of ${signer} (attestedBy: ${String(attestedBy)}). Treat this anchor as unsigned.`);
+            }
+            return res;
         },
     );
 
