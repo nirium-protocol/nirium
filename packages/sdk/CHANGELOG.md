@@ -2,12 +2,12 @@
 
 All notable changes to the `nirium` package are documented here.
 
-## Unreleased
+## 0.21.0 - 2026-11-29
 
 - `anchorAuditRecord()` takes `signer` (a Stellar Keypair or anything with `publicKey()` and `sign()`) and `signerId`: it signs `nirium-audit-v1:<content_sha256>` locally, sends only the public key and the signature, and throws if the node does not confirm the key in `attestedBy`. New exports `auditContentSha256()` and `attestAuditRecord()` for signing elsewhere. Works with stellar-sdk 17, whose `Keypair.sign()` returns a `Uint8Array`.
 - Docs for `record`, `txHash` and `tag`: the context of a payment goes inside `record`; `txHash`, `network` and `tag` are node metadata outside the hash and the signature.
 
-Known issue in 0.20.0: the MPP Charge client (`initMpp()` / `mppFetch()`) fails with `TypeError: prepared.toEnvelope(...).v1 is not a function`. It comes from `@stellar/mpp` 0.7.1, the latest release on npm, which still targets `@stellar/stellar-sdk` 15/16; upstream already moved to 17 on main (stellar/stellar-mpp-sdk#99, #102) but has not published it. x402, Audit Trail and Reporting are not affected. Until a fixed `@stellar/mpp` ships, use `nirium@0.19.8` with `@stellar/stellar-sdk@16` for MPP. Checked on testnet on 23 Nov 2026 (our own test payments, not usage): 0.20.0 + stellar-sdk 17.4.0 failed on MPP and paid over x402 (`85b41e0bade9bf5fc7656c12e50be1a67b7c593ae3c1ad0b6223cd8f84ca5e95`); 0.19.8 + stellar-sdk 16.4.1 paid over MPP (`4495861d68c78baae41f969ead2b0d8b79cfdf34055f7f908cb8beecdfcebecb`).
+Known issue in 0.20.0 and 0.21.0: the MPP Charge client (`initMpp()` / `mppFetch()`) fails with `TypeError: prepared.toEnvelope(...).v1 is not a function`. It comes from `@stellar/mpp` 0.7.1, the latest release on npm, which still targets `@stellar/stellar-sdk` 15/16; upstream already moved to 17 on main (stellar/stellar-mpp-sdk#99, #102) but has not published it. x402, Audit Trail and Reporting are not affected. Until a fixed `@stellar/mpp` ships, use `nirium@0.19.8` with `@stellar/stellar-sdk@16` for MPP. Checked on testnet on 23 Nov 2026 (our own test payments, not usage): 0.20.0 + stellar-sdk 17.4.0 failed on MPP and paid over x402 (`85b41e0bade9bf5fc7656c12e50be1a67b7c593ae3c1ad0b6223cd8f84ca5e95`); 0.19.8 + stellar-sdk 16.4.1 paid over MPP (`4495861d68c78baae41f969ead2b0d8b79cfdf34055f7f908cb8beecdfcebecb`).
 
 ## 0.20.0 - 2026-11-23
 
