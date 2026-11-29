@@ -60,22 +60,34 @@ Anchor a **hash** rather than the data itself: nobody can guarantee that somethi
 
 ### Signed receipts: prove who declared it
 
-The CID proves the fact was not altered. Add `agent` and it also proves which key declared it: your agent signs `nirium-audit-v1:<sha256>` with its own Stellar key, locally. Only the signature and the public key are sent; an invalid signature is rejected with `400` and nothing is anchored.
+The CID proves the fact was not altered. Sign it and it also proves which key declared it: `nirium-audit-v1:<content_sha256>`, signed locally with your own Stellar key. Only the signature and the public key are sent; an invalid signature is rejected with `400` and nothing is anchored.
+
+Pass `signer` and the SDK does the signing, and throws if the node does not confirm the same key in `attestedBy`:
 
 ```typescript
 import { Keypair } from '@stellar/stellar-sdk';
 
-const kp = Keypair.fromSecret(process.env.AGENT_SECRET!);
-const hash = '...';   // 64-hex sha-256 of your evidence
-const signature = Buffer.from(kp.sign(Buffer.from(`nirium-audit-v1:${hash}`))).toString('base64');
-
 const anchor = await agent.anchorAuditRecord({
-  hash,
-  tag: 'invoice-batch-jul',
-  agent: { key: kp.publicKey(), signature },
+  // What the payment or action was for goes INSIDE the record.
+  record: { order: 'A-12', amount: '0.05', asset: 'USDC', approvedBy: 'policy-v1' },
+  signer: Keypair.fromSecret(process.env.AGENT_SECRET!),
+  signerId: 'my-agent',
 });
 console.log(anchor.cid, anchor.attestedBy);
 ```
+
+**Put the context inside `record`.** Only the record (or the `hash` you give) is covered by `content_sha256` and by the signature. `txHash`, `network` and `tag` are node metadata, outside both, so an order id or a quote next to them proves nothing.
+
+To sign somewhere else (a hardware key, another service), use `auditContentSha256()` and `attestAuditRecord()`, then pass the result as `agent`:
+
+```typescript
+import { attestAuditRecord } from 'nirium';
+
+const agentAttestation = attestAuditRecord({ hash }, kp, 'my-agent');   // hash or record
+await agent.anchorAuditRecord({ hash, agent: agentAttestation });
+```
+
+Live check, 29 Nov 2026, testnet: `signer` with a fresh key anchored [`QmbSMzGr5YofShb4pzPp43bnfMzgED5CMxivtELa6VaY2C`](https://nirium.xyz/verify?cid=QmbSMzGr5YofShb4pzPp43bnfMzgED5CMxivtELa6VaY2C); `npx nirium-cli verify` gives `HASH: MATCH`, `SIGNATURE: VALID` (agent id `sdk-selftest`) and `VERIFICATION PASSED`. A Nirium self-test, not third-party use.
 
 ### Keep your own copy
 
