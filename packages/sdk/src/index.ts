@@ -356,10 +356,16 @@ export interface AgentAttestationInput {
 export interface AuditAnchorOptions {
     /** sha-256 hex (64 chars) of your evidence. Provide this or `record`. */
     hash?: string;
-    /** Small JSON object (max 8KB) anchored verbatim. Anchor hashes, not personal data. */
+    /**
+     * Small JSON object (max 8KB) anchored verbatim. Anchor hashes, not personal data.
+     * Put what the payment or action was for here (order or quote id, amount, asset,
+     * approver, request served): only the record is covered by its hash and the signature.
+     */
     record?: Record<string, unknown>;
+    /** Node metadata, outside the hash and the signature. Bind what matters inside `record`. */
     txHash?: string;
     network?: string;
+    /** Node metadata, outside the hash and the signature. */
     tag?: string;
     /**
      * Attests *who* produced the evidence. The CID alone proves the fact wasn't
@@ -367,6 +373,45 @@ export interface AuditAnchorOptions {
      * rejected with 400 — nothing is anchored.
      */
     agent?: AgentAttestationInput;
+    /**
+     * Sign for you: a Stellar Keypair (or anything with publicKey() and sign()).
+     * Builds `agent` with attestAuditRecord(), sends only the public key and the
+     * signature, and throws if the node does not confirm the key in `attestedBy`.
+     * Ignored when `agent` is given.
+     */
+    signer?: AuditSigner;
+    /** Label for the signer (max 64 chars), used with `signer`. */
+    signerId?: string;
+}
+
+/** What attestAuditRecord() needs: a Stellar Keypair fits. */
+export interface AuditSigner {
+    publicKey(): string;
+    sign(data: Buffer): Uint8Array;
+}
+
+/**
+ * The `content_sha256` the node computes: the normalized `hash` if given,
+ * otherwise sha-256 of `JSON.stringify(record)`.
+ */
+export function auditContentSha256(input: Pick<AuditAnchorOptions, 'hash' | 'record'>): string {
+    if (typeof input.hash === 'string') return input.hash.replace(/^sha-?256:/i, '').toLowerCase();
+    if (input.record && typeof input.record === 'object') {
+        return createHash('sha256').update(JSON.stringify(input.record)).digest('hex');
+    }
+    throw new Error('auditContentSha256: provide `hash` or `record`');
+}
+
+/** Sign `nirium-audit-v1:<content_sha256>`, the statement the node verifies. */
+export function attestAuditRecord(
+    input: Pick<AuditAnchorOptions, 'hash' | 'record'>,
+    signer: AuditSigner,
+    id?: string,
+): AgentAttestationInput {
+    const statement = `nirium-audit-v1:${auditContentSha256(input)}`;
+    // stellar-sdk 17 returns a Uint8Array, older versions a Buffer: normalize before encoding.
+    const signature = Buffer.from(signer.sign(Buffer.from(statement, 'utf8'))).toString('base64');
+    return { key: signer.publicKey(), signature, ...(id ? { id } : {}) };
 }
 
 export interface AuditAnchor {
@@ -978,9 +1023,16 @@ export class Agent {
      * outlive any erasure request.
      */
     async anchorAuditRecord(options: AuditAnchorOptions): Promise<AuditAnchor> {
+        const { signer, signerId, ...body } = options;
+        const agent = body.agent ?? (signer ? attestAuditRecord(body, signer, signerId) : undefined);
+        if (agent) body.agent = agent;
         const res = await this.request<AuditAnchor & { content_sha256?: unknown }>(
-            'POST', '/api/audit/log', options as unknown as Record<string, unknown>,
+            'POST', '/api/audit/log', body as unknown as Record<string, unknown>,
         );
+        // When we signed, the node must confirm the same key, or the receipt doesn't say what we think.
+        if (signer && !options.agent && res?.attestedBy !== agent?.key) {
+            throw new Error(`audit/log did not confirm the signature of ${agent?.key} (attestedBy: ${String(res?.attestedBy)})`);
+        }
         // The node answers with `content_sha256`; expose it as the typed `contentSha256` too.
         if (res && typeof res === 'object' && typeof res.contentSha256 !== 'string' && typeof res.content_sha256 === 'string') {
             return { ...res, contentSha256: res.content_sha256 };
