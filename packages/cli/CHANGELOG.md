@@ -4,6 +4,8 @@ All notable changes to the `nirium-cli` package are documented here.
 
 ## Unreleased
 
+- `nirium anchor --help`: `--record` says the context of a payment goes inside the record; `--tx` and `--tag` say they are node metadata, not covered by the hash or by `--sign`. No behavior change.
+
 ## 3.2.8 - 2026-11-23
 
 Depends on `nirium` ^0.20.0, which moved to `@stellar/stellar-sdk` 17 for Protocol 30. The CLI now installs one stellar-sdk copy (17.4.0) instead of 16.4.1 alongside 17.4.0. No command or output change.
