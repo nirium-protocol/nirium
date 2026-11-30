@@ -1744,7 +1744,15 @@ async function fetchAndVerifyCid(cid, gateways = 'https://gateway.pinata.cloud',
                     break; // a real error from this gateway - try the next one, not more retries here
                 }
                 const doc = await res.json();
-                return { ...verifyAuditDocument(doc, cid, opts), gateway: gatewayUrl, attempts: [...attempts, { gateway: gatewayUrl, attempt, status: 200 }] };
+                const verified = { ...verifyAuditDocument(doc, cid, opts), gateway: gatewayUrl, attempts: [...attempts, { gateway: gatewayUrl, attempt, status: 200 }] };
+                Object.defineProperty(verified, VERIFY_RECEIPT_META, {
+                    value: {
+                        tag: normalizeOptionalString(doc?.tag),
+                        anchoredAt: normalizeOptionalString(doc?.anchoredAt),
+                    },
+                    enumerable: false,
+                });
+                return verified;
             } catch (err) {
                 attempts.push({ gateway: gatewayUrl, attempt, error: err?.message || String(err) });
                 break; // network-level failure (unreachable, timeout) - try the next gateway
@@ -1768,10 +1776,21 @@ async function fetchAndVerifyCid(cid, gateways = 'https://gateway.pinata.cloud',
     };
 }
 
+const VERIFY_RECEIPT_META = Symbol('verifyReceiptMeta');
+
+function normalizeOptionalString(value) {
+    if (typeof value !== 'string') return undefined;
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+}
+
 function formatVerifyOutput(result) {
+    const meta = result?.[VERIFY_RECEIPT_META];
     const lines = [];
     lines.push(`🔍 Nirium Audit Verifier`);
     if (result.cid) lines.push(`CID:            ${result.cid}`);
+    if (meta?.tag) lines.push(`Tag:            ${meta.tag}`);
+    if (meta?.anchoredAt) lines.push(`Anchored at:    ${meta.anchoredAt} (anchoring node's clock, not a ledger time)`);
     lines.push(`--------------------------------------------------`);
 
     // The document was never fetched at all (every gateway failed), so
