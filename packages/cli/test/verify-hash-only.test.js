@@ -218,3 +218,47 @@ test('hash-only, --hash differs: shows the anchored hash and yours', async () =>
     assert.ok(line);
     assert.ok(line.includes(`Anchored: ${HASH}, Yours (--hash/--evidence): ${other}`), line);
 });
+
+test('human output prints Tag and Anchored at when present and leaves --json unchanged', async () => {
+    const res = await verifyHuman('mainnet-QmZDVSxE');
+    assert.equal(res.code, 0, res.out);
+    assert.ok(res.out.includes('Tag:            x-demo'), res.out);
+    assert.ok(
+        res.out.includes("Anchored at:    2026-10-13T20:45:56.631Z (anchoring node's clock, not a ledger time)"),
+        res.out
+    );
+
+    const jsonRes = await verifyHuman('mainnet-QmZDVSxE', '--json');
+    assert.equal(jsonRes.code, 0);
+    const parsed = JSON.parse(jsonRes.out);
+    assert.equal('tag' in parsed, false);
+    assert.equal('anchoredAt' in parsed, false);
+});
+
+test('human output omits Tag and Anchored at when absent from the document', async () => {
+    const { default: http } = await import('node:http');
+    const { readFileSync } = await import('node:fs');
+    const fixture = JSON.parse(readFileSync(new URL('./fixtures/verify/record.json', import.meta.url), 'utf8'));
+    delete fixture.tag;
+    delete fixture.anchoredAt;
+
+    const srv = http.createServer((_req, res) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify(fixture));
+    });
+    await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
+    const localGateway = `http://127.0.0.1:${srv.address().port}`;
+    try {
+        const res = await new Promise((resolve) => {
+            const child = spawn(process.execPath, [cli, 'verify', 'record-without-meta', '--gateway', localGateway]);
+            let out = '';
+            child.stdout.on('data', (d) => { out += d; });
+            child.on('close', (code) => resolve({ code, out }));
+        });
+        assert.equal(res.code, 0, res.out);
+        assert.equal(res.out.includes('Tag:'), false, res.out);
+        assert.equal(res.out.includes('Anchored at:'), false, res.out);
+    } finally {
+        await new Promise((resolve) => srv.close(resolve));
+    }
+});
