@@ -63,5 +63,11 @@
     "claude",
     "model-context-protocol"
   ],
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "overrides": {
+    "cross-spawn": "^7.1.2",
+    "viem": {
+      "ws": "^8.23.1"
+    }
+  }
 }
