@@ -11,6 +11,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { cidV0 } from './helpers/cid.js';
 
 const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cli = path.join(cliRoot, 'bin/nirium.js');
@@ -18,18 +19,27 @@ const fixtures = path.join(cliRoot, 'test/fixtures/verify');
 const HASH = 'f3889ed882a1ef2205d42c33d5940268263b100ee51b474cfb28c19a433a2565';
 const MAINNET_HASH = '3f15aaabd2177199e01e442b67a573d7eef74ad259121768e0195049a75d7f0e';
 
+// Fixtures are served under the CIDv0 of their exact bytes, as a real gateway would.
+const fixtureCid = new Map();
+const byCid = new Map();
+for (const f of fs.readdirSync(fixtures).filter((x) => x.endsWith('.json'))) {
+    const bytes = fs.readFileSync(path.join(fixtures, f));
+    const cid = cidV0(bytes);
+    fixtureCid.set(f.replace(/\.json$/, ''), cid);
+    byCid.set(cid, bytes);
+}
+
 let server;
 let gateway;
 
 test.before(async () => {
     server = http.createServer((req, res) => {
-        const name = decodeURIComponent(req.url.replace(/^\/ipfs\//, ''));
-        const file = path.join(fixtures, `${name}.json`);
-        if (!/^[\w.-]+$/.test(name) || !fs.existsSync(file)) {
+        const bytes = byCid.get(decodeURIComponent(req.url.replace(/^\/ipfs\//, '')));
+        if (!bytes) {
             res.writeHead(404).end();
             return;
         }
-        res.writeHead(200, { 'content-type': 'application/json' }).end(fs.readFileSync(file));
+        res.writeHead(200, { 'content-type': 'application/json' }).end(bytes);
     });
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
     gateway = `http://127.0.0.1:${server.address().port}`;
@@ -39,7 +49,7 @@ test.after(() => server.close());
 
 function verify(fixture, ...extra) {
     return new Promise((resolve) => {
-        const child = spawn(process.execPath, [cli, 'verify', fixture, '--gateway', gateway, '--json', ...extra], { stdio: ['ignore', 'pipe', 'pipe'] });
+        const child = spawn(process.execPath, [cli, 'verify', fixtureCid.get(fixture) ?? fixture, '--gateway', gateway, '--json', ...extra], { stdio: ['ignore', 'pipe', 'pipe'] });
         let stdout = '';
         let stderr = '';
         child.stdout.on('data', (d) => { stdout += d; });
@@ -114,13 +124,53 @@ test('hash-only, tampered content_sha256 breaks the signature', async () => {
     assert.equal(r.json.signatureStatus, 'invalid');
 });
 
-test('hash-only, unsigned: signature absent, still not a mismatch', async () => {
-    const r = await verify('hash-only-unsigned', '--hash', HASH);
+test('hash-only, unsigned: signature absent, still not a mismatch (passes only with --allow-unsigned)', async () => {
+    const r = await verify('hash-only-unsigned', '--hash', HASH, '--allow-unsigned');
     assert.equal(r.code, 0, r.stdout + r.stderr);
     assert.equal(r.json.hashStatus, 'match');
     assert.equal(r.json.signatureStatus, 'absent');
     assert.equal(r.json.ok, true);
     assert.equal(r.json.verified, true);
+
+    // 4.0.0: by default the same receipt is not verified, and the hash is still a match.
+    const strict = await verify('hash-only-unsigned', '--hash', HASH);
+    assert.equal(strict.code, 1);
+    assert.equal(strict.json.hashStatus, 'match');
+    assert.match(strict.json.error, /integrity only/);
+});
+
+test('a gateway serving other bytes under the CID is rejected, and the next gateway is used', async () => {
+    const evil = http.createServer((req, res) => {
+        res.writeHead(200, { 'content-type': 'application/json' }).end(fs.readFileSync(path.join(fixtures, 'hash-only-unsigned.json')));
+    });
+    await new Promise((resolve) => evil.listen(0, '127.0.0.1', resolve));
+    const evilUrl = `http://127.0.0.1:${evil.address().port}`;
+    const runJson = (args) => new Promise((resolve) => {
+        const child = spawn(process.execPath, [cli, 'verify', ...args, '--json'], { stdio: ['ignore', 'pipe', 'pipe'] });
+        let out = '';
+        child.stdout.on('data', (d) => { out += d; });
+        child.on('close', (code) => resolve({ code, json: JSON.parse(out) }));
+    });
+    try {
+        const cid = fixtureCid.get('hash-only-base64');
+        const only = await runJson([cid, '--gateway', evilUrl, '--retries', '2']);
+        assert.equal(only.code, 1);
+        assert.equal(only.json.availability, 'cid_mismatch');
+        assert.equal(only.json.attempts.length, 1); // wrong bytes are not retried
+
+        const fallback = await runJson([cid, '--gateway', evilUrl, '--gateway', gateway]);
+        assert.equal(fallback.code, 0);
+        assert.equal(fallback.json.cidMatch, true);
+        assert.equal(fallback.json.gateway, gateway);
+    } finally {
+        evil.close();
+    }
+});
+
+test('a CID that is not CIDv0 is refused', async () => {
+    const r = await verify('bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy');
+    assert.equal(r.code, 1);
+    assert.equal(r.json.availability, 'invalid_cid');
 });
 
 test('hash-only, unsigned, no --hash: nothing was actually checked, so this is not a pass (#149)', async () => {
@@ -134,7 +184,7 @@ test('hash-only, unsigned, no --hash: nothing was actually checked, so this is n
 
 test('human output says NOTHING VERIFIED, not VERIFICATION PASSED, when both checks are skipped (#149)', async () => {
     const r = await new Promise((resolve) => {
-        const child = spawn(process.execPath, [cli, 'verify', 'hash-only-unsigned', '--gateway', gateway]);
+        const child = spawn(process.execPath, [cli, 'verify', fixtureCid.get('hash-only-unsigned'), '--gateway', gateway]);
         let out = '';
         child.stdout.on('data', (d) => { out += d; });
         child.on('close', (code) => resolve({ code, out }));
@@ -168,7 +218,7 @@ test('real mainnet hash-only anchor QmZDVSxE… verifies', async () => {
 
 test('human output says NOT CHECKED, not MISMATCH, for hash-only without --hash', async () => {
     const r = await new Promise((resolve) => {
-        const child = spawn(process.execPath, [cli, 'verify', 'hash-only-base64', '--gateway', gateway]);
+        const child = spawn(process.execPath, [cli, 'verify', fixtureCid.get('hash-only-base64'), '--gateway', gateway]);
         let out = '';
         child.stdout.on('data', (d) => { out += d; });
         child.on('close', (code) => resolve({ code, out }));
@@ -181,7 +231,7 @@ test('human output says NOT CHECKED, not MISMATCH, for hash-only without --hash'
 
 function verifyHuman(fixture, ...extra) {
     return new Promise((resolve) => {
-        const child = spawn(process.execPath, [cli, 'verify', fixture, '--gateway', gateway, ...extra]);
+        const child = spawn(process.execPath, [cli, 'verify', fixtureCid.get(fixture) ?? fixture, '--gateway', gateway, ...extra]);
         let out = '';
         child.stdout.on('data', (d) => { out += d; });
         child.on('close', (code) => resolve({ code, out }));

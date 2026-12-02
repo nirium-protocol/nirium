@@ -131,7 +131,8 @@ nirium verify <cid> --gateway https://gateway.pinata.cloud --gateway https://ipf
 | `--json` | machine-readable result | off |
 | `--hash <hex>` | expected evidence hash for a hash-only anchor (`sha-256:` prefix optional) | none |
 | `--evidence <file>` | file whose SHA-256 is compared with the anchored hash | none |
-| `--require-signature` | fail unless the document has a valid agent signature | off |
+| `--allow-unsigned` | accept a document with no agent signature on its hash alone (integrity only) | off |
+| `--require-signature` | fail unless the document has a valid agent signature (the default since 4.0.0, kept for existing scripts) | on |
 
 If every gateway comes back 404 after exhausting retries, that's
 reported as **NOT YET AVAILABLE** (`availability: "not_yet_available"`
@@ -147,12 +148,18 @@ of the two checks actually ran and succeeded, a matching `--hash`/
 was verified, so `verify` prints `NOTHING VERIFIED`, exits non-zero, and
 sets `verified: false` in `--json`, instead of reporting a pass.
 
-An unsigned record still passes on its recomputed hash, with the
-signature reported as ABSENT. That also means someone can change a
-record, re-hash it and drop the signature, and it still passes. If you
-only trust receipts your agents signed, add `--require-signature`: an
-unsigned document then fails with a "Signature required" error. Same
-rule as the `require-signature` input of the verify-audit-cid Action.
+Since 4.0.0 an unsigned document fails by default ("Not signed ...
+integrity only"): its hash proves the content did not change, not who
+declared it, and someone could change a record, re-hash it and drop the
+signature. Pass `--allow-unsigned` to accept unsigned receipts on their
+hash alone. Same rule as the `require-signature` input of the
+verify-audit-cid Action.
+
+`verify` also recomputes the CID from the bytes each gateway serves and
+only reads a document whose bytes match it (`cidMatch` in `--json`), so a
+gateway cannot hand it a different document. A gateway that serves
+anything else is skipped; if none matches, it fails with
+`availability: "cid_mismatch"`.
 
 ## Charge for your API in five minutes
 

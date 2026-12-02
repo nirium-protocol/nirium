@@ -2,7 +2,13 @@
 
 All notable changes to the `nirium-cli` package are documented here.
 
-## Unreleased
+## 4.0.0 - unreleased
+
+**Breaking:** `nirium verify` requires a valid agent signature by default. An unsigned receipt only proves its bytes match its hash (integrity), not who declared it, and a record changed, re-hashed and stripped of its signature also matches its hash. It now fails with "Not signed ... integrity only". Pass `--allow-unsigned` to accept it on its hash, as before. `--require-signature` still works (it is now the default); using it together with `--allow-unsigned` is refused. Same rule as the verify-audit-cid Action since nirium#569.
+
+`nirium verify` no longer trusts the gateway: it recomputes the CIDv0 from the bytes each gateway serves (the same check as `nirium cid`) and only reads a document whose bytes match. A gateway serving anything else is skipped without retrying it, `--json` reports `cidMatch`, and when no gateway matches it fails with `availability: "cid_mismatch"`. Only `Qm...` CIDs, the kind Audit Trail returns, are accepted (`availability: "invalid_cid"` otherwise). Same check as the Action since nirium#568.
+
+Both found by the PULS3 team in their Nirium spike (Zer0-Knowledge-Hack/puls3#274).
 
 - `nirium anchor --help`: `--record` says the context of a payment goes inside the record; `--tx` and `--tag` say they are node metadata, not covered by the hash or by `--sign`. No behavior change.
 

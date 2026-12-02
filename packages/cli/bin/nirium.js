@@ -179,7 +179,8 @@ program
     .option('--json', 'Output result as JSON')
     .option('--hash <hex>', 'Expected sha-256 of the evidence (hex, optional sha-256: prefix), for hash-only anchors')
     .option('--evidence <file>', 'Original evidence file; its sha-256 is compared with the anchored hash')
-    .option('--require-signature', 'Fail unless the document carries a valid agent signature (an unsigned record otherwise passes on its hash alone)')
+    .option('--allow-unsigned', 'Accept a document with no agent signature on its hash alone (integrity only: it does not say who declared it)')
+    .option('--require-signature', 'Default since 4.0.0 (kept so existing scripts keep working): fail unless the document carries a valid agent signature')
     .description('Independently verify IPFS audit document content hash & agent ed25519 signature')
     .action(async (cid, options) => {
         let expectedHash;
@@ -204,7 +205,11 @@ program
         }
 
         const gateways = options.gateway.length > 0 ? options.gateway : DEFAULT_GATEWAYS;
-        const result = await fetchAndVerifyCid(cid, gateways, globalThis.fetch, { expectedHash, requireSignature: !!options.requireSignature, retries, timeoutMs });
+        if (options.allowUnsigned && options.requireSignature) {
+            console.error('❌ Use either --allow-unsigned or --require-signature, not both');
+            process.exit(1);
+        }
+        const result = await fetchAndVerifyCid(cid, gateways, globalThis.fetch, { expectedHash, requireSignature: !options.allowUnsigned, retries, timeoutMs });
         if (options.json) {
             console.log(JSON.stringify(result, null, 2));
         } else {
@@ -1655,7 +1660,10 @@ function verifyEd25519Signature(pubKeyGAddress, statement, signature) {
     }
 }
 
-function verifyAuditDocument(doc, cid, { expectedHash, requireSignature } = {}) {
+// requireSignature defaults to true since 4.0.0 (same as the Action's
+// require-signature, nirium#569): an unsigned receipt only proves its bytes
+// match its hash, not who declared it. --allow-unsigned turns it off.
+function verifyAuditDocument(doc, cid, { expectedHash, requireSignature = true } = {}) {
     const fail = (error) => ({ ok: false, verified: false, cid, hashMatch: false, hashStatus: 'mismatch', expectedHash: '', computedHash: '', signatureStatus: 'absent', error });
     if (!doc || typeof doc !== 'object') return fail('Invalid audit document format');
     const anchoredHash = typeof doc.content_sha256 === 'string' ? doc.content_sha256.toLowerCase() : '';
@@ -1703,14 +1711,14 @@ function verifyAuditDocument(doc, cid, { expectedHash, requireSignature } = {}) 
     // signature absent), which is not the same as the evidence being verified.
     const anyFailed = hashStatus === 'mismatch' || signatureStatus === 'invalid';
     const anyPassed = hashStatus === 'match' || signatureStatus === 'valid';
-    // --require-signature (opt-in, same as the Action's require-signature
-    // input): an unsigned record otherwise passes on its hash alone, which also
-    // means a record changed, re-hashed and stripped of its signature passes.
+    // Unsigned: with --allow-unsigned a record passes on its hash alone, which
+    // also means a record changed, re-hashed and stripped of its signature
+    // passes. By default it does not.
     const signatureMissing = !!requireSignature && signatureStatus === 'absent';
     const ok = !anyFailed && anyPassed && !signatureMissing;
     return {
         ok, verified: ok, cid, mode, hashMatch: hashStatus === 'match', hashStatus, expectedHash: anchoredHash, computedHash, providedHash: expectedHash || '', signatureStatus, signatureScheme, signerKey, statement, declaredStatement, agentId,
-        ...(signatureMissing && !anyFailed ? { error: 'Signature required (--require-signature), but this document has no agent signature.' } : {}),
+        ...(signatureMissing && !anyFailed && anyPassed ? { error: 'Not signed: the content matches its hash (integrity only), but no agent signature says who declared it. Pass --allow-unsigned to accept unsigned receipts.' } : {}),
     };
 }
 
@@ -1728,6 +1736,18 @@ async function fetchAndVerifyCid(cid, gateways = 'https://gateway.pinata.cloud',
     const sleep = opts.sleepFn || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     const BACKOFF_MS = 300;
 
+    // The gateway is not trusted to serve the bytes of the CID it was asked
+    // for: the CID is recomputed from the served bytes (cidV0OfSmallFile, the
+    // same check as `nirium cid`). Audit Trail returns CIDv0 (Qm...) only.
+    if (!/^Qm[1-9A-HJ-NP-Za-km-z]{44}$/.test(String(cid))) {
+        return {
+            ok: false, verified: false, cid, hashMatch: false, expectedHash: '', computedHash: '', signatureStatus: 'absent',
+            availability: 'invalid_cid',
+            error: 'Only CIDv0 (Qm...) CIDs, as the Audit Trail node returns them, can be checked against the served bytes',
+            attempts: [],
+        };
+    }
+
     const attempts = [];
     for (const gatewayUrl of list) {
         const url = `${gatewayUrl.replace(/\/$/, '')}/ipfs/${cid}`;
@@ -1743,8 +1763,20 @@ async function fetchAndVerifyCid(cid, gateways = 'https://gateway.pinata.cloud',
                     attempts.push({ gateway: gatewayUrl, attempt, status: res.status });
                     break; // a real error from this gateway - try the next one, not more retries here
                 }
-                const doc = await res.json();
-                return { ...verifyAuditDocument(doc, cid, opts), gateway: gatewayUrl, attempts: [...attempts, { gateway: gatewayUrl, attempt, status: 200 }] };
+                const bytes = Buffer.from(await res.arrayBuffer());
+                let served;
+                try {
+                    served = cidV0OfSmallFile(bytes);
+                } catch (err) {
+                    served = `unreadable (${err?.message || err})`;
+                }
+                if (served !== cid) {
+                    // Wrong bytes will not become right on a retry: next gateway.
+                    attempts.push({ gateway: gatewayUrl, attempt, status: 200, cidMismatch: true, error: `served bytes do not match the CID (they hash to ${served})` });
+                    break;
+                }
+                const doc = JSON.parse(bytes.toString('utf8'));
+                return { ...verifyAuditDocument(doc, cid, opts), cidMatch: true, gateway: gatewayUrl, attempts: [...attempts, { gateway: gatewayUrl, attempt, status: 200 }] };
             } catch (err) {
                 attempts.push({ gateway: gatewayUrl, attempt, error: err?.message || String(err) });
                 break; // network-level failure (unreachable, timeout) - try the next gateway
@@ -1758,12 +1790,15 @@ async function fetchAndVerifyCid(cid, gateways = 'https://gateway.pinata.cloud',
     // which this reports distinctly so a caller doesn't read "not found
     // anywhere" as "the hash doesn't match" (it was never fetched at all).
     const allNotFound = attempts.length > 0 && attempts.every((a) => a.status === 404);
+    const cidMismatch = attempts.some((a) => a.cidMismatch);
     return {
-        ok: false, verified: false, cid, hashMatch: false, expectedHash: '', computedHash: '', signatureStatus: 'absent',
-        availability: allNotFound ? 'not_yet_available' : 'gateway_error',
+        ok: false, verified: false, cid, cidMatch: false, hashMatch: false, expectedHash: '', computedHash: '', signatureStatus: 'absent',
+        availability: allNotFound ? 'not_yet_available' : cidMismatch ? 'cid_mismatch' : 'gateway_error',
         error: allNotFound
             ? `CID not found on ${list.length} gateway(s) after ${retries} retr${retries === 1 ? 'y' : 'ies'} each - it may not be propagated yet, not necessarily wrong`
-            : `Could not fetch the CID from any of ${list.length} gateway(s) - see attempts for each failure`,
+            : cidMismatch
+                ? `No gateway served bytes that match the CID - a gateway served different content; see attempts`
+                : `Could not fetch the CID from any of ${list.length} gateway(s) - see attempts for each failure`,
         attempts,
     };
 }
@@ -1782,7 +1817,9 @@ function formatVerifyOutput(result) {
     if (result.hashStatus === undefined && result.error) {
         lines.push(result.availability === 'not_yet_available'
             ? `ℹ NOT YET AVAILABLE: ${result.error}`
-            : `❌ GATEWAY ERROR:     ${result.error}`);
+            : result.availability === 'cid_mismatch' || result.availability === 'invalid_cid'
+                ? `❌ CID:              ${result.error}`
+                : `❌ GATEWAY ERROR:     ${result.error}`);
         if (Array.isArray(result.attempts) && result.attempts.length > 0) {
             lines.push(`--------------------------------------------------`);
             lines.push('Attempts:');
@@ -1793,10 +1830,15 @@ function formatVerifyOutput(result) {
         lines.push(`--------------------------------------------------`);
         lines.push(result.availability === 'not_yet_available'
             ? `❌ NOT YET AVAILABLE (not a hash mismatch - try again shortly, or add --gateway for another source)`
-            : `❌ VERIFICATION FAILED (could not reach the content, not a hash mismatch)`);
+            : result.availability === 'cid_mismatch'
+                ? `❌ VERIFICATION FAILED (a gateway served content that is not this CID)`
+                : result.availability === 'invalid_cid'
+                    ? `❌ VERIFICATION FAILED (not a CIDv0)`
+                    : `❌ VERIFICATION FAILED (could not reach the content, not a hash mismatch)`);
         return lines.join('\n');
     }
 
+    if (result.cidMatch) lines.push(`✔ CID:         MATCH (recomputed from the bytes served by ${result.gateway})`);
     if (result.hashStatus === 'unchecked') {
         lines.push(`ℹ HASH:        NOT CHECKED (hash-only anchor: ${result.expectedHash.slice(0, 16)}...)`);
         lines.push(`   Pass --hash <hex> or --evidence <file> to compare it with your original evidence.`);
