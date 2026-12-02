@@ -2,7 +2,7 @@
 
 All notable changes to the `nirium-cli` package are documented here.
 
-## 4.0.0 - unreleased
+## 4.0.0 - 2026-12-02
 
 **Breaking:** `nirium verify` requires a valid agent signature by default. An unsigned receipt only proves its bytes match its hash (integrity), not who declared it, and a record changed, re-hashed and stripped of its signature also matches its hash. It now fails with "Not signed ... integrity only". Pass `--allow-unsigned` to accept it on its hash, as before. `--require-signature` still works (it is now the default); using it together with `--allow-unsigned` is refused. Same rule as the verify-audit-cid Action since nirium#569.
 
