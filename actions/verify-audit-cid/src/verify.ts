@@ -25,6 +25,9 @@ export interface VerifyResult {
   cid?: string;
   gateway?: string;
   url?: string;
+  // Set when fetched from a gateway: true when the served bytes recompute to
+  // the requested CID. Absent for offline checks of a document already in hand.
+  cidMatch?: boolean;
   hashMatch: boolean;
   // true when the document has no `record` field (the self-serve
   // /api/audit/log hash-only mode: the caller's evidence never touches
@@ -129,10 +132,11 @@ export function verifyAuditDocument(doc: AuditDocument, cid?: string, opts: Veri
   // Full-record documents: recompute the hash from the embedded record and
   // compare. Hash-only documents (produced by /api/audit/log without a
   // `record` body) never send the original evidence to Nirium, so there is
-  // nothing here to recompute against - the CID's own content-addressing
-  // already guarantees this exact JSON was not altered after anchoring;
-  // the signature check below, over the declared hash, is what proves the
-  // signer actually attested to it.
+  // nothing here to recompute against. That this exact JSON was not altered
+  // after anchoring comes from the CID, which fetchAndVerifyCid recomputes from
+  // the served bytes (this function alone does not: it only sees the parsed
+  // document). The signature check below, over the declared hash, is what
+  // proves the signer actually attested to it.
   const computedHash = hashOnly ? expectedHash : computeRecordHash(doc.record);
   const hashMatch = expectedHash.length > 0 && expectedHash === computedHash;
 
@@ -186,8 +190,61 @@ export function verifyAuditDocument(doc: AuditDocument, cid?: string, opts: Veri
   };
 }
 
+// A gateway is not trusted to serve the bytes of the CID it was asked for: the
+// CID is recomputed from the bytes it served. The node pins each document as one
+// UnixFS file of one block (CIDv0: dag-pb, sha2-256), so the CID is the sha-256
+// of that block. `ipfs add` splits files above 256 KiB into several blocks; a
+// Nirium document is a few KB, so a bigger one is refused, not trusted.
+export const MAX_SINGLE_BLOCK_BYTES = 262_144;
+const CID_V0 = /^Qm[1-9A-HJ-NP-Za-km-z]{44}$/;
+const BASE58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+
+function varint(n: number): Buffer {
+  const out: number[] = [];
+  while (n >= 0x80) {
+    out.push((n & 0x7f) | 0x80);
+    n = Math.floor(n / 128);
+  }
+  out.push(n);
+  return Buffer.from(out);
+}
+
+function pbVarintField(tag: number, value: number): Buffer {
+  return Buffer.concat([varint(tag << 3), varint(value)]);
+}
+
+function pbBytesField(tag: number, bytes: Uint8Array): Buffer {
+  return Buffer.concat([varint((tag << 3) | 2), varint(bytes.length), Buffer.from(bytes)]);
+}
+
+function base58(bytes: Uint8Array): string {
+  let n = BigInt(`0x${Buffer.from(bytes).toString('hex')}`);
+  let s = '';
+  while (n > 0n) {
+    s = BASE58[Number(n % 58n)] + s;
+    n /= 58n;
+  }
+  for (const b of bytes) {
+    if (b !== 0) break;
+    s = `1${s}`;
+  }
+  return s;
+}
+
+// CIDv0 of a file stored as one UnixFS block, as `ipfs add` (CIDv0) and the
+// node's pinning produce it. Checked against live anchors on 2 Dec 2026.
+export function computeCidV0(bytes: Uint8Array): string {
+  const unixfs = Buffer.concat([pbVarintField(1, 2), pbBytesField(2, bytes), pbVarintField(3, bytes.length)]);
+  const block = pbBytesField(1, unixfs);
+  const digest = crypto.createHash('sha256').update(block).digest();
+  return base58(Buffer.concat([Buffer.from([0x12, 0x20]), digest]));
+}
+
+class CidMismatchError extends Error {}
+
 async function fetchJsonWithTimeout(
   url: string,
+  cid: string,
   fetchFn: typeof fetch,
   timeoutMs: number,
 ): Promise<AuditDocument> {
@@ -203,7 +260,15 @@ async function fetchJsonWithTimeout(
     if (!res.ok) {
       throw new Error(`IPFS gateway returned HTTP ${res.status}`);
     }
-    return (await res.json()) as AuditDocument;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (bytes.length > MAX_SINGLE_BLOCK_BYTES) {
+      throw new CidMismatchError('Gateway served more than one IPFS block; its CID cannot be recomputed here');
+    }
+    const served = computeCidV0(bytes);
+    if (served !== cid) {
+      throw new CidMismatchError(`Gateway served bytes that do not match the CID (they hash to ${served})`);
+    }
+    return JSON.parse(Buffer.from(bytes).toString('utf8')) as AuditDocument;
   } finally {
     clearTimeout(timeout);
   }
@@ -228,6 +293,20 @@ export async function fetchAndVerifyCid(
   let lastGateway = gateways[0] ?? '';
   let lastUrl = '';
 
+  if (!CID_V0.test(cid)) {
+    return {
+      ok: false,
+      cid,
+      cidMatch: false,
+      hashMatch: false,
+      hashOnly: false,
+      expectedHash: '',
+      computedHash: '',
+      signatureStatus: 'absent',
+      error: 'Only CIDv0 (Qm...) CIDs, as the Nirium node returns them, can be checked against the served bytes',
+    };
+  }
+
   for (const gw of gateways) {
     let url = '';
     try {
@@ -242,14 +321,17 @@ export async function fetchAndVerifyCid(
 
     for (let attempt = 0; attempt <= retries; attempt += 1) {
       try {
-        const doc = await fetchJsonWithTimeout(url, fetchFn, timeoutMs);
+        const doc = await fetchJsonWithTimeout(url, cid, fetchFn, timeoutMs);
         return {
           ...verifyAuditDocument(doc, cid, { requireSignature: options.requireSignature }),
+          cidMatch: true,
           gateway: gw,
           url,
         };
       } catch (err: unknown) {
         lastError = err instanceof Error ? err.message : String(err);
+        // Wrong bytes will not become right on a retry: try the next gateway.
+        if (err instanceof CidMismatchError) break;
       }
     }
   }
@@ -257,6 +339,7 @@ export async function fetchAndVerifyCid(
   return {
     ok: false,
     cid,
+    cidMatch: false,
     gateway: lastGateway,
     url: lastUrl,
     hashMatch: false,

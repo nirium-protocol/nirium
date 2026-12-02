@@ -87,6 +87,7 @@ async function setOutput(name: string, value: string): Promise<void> {
 async function setOutputs(result: VerifyResult): Promise<void> {
   await Promise.all([
     setOutput('verified', boolOutput(result.ok)),
+    setOutput('cid_match', boolOutput(result.cidMatch === true)),
     setOutput('hash_match', boolOutput(result.hashMatch)),
     setOutput('hash_only', boolOutput(result.hashOnly)),
     setOutput('signature_valid', statusLabel(result.signatureStatus)),
@@ -108,6 +109,7 @@ function renderSummary(result: VerifyResult): string {
     ['Gateway', result.gateway || ''],
     ['Fetch URL', result.url || ''],
     ['Verified', boolOutput(result.ok)],
+    ['Served bytes match the CID', boolOutput(result.cidMatch === true)],
     ['Hash match', boolOutput(result.hashMatch)],
     ['Hash-only document', boolOutput(result.hashOnly)],
     ['Recomputed SHA-256', result.computedHash || ''],
