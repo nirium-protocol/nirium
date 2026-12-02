@@ -196,10 +196,10 @@ Or pass `--evidence <file>` to compute the hash from a local file:
 nirium verify QmHashOnlyCID --evidence ./original-evidence.json --json
 ```
 
-An unsigned record still passes on its recomputed hash, with `signatureStatus: "absent"`. If you only trust receipts your agents signed, add `--require-signature` (nirium-cli 3.2.6 or newer, same rule as the Action's `require-signature` input): an unsigned document then fails.
+Since nirium-cli 4.0.0 (and the Action since nirium#569) an unsigned document fails by default: its hash proves the content did not change, not who declared it. To accept unsigned receipts on their hash alone, pass `--allow-unsigned` (Action: `require-signature: "false"`). Both the CLI (4.0.0) and the Action (nirium#568) also recompute the CID from the bytes the gateway serves, so a gateway cannot hand them a different document.
 
 ```bash
-nirium verify <CID> --require-signature --json
+nirium verify <CID> --allow-unsigned --json
 ```
 
 ## A Hash-Only Example

@@ -13,6 +13,7 @@ import http from 'node:http';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { cidV0 } from './helpers/cid.js';
 import { Keypair, StrKey } from '@stellar/stellar-sdk';
 
 const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -63,13 +64,14 @@ const agentServer = http.createServer((req, res) => {
         }
 
         cidCounter += 1;
-        const cid = `QmFakeSignTest${cidCounter}`;
         const doc = {
             content_sha256: contentSha,
             anchoredAt: '2026-11-08T00:00:00.000Z',
             ...(body?.record !== undefined ? { record: body.record } : {}),
             ...(body?.agent ? { agent: { key: body.agent.key, signature: body.agent.signature } } : {}),
         };
+        // Like the real node: the CID is the CIDv0 of the exact bytes served.
+        const cid = cidV0(Buffer.from(JSON.stringify(doc)));
         docsByCid[cid] = doc;
 
         res.writeHead(201, { 'content-type': 'application/json' });

@@ -13,13 +13,15 @@ import { once } from 'node:events';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { cidV0 } from './helpers/cid.js';
 
 const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cli = path.join(cliRoot, 'bin/nirium.js');
 
-const CID = 'QmRetryTestFixture';
 const HASH = 'b'.repeat(64);
 const DOC = { content_sha256: HASH };
+// The gateways serve exactly these bytes, so CID is their real CIDv0.
+const CID = cidV0(Buffer.from(JSON.stringify(DOC)));
 
 function makeGateway() {
     const state = { requests: [], mode: 'always-404' };
@@ -73,7 +75,7 @@ test.beforeEach(() => {
 
 function run(args) {
     return new Promise((resolve, reject) => {
-        const child = spawn(process.execPath, [cli, 'verify', CID, '--json', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+        const child = spawn(process.execPath, [cli, 'verify', CID, '--json', '--allow-unsigned', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
         let stdout = '';
         let stderr = '';
         const timer = setTimeout(() => { child.kill('SIGKILL'); reject(new Error('timed out')); }, 15_000);
