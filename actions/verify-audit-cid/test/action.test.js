@@ -5,10 +5,15 @@ import validFixture from './fixtures/valid-audit.json' with { type: 'json' };
 import hashOnlyFixture from './fixtures/hash-only-audit.json' with { type: 'json' };
 import {
   DEFAULT_GATEWAYS,
+  computeCidV0,
   fetchAndVerifyCid,
   normalizeGatewayUrl,
   verifyAuditDocument,
 } from '../lib/verify.js';
+
+// Fetch tests serve these exact bytes, so the CID they ask for is the real one.
+const FIX_BODY = JSON.stringify(validFixture);
+const FIX_CID = computeCidV0(Buffer.from(FIX_BODY));
 
 test('offline verify: valid fixture passes both hash and signature checks', () => {
   const result = verifyAuditDocument(validFixture, 'QmSSZdtt3dQ8BqUm62zrKQ85E4BUHYiVfvDgZmHfJsqU1U');
@@ -86,23 +91,23 @@ test('gateway normalization supports bare gateway and /ipfs gateway forms', () =
 });
 
 test('fetchAndVerifyCid verifies JSON from a supplied gateway fetcher', async () => {
-  const result = await fetchAndVerifyCid('QmCID', {
+  const result = await fetchAndVerifyCid(FIX_CID, {
     gateway: 'https://gateway.example/ipfs/',
     retries: 0,
     fetchFn: async (url) => {
-      assert.equal(String(url), 'https://gateway.example/ipfs/QmCID');
-      return new Response(JSON.stringify(validFixture), { status: 200 });
+      assert.equal(String(url), `https://gateway.example/ipfs/${FIX_CID}`);
+      return new Response(FIX_BODY, { status: 200 });
     },
   });
 
   assert.equal(result.ok, true);
   assert.equal(result.hashMatch, true);
   assert.equal(result.signatureStatus, 'valid');
-  assert.equal(result.url, 'https://gateway.example/ipfs/QmCID');
+  assert.equal(result.url, `https://gateway.example/ipfs/${FIX_CID}`);
 });
 
 test('fetchAndVerifyCid reports HTTP gateway failures', async () => {
-  const result = await fetchAndVerifyCid('QmMissing', {
+  const result = await fetchAndVerifyCid(FIX_CID, {
     gateway: 'https://gateway.example',
     retries: 0,
     fetchFn: async () => new Response('not found', { status: 404 }),
@@ -114,7 +119,7 @@ test('fetchAndVerifyCid reports HTTP gateway failures', async () => {
 
 test('fetchAndVerifyCid falls back to the next gateway when the first one fails (issue #185)', async () => {
   const calledUrls = [];
-  const result = await fetchAndVerifyCid('QmCID', {
+  const result = await fetchAndVerifyCid(FIX_CID, {
     gateways: ['https://down.example/ipfs/', 'https://up.example/ipfs/'],
     retries: 0,
     fetchFn: async (url) => {
@@ -122,21 +127,21 @@ test('fetchAndVerifyCid falls back to the next gateway when the first one fails 
       if (String(url).startsWith('https://down.example')) {
         return new Response('too many requests', { status: 429 });
       }
-      return new Response(JSON.stringify(validFixture), { status: 200 });
+      return new Response(FIX_BODY, { status: 200 });
     },
   });
 
   assert.deepEqual(calledUrls, [
-    'https://down.example/ipfs/QmCID',
-    'https://up.example/ipfs/QmCID',
+    `https://down.example/ipfs/${FIX_CID}`,
+    `https://up.example/ipfs/${FIX_CID}`,
   ]);
   assert.equal(result.ok, true);
   assert.equal(result.gateway, 'https://up.example/ipfs/');
-  assert.equal(result.url, 'https://up.example/ipfs/QmCID');
+  assert.equal(result.url, `https://up.example/ipfs/${FIX_CID}`);
 });
 
 test('fetchAndVerifyCid reports failure only after every gateway in the list fails', async () => {
-  const result = await fetchAndVerifyCid('QmCID', {
+  const result = await fetchAndVerifyCid(FIX_CID, {
     gateways: ['https://down1.example/ipfs/', 'https://down2.example/ipfs/'],
     retries: 0,
     fetchFn: async () => new Response('bad gateway', { status: 502 }),
@@ -149,7 +154,7 @@ test('fetchAndVerifyCid reports failure only after every gateway in the list fai
 
 test('with no gateway/gateways input, verification works out of the box via the default fallback list', async () => {
   const calledUrls = [];
-  const result = await fetchAndVerifyCid('QmCID', {
+  const result = await fetchAndVerifyCid(FIX_CID, {
     retries: 0,
     fetchFn: async (url) => {
       calledUrls.push(String(url));
@@ -157,20 +162,20 @@ test('with no gateway/gateways input, verification works out of the box via the 
       // rate-limits, so the first DEFAULT_GATEWAYS entry (Filebase) must be
       // the one that actually answers.
       if (String(url).startsWith(DEFAULT_GATEWAYS[0])) {
-        return new Response(JSON.stringify(validFixture), { status: 200 });
+        return new Response(FIX_BODY, { status: 200 });
       }
       return new Response('too many requests', { status: 429 });
     },
   });
 
-  assert.equal(calledUrls[0], `${DEFAULT_GATEWAYS[0]}QmCID`);
+  assert.equal(calledUrls[0], `${DEFAULT_GATEWAYS[0]}${FIX_CID}`);
   assert.equal(result.ok, true);
   assert.equal(result.gateway, DEFAULT_GATEWAYS[0]);
 });
 
 test('an explicit single gateway input is not treated as a fallback list', async () => {
   const calledUrls = [];
-  const result = await fetchAndVerifyCid('QmCID', {
+  const result = await fetchAndVerifyCid(FIX_CID, {
     gateway: 'https://gateway.example/ipfs/',
     retries: 0,
     fetchFn: async (url) => {
@@ -179,7 +184,7 @@ test('an explicit single gateway input is not treated as a fallback list', async
     },
   });
 
-  assert.deepEqual(calledUrls, ['https://gateway.example/ipfs/QmCID']);
+  assert.deepEqual(calledUrls, [`https://gateway.example/ipfs/${FIX_CID}`]);
   assert.equal(result.ok, false);
   assert.equal(result.gateway, 'https://gateway.example/ipfs/');
 });
@@ -308,9 +313,84 @@ test('requireSignature: an invalid signature is still rejected with its own mess
 test('fetchAndVerifyCid passes requireSignature through', async () => {
   const unsigned = structuredClone(validFixture);
   delete unsigned.agent;
-  const fetchFn = async () => new Response(JSON.stringify(unsigned), { status: 200 });
-  const loose = await fetchAndVerifyCid('QmUnsigned', { gateway: 'https://gw.example/ipfs/', fetchFn });
-  const strict = await fetchAndVerifyCid('QmUnsigned', { gateway: 'https://gw.example/ipfs/', fetchFn, requireSignature: true });
+  const body = JSON.stringify(unsigned);
+  const cid = computeCidV0(Buffer.from(body));
+  const fetchFn = async () => new Response(body, { status: 200 });
+  const loose = await fetchAndVerifyCid(cid, { gateway: 'https://gw.example/ipfs/', fetchFn });
+  const strict = await fetchAndVerifyCid(cid, { gateway: 'https://gw.example/ipfs/', fetchFn, requireSignature: true });
   assert.equal(loose.ok, true);
   assert.equal(strict.ok, false);
+});
+
+// #566: the CID is recomputed from the bytes the gateway served.
+
+// A real document anchored on the testnet node on 2 Dec 2026, byte for byte as
+// nirium.myfilebase.com served it.
+const LIVE_DOC = '{"version":"1.1.0","node":"audit-external","content_sha256":"c0281c95ae3156d1cf718068e13a6c984859076008bfea3bb9203fa49382f485","network":"stellar:testnet","tag":"gateway-latency-test-1dic","anchoredAt":"2026-12-02T05:29:48.692Z"}';
+
+test('computeCidV0 gives the CID the node returned for a live anchor', () => {
+  assert.equal(computeCidV0(Buffer.from(LIVE_DOC)), 'QmR72XZ1gwJ4c7YbGFvPmzB4EZ48EMD2fEyxkt49iHqqJn');
+});
+
+test('a gateway serving other bytes for the CID is skipped, without retries, and the next one is used', async () => {
+  // Internally consistent forgery: record changed and content_sha256 re-hashed,
+  // signature dropped. It passes the document checks; only the CID catches it.
+  const forged = structuredClone(validFixture);
+  delete forged.agent;
+  forged.record = { ...forged.record, forged: true };
+  forged.content_sha256 = crypto.createHash('sha256').update(JSON.stringify(forged.record)).digest('hex');
+  const calledUrls = [];
+  const result = await fetchAndVerifyCid(FIX_CID, {
+    gateways: ['https://evil.example/ipfs/', 'https://good.example/ipfs/'],
+    retries: 2,
+    fetchFn: async (url) => {
+      calledUrls.push(String(url));
+      const body = String(url).startsWith('https://evil.example') ? JSON.stringify(forged) : FIX_BODY;
+      return new Response(body, { status: 200 });
+    },
+  });
+  assert.deepEqual(calledUrls, [`https://evil.example/ipfs/${FIX_CID}`, `https://good.example/ipfs/${FIX_CID}`]);
+  assert.equal(result.ok, true);
+  assert.equal(result.cidMatch, true);
+  assert.equal(result.gateway, 'https://good.example/ipfs/');
+});
+
+test('the forged document alone would pass the document checks: only the CID check rejects it', async () => {
+  const forged = structuredClone(validFixture);
+  delete forged.agent;
+  forged.record = { ...forged.record, forged: true };
+  forged.content_sha256 = crypto.createHash('sha256').update(JSON.stringify(forged.record)).digest('hex');
+  assert.equal(verifyAuditDocument(forged, FIX_CID).ok, true);
+  const result = await fetchAndVerifyCid(FIX_CID, {
+    gateway: 'https://evil.example/ipfs/',
+    retries: 0,
+    fetchFn: async () => new Response(JSON.stringify(forged), { status: 200 }),
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.cidMatch, false);
+  assert.match(result.error, /do not match the CID/);
+});
+
+test('a one-byte change in the served bytes is rejected', async () => {
+  const result = await fetchAndVerifyCid(FIX_CID, {
+    gateway: 'https://gw.example/ipfs/',
+    retries: 0,
+    fetchFn: async () => new Response(`${FIX_BODY} `, { status: 200 }),
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.error, /do not match the CID/);
+});
+
+test('a CID that is not CIDv0 is refused before any fetch', async () => {
+  let called = false;
+  const result = await fetchAndVerifyCid('bafkreigh2akiscaildcqabsyg3dfr6chu3fgpregiymsck7e7aqa4s52zy', {
+    gateway: 'https://gw.example/ipfs/',
+    fetchFn: async () => {
+      called = true;
+      return new Response(FIX_BODY, { status: 200 });
+    },
+  });
+  assert.equal(called, false);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /CIDv0/);
 });
