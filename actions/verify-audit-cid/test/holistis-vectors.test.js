@@ -21,7 +21,12 @@ test('holistis vectors: all 21 cases are present', () => {
 for (const f of files) {
   const v = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
   test(`holistis vector ${f} (${v.kind})`, () => {
-    const r = verifyAuditDocument(structuredClone(v.document));
+    const optOut = v.kind === 'accept-by-design' ? { requireSignature: false } : {};
+    const r = verifyAuditDocument(structuredClone(v.document), undefined, optOut);
     for (const [k, want] of Object.entries(v.expected)) assert.equal(r[k], want, `${f}: ${k}`);
+    if (v.kind === 'accept-by-design' && r.signatureStatus === 'absent') {
+      // #567: by default an unsigned record is not verified.
+      assert.equal(verifyAuditDocument(structuredClone(v.document)).ok, false, `${f}: default`);
+    }
   });
 }

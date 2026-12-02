@@ -26,13 +26,14 @@ inputs:
     default: ""
   require-signature:
     description: >-
-      Set to "true" to fail unless the document carries a valid agent
-      signature. By default an unsigned record verifies on its hash alone
-      (signature_valid: absent), so a record that was changed, re-hashed and
-      stripped of its signature also verifies. Turn this on when your
-      receipts are always signed.
+      By default ("true") a document only verifies with a valid agent
+      signature. An unsigned record proves only that it matches its hash
+      (integrity), not who declared it, and a record that was changed,
+      re-hashed and stripped of its signature also matches its hash. Set to
+      "false" to accept unsigned records on their hash alone
+      (signature_valid: absent).
     required: false
-    default: "false"
+    default: "true"
   fail-on-error:
     description: Fail the workflow step when verification fails.
     required: false
@@ -40,7 +41,7 @@ inputs:
 
 outputs:
   verified:
-    description: "true when no check failed and at least one check actually passed: the recomputed record hash (record mode) or a valid agent signature. A hash-only document without a signature is never verified. Read it together with signature_valid: in record mode an unsigned document can pass on its hash alone, unless require-signature is true."
+    description: "true when no check failed and at least one check actually passed: the recomputed record hash (record mode) or a valid agent signature. A hash-only document without a signature is never verified. An unsigned document is not verified unless require-signature is false; then a record can pass on its hash alone (signature_valid: absent)."
   cid_match:
     description: "true when the bytes the gateway served recompute to the requested CID (CIDv0, one UnixFS block). A gateway whose bytes do not match is skipped and the next one is tried; if none matches, verified is false."
   hash_match:

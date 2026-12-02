@@ -20,7 +20,6 @@ jobs:
         id: audit
         with:
           cid: QmSSZdtt3dQ8BqUm62zrKQ85E4BUHYiVfvDgZmHfJsqU1U
-          require-signature: "true"   # recommended when your receipts are always signed
       - run: test "${{ steps.audit.outputs.verified }}" = "true"
 ```
 
@@ -38,14 +37,14 @@ verification even for a perfectly healthy CID.
 | `cid` | yes | | IPFS CID for the Nirium audit JSON document. |
 | `gateway` | no | (unset) | A single IPFS gateway, overriding the default fallback list. Values ending in `/ipfs` or `/ipfs/` are used directly. |
 | `gateways` | no | (unset) | Comma- or newline-separated list of gateways to try in order. Ignored if `gateway` is set. Defaults to `https://nirium.myfilebase.com/ipfs/,https://ipfs.io/ipfs/,https://dweb.link/ipfs/` when both are unset. |
-| `require-signature` | no | `false` | When `true`, the document only verifies with a valid agent signature. Leave it off and an unsigned record verifies on its hash alone, so a record that was changed, re-hashed and stripped of its signature also verifies. Turn it on when your receipts are always signed. |
+| `require-signature` | no | `true` | By default the document only verifies with a valid agent signature. An unsigned record proves only that it matches its hash (integrity), not who declared it, and a record that was changed, re-hashed and stripped of its signature also matches its hash. Set to `false` to accept unsigned records on their hash alone. **Changed in #567:** the default used to be `false`. |
 | `fail-on-error` | no | `true` | When `true`, failed verification marks the step failed. |
 
 ## Outputs
 
 | Name | Description |
 | --- | --- |
-| `verified` | `true` when no check failed and at least one check actually passed: the recomputed record hash (record mode) or a valid agent signature. A hash-only document without a signature is never `verified`. Read it together with `signature_valid`: in record mode an unsigned document can pass on its hash alone, which says the record matches its hash, not who declared it. With `require-signature: true`, `verified` also requires a valid signature. |
+| `verified` | `true` when no check failed and at least one check actually passed: the recomputed record hash (record mode) or a valid agent signature. A hash-only document without a signature is never `verified`. An unsigned document is not `verified` unless `require-signature` is `false`; then a record can pass on its hash alone, which says the record matches its hash, not who declared it. |
 | `cid_match` | `true` when the bytes the gateway served recompute to the requested CID. A gateway whose bytes do not match is skipped; if none matches, `verified` is `false`. |
 | `hash_match` | `true` when the recomputed record hash matches `content_sha256`. For a hash-only document (see `hash_only`) this is trivially true, since there is no `record` to recompute against. |
 | `hash_only` | `true` when the document has no `record` field (anchored by hash alone, e.g. via `/api/audit/log` without a record body). The evidence itself was never sent to Nirium; only the signature check (below) proves the signer attested to the declared hash. |

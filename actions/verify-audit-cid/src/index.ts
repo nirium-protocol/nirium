@@ -41,12 +41,6 @@ function parseBooleanInput(value: string): boolean {
   return normalized === '' || normalized === 'true' || normalized === '1' || normalized === 'yes';
 }
 
-// Opt-in flags: empty means false (unlike fail-on-error, whose empty means true).
-function parseOptInFlag(value: string): boolean {
-  const normalized = value.trim().toLowerCase();
-  return normalized === 'true' || normalized === '1' || normalized === 'yes';
-}
-
 function boolOutput(value: boolean): string {
   return value ? 'true' : 'false';
 }
@@ -150,7 +144,8 @@ export async function run(): Promise<void> {
         .filter(Boolean)
     : undefined;
   const failOnError = parseBooleanInput(getInput('fail-on-error') || 'true');
-  const requireSignature = parseOptInFlag(getInput('require-signature'));
+  // Default true (#567): empty means required.
+  const requireSignature = parseBooleanInput(getInput('require-signature'));
 
   const result = await fetchAndVerifyCid(cid, {
     gateway: gateway || undefined,

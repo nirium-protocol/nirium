@@ -32346,7 +32346,8 @@ function verifyAuditDocument(doc, cid, opts = {}) {
     const hashChecked = !hashOnly && hashMatch;
     const anyFailed = !hashMatch || signatureStatus === 'invalid';
     const anyPassed = hashChecked || signatureStatus === 'valid';
-    const signatureMissing = !!opts.requireSignature && signatureStatus === 'absent';
+    const requireSignature = opts.requireSignature !== false;
+    const signatureMissing = requireSignature && signatureStatus === 'absent';
     const ok = !anyFailed && anyPassed && !signatureMissing;
     const nothingVerified = !anyFailed && !anyPassed;
     return {
@@ -32364,7 +32365,7 @@ function verifyAuditDocument(doc, cid, opts = {}) {
         ...(nothingVerified
             ? { error: 'Nothing verified: hash-only document without an agent signature. Its content_sha256 cannot be checked here and no signature vouches for it.' }
             : signatureMissing
-                ? { error: 'Signature required (require-signature: true), but this document has no agent signature.' }
+                ? { error: 'Not signed: the record matches its hash (integrity only), but no agent signature says who declared it. Set require-signature: false to accept unsigned records.' }
                 : {}),
     };
 }
@@ -32548,11 +32549,6 @@ function parseBooleanInput(value) {
     const normalized = value.trim().toLowerCase();
     return normalized === '' || normalized === 'true' || normalized === '1' || normalized === 'yes';
 }
-// Opt-in flags: empty means false (unlike fail-on-error, whose empty means true).
-function parseOptInFlag(value) {
-    const normalized = value.trim().toLowerCase();
-    return normalized === 'true' || normalized === '1' || normalized === 'yes';
-}
 function boolOutput(value) {
     return value ? 'true' : 'false';
 }
@@ -32650,7 +32646,8 @@ async function run() {
             .filter(Boolean)
         : undefined;
     const failOnError = parseBooleanInput(getInput('fail-on-error') || 'true');
-    const requireSignature = parseOptInFlag(getInput('require-signature'));
+    // Default true (#567): empty means required.
+    const requireSignature = parseBooleanInput(getInput('require-signature'));
     const result = await fetchAndVerifyCid(cid, {
         gateway: gateway || undefined,
         gateways,
