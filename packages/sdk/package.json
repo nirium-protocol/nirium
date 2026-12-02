@@ -54,8 +54,10 @@
       "zod": "^4.6.6"
     },
     "viem": {
-      "zod": "^4.6.6"
-    }
+      "zod": "^4.6.6",
+      "ws": "^8.23.1"
+    },
+    "cross-spawn": "^7.1.2"
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
