@@ -46,9 +46,11 @@ export interface VerifyResult {
 }
 
 export interface VerifyOptions {
-  // When true, a document only verifies with a valid agent signature. Without it,
-  // an unsigned record passes on its hash alone (signatureStatus 'absent'), which
-  // also means a record changed, re-hashed and stripped of its signature passes.
+  // A document only verifies with a valid agent signature unless this is false.
+  // Default true since #567: an unsigned record proves only that its bytes match
+  // its hash, not who declared it, and a record changed, re-hashed and stripped
+  // of its signature also matches its hash. Pass false to accept unsigned
+  // records on integrity alone (signatureStatus 'absent').
   requireSignature?: boolean;
 }
 
@@ -166,7 +168,8 @@ export function verifyAuditDocument(doc: AuditDocument, cid?: string, opts: Veri
   const hashChecked = !hashOnly && hashMatch;
   const anyFailed = !hashMatch || signatureStatus === 'invalid';
   const anyPassed = hashChecked || signatureStatus === 'valid';
-  const signatureMissing = !!opts.requireSignature && signatureStatus === 'absent';
+  const requireSignature = opts.requireSignature !== false;
+  const signatureMissing = requireSignature && signatureStatus === 'absent';
   const ok = !anyFailed && anyPassed && !signatureMissing;
   const nothingVerified = !anyFailed && !anyPassed;
 
@@ -185,7 +188,7 @@ export function verifyAuditDocument(doc: AuditDocument, cid?: string, opts: Veri
     ...(nothingVerified
       ? { error: 'Nothing verified: hash-only document without an agent signature. Its content_sha256 cannot be checked here and no signature vouches for it.' }
       : signatureMissing
-        ? { error: 'Signature required (require-signature: true), but this document has no agent signature.' }
+        ? { error: 'Not signed: the record matches its hash (integrity only), but no agent signature says who declared it. Set require-signature: false to accept unsigned records.' }
         : {}),
   };
 }

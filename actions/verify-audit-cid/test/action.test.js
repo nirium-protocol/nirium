@@ -51,11 +51,16 @@ test('offline verify: handles audit document without agent signature block', () 
   const noAgentFixture = structuredClone(validFixture);
   delete noAgentFixture.agent;
 
+  // Not signed: not ok by default (#567), ok on integrity alone only on request.
   const result = verifyAuditDocument(noAgentFixture, 'QmSSZdtt3dQ8BqUm62zrKQ85E4BUHYiVfvDgZmHfJsqU1U');
-
-  assert.equal(result.ok, true);
+  assert.equal(result.ok, false);
   assert.equal(result.hashMatch, true);
   assert.equal(result.signatureStatus, 'absent');
+  assert.match(result.error, /Not signed/);
+
+  const loose = verifyAuditDocument(noAgentFixture, 'QmSSZdtt3dQ8BqUm62zrKQ85E4BUHYiVfvDgZmHfJsqU1U', { requireSignature: false });
+  assert.equal(loose.ok, true);
+  assert.equal(loose.signatureStatus, 'absent');
 });
 
 test('offline verify: rejects statement-substitution attack', () => {
@@ -249,19 +254,23 @@ test('offline verify: a signed hash-only document stripped of its agent block is
   assert.equal(result.ok, false);
 });
 
-test('offline verify: a record stripped of its agent block passes on integrity only, and says the signature is absent', () => {
+test('offline verify: a record stripped of its agent block is not ok by default, and passes on integrity only on request', () => {
   const stripped = structuredClone(validFixture);
   delete stripped.agent;
 
-  const result = verifyAuditDocument(stripped, 'QmRecordStripped');
-
   // The recomputed hash is a real check, so the record itself is intact.
-  // Who declared it is what signatureStatus answers, and here nobody did.
+  // Who declared it is what signatureStatus answers, and here nobody did, so
+  // by default (#567) it is not verified.
+  const result = verifyAuditDocument(stripped, 'QmRecordStripped');
   assert.equal(result.hashOnly, false);
   assert.equal(result.hashMatch, true);
   assert.equal(result.signatureStatus, 'absent');
-  assert.equal(result.ok, true);
-  assert.equal(result.error, undefined);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /integrity only/);
+
+  const loose = verifyAuditDocument(stripped, 'QmRecordStripped', { requireSignature: false });
+  assert.equal(loose.ok, true);
+  assert.equal(loose.error, undefined);
 });
 
 // require-signature: an unsigned record verifies on its hash by default. With
@@ -278,17 +287,18 @@ test('requireSignature: a signed hash-only document still verifies', () => {
   assert.equal(result.ok, true);
 });
 
-test('requireSignature: an unsigned record is rejected, and passes without the option', () => {
+test('requireSignature: an unsigned record is rejected by default and with true, and passes only with false', () => {
   const unsigned = structuredClone(validFixture);
   delete unsigned.agent;
 
-  assert.equal(verifyAuditDocument(unsigned, 'QmUnsigned').ok, true);
+  assert.equal(verifyAuditDocument(unsigned, 'QmUnsigned').ok, false);
+  assert.equal(verifyAuditDocument(unsigned, 'QmUnsigned', { requireSignature: false }).ok, true);
 
   const strict = verifyAuditDocument(unsigned, 'QmUnsigned', { requireSignature: true });
   assert.equal(strict.ok, false);
   assert.equal(strict.hashMatch, true);
   assert.equal(strict.signatureStatus, 'absent');
-  assert.match(strict.error, /Signature required/);
+  assert.match(strict.error, /Not signed/);
 });
 
 test('requireSignature: a forged, re-hashed record without its signature is rejected', () => {
@@ -297,7 +307,8 @@ test('requireSignature: a forged, re-hashed record without its signature is reje
   forged.content_sha256 = crypto.createHash('sha256').update(JSON.stringify(forged.record)).digest('hex');
   delete forged.agent;
 
-  assert.equal(verifyAuditDocument(forged, 'QmForged').ok, true);
+  assert.equal(verifyAuditDocument(forged, 'QmForged').ok, false);
+  assert.equal(verifyAuditDocument(forged, 'QmForged', { requireSignature: false }).ok, true);
   assert.equal(verifyAuditDocument(forged, 'QmForged', { requireSignature: true }).ok, false);
 });
 
@@ -316,8 +327,8 @@ test('fetchAndVerifyCid passes requireSignature through', async () => {
   const body = JSON.stringify(unsigned);
   const cid = computeCidV0(Buffer.from(body));
   const fetchFn = async () => new Response(body, { status: 200 });
-  const loose = await fetchAndVerifyCid(cid, { gateway: 'https://gw.example/ipfs/', fetchFn });
-  const strict = await fetchAndVerifyCid(cid, { gateway: 'https://gw.example/ipfs/', fetchFn, requireSignature: true });
+  const loose = await fetchAndVerifyCid(cid, { gateway: 'https://gw.example/ipfs/', fetchFn, requireSignature: false });
+  const strict = await fetchAndVerifyCid(cid, { gateway: 'https://gw.example/ipfs/', fetchFn });
   assert.equal(loose.ok, true);
   assert.equal(strict.ok, false);
 });
@@ -360,10 +371,12 @@ test('the forged document alone would pass the document checks: only the CID che
   delete forged.agent;
   forged.record = { ...forged.record, forged: true };
   forged.content_sha256 = crypto.createHash('sha256').update(JSON.stringify(forged.record)).digest('hex');
-  assert.equal(verifyAuditDocument(forged, FIX_CID).ok, true);
+  // Unsigned, so it passes the document checks only with the opt-out (#567).
+  assert.equal(verifyAuditDocument(forged, FIX_CID, { requireSignature: false }).ok, true);
   const result = await fetchAndVerifyCid(FIX_CID, {
     gateway: 'https://evil.example/ipfs/',
     retries: 0,
+    requireSignature: false,
     fetchFn: async () => new Response(JSON.stringify(forged), { status: 200 }),
   });
   assert.equal(result.ok, false);
