@@ -30,7 +30,7 @@ cargo run --release
 The default target is Nirium's live testnet x402 endpoint:
 
 ```
-GET https://nirium-agent.fly.dev/api/v1/premium/signals
+GET https://nirium-agent.fly.dev/api/v1/premium/market
 ```
 
 Returns a real `402` with a `payment-required` header. No API key needed.

@@ -1,5 +1,7 @@
 # Nirium Treasury Vault Monitor (Stellar Testnet)
 
+> **Discontinued.** Treasury was tested only with the team's own funds and discontinued on 30 Nov 2026. Reading a vault still works, but no new vault can be created through Nirium. Kept for reference.
+
 A lightweight, non-custodial CLI monitor for DeFindex treasury vaults on Stellar testnet using the `nirium` SDK (npm: `nirium`). It polls vault states via `getTreasuryVault()` and `getTreasuryVaults()` every $N$ minutes, alerting via `stdout` and optional HTTP webhooks whenever total balances or strategy allocation ratios move beyond configured thresholds.
 
 ---

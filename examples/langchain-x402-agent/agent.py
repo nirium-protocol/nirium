@@ -21,7 +21,7 @@ from nirium import NiriumX402Tool
 from nirium.langchain_tools import extract_settlement_tx
 from nirium.langchain_tools import extract_settlement_tx
 
-DEFAULT_URL = "https://nirium-agent.fly.dev/api/v1/premium/signals"
+DEFAULT_URL = "https://nirium-agent.fly.dev/api/v1/premium/market"
 
 
 def _load_tool() -> NiriumX402Tool:

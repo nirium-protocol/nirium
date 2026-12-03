@@ -199,11 +199,9 @@ Un `200` con datos no prueba el pago por sí solo; lo prueba la transacción liq
 
 | Endpoint | Método | Precio | Red |
 | --- | --- | --- | --- |
-| `/api/v1/premium/signals` | GET | 0.02 USDC | Solo testnet |
 | `/api/v1/premium/market` | GET | 0.05 USDC | Testnet y pubnet |
-| `/api/v1/premium/execute` | POST | 0.25 USDC | Solo testnet |
 
-Precios leídos del reto `402` de cada endpoint en vivo el 22-nov-2026. En mainnet, `signals` y `execute` devuelven `501` (el agente de mainnet no tiene llave de firma, por diseño).
+Precios leídos del reto `402` de cada endpoint en vivo el 22-nov-2026. `/premium/signals` y `/premium/execute` se cerraron el 1 dic 2026 y devuelven `410` sin cobrar.
 
 ## Python / LangChain
 

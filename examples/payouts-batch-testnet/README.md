@@ -1,5 +1,7 @@
 # Nirium Payouts on Testnet: Batch Payout Run Signed Client-Side
 
+> **Discontinued.** Payouts was tested only with the team's own funds and discontinued on 30 Nov 2026. This example is kept for reference: the node no longer builds payout runs (it answers `410`), so it will not run end to end.
+
 A runnable, non-custodial example demonstrating a batch payout run for **10 testnet recipients** using the Nirium TypeScript SDK and `@stellar/stellar-sdk`.
 
 The Nirium Agent builds an unsigned transaction XDR containing all batch payments; the transaction is signed **strictly client-side** using the payer's local Stellar keypair and broadcast to Stellar testnet.

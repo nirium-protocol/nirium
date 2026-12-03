@@ -1,12 +1,11 @@
 # nirium
 
-Verifiable receipts, agentic payments and treasury execution for **Nirium Protocol** on Stellar/Soroban.
+Verifiable receipts and agentic payments (x402) for **Nirium Protocol** on Stellar/Soroban.
 
 - **Audit Trail:** anchor a SHA-256 of any event to IPFS and get back a CID that anyone can re-check, optionally signed with your agent's own Stellar key so it also proves *who* declared it. See [Audit Trail](#audit-trail).
 - **x402 payments, both directions:** pay for other APIs with `initX402()` and charge for your own with `x402Serve()`. An MPP Charge client is included, experimental.
-- **Treasury:** a Nirium agent can move a vault you own between idle cash and its strategy (USDC, or tokenized CETES issued by Etherfuse). Nothing is swapped. It runs on its own on testnet. On mainnet, deploying, depositing, proposals and autonomous execution are invite-only, and withdrawing is always open.
 
-**Status:** x402 and Audit Trail run on Stellar mainnet; MPP Charge is verified on testnet and untested on mainnet, and its client fails on 0.20.0 and 0.21.0 until `@stellar/mpp` supports stellar-sdk 17 (use 0.19.8 for MPP, see [MPP Charge](#mpp-charge-experimental)); Treasury on mainnet is invite-only (withdrawing stays open). Every claim, with its network, date and transaction hash: [EVIDENCE.md](https://github.com/nirium-protocol/nirium/blob/main/EVIDENCE.md).
+**Status:** x402 and Audit Trail run on Stellar mainnet; MPP Charge is verified on testnet and untested on mainnet, and its client fails on 0.20.0 and 0.21.0 until `@stellar/mpp` supports stellar-sdk 17 (use 0.19.8 for MPP, see [MPP Charge](#mpp-charge-experimental)); Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026. Every claim, with its network, date and transaction hash: [EVIDENCE.md](https://github.com/nirium-protocol/nirium/blob/main/EVIDENCE.md).
 
 ## Install
 
@@ -32,16 +31,7 @@ console.log('Agent alive:', alive);
 const market = await agent.getMarket();
 console.log('XLM Price:', market.xlmPrice);
 
-// Trigger a demo strategy on Nirium's own shared testnet vault - a real,
-// working transaction, not a simulation, but it moves Nirium's testnet
-// funds, not yours. To rebalance YOUR OWN vault, see Treasury Rebalance below.
-const result = await agent.execute('blend-yield', 'USDC', { amount: 5000 });
-console.log('Result:', result.success, result.txHash);
 
-// Real-time signals via WebSocket
-agent.subscribe((signal) => {
-  console.log('Signal:', signal.signal_type, signal.data.details);
-});
 ```
 
 ## Audit Trail
@@ -120,17 +110,17 @@ npx nirium-cli verify <cid> --hash <64-hex-sha256>
 | Category | Methods |
 |---|---|
 | Health | `ping()`, `health()`, `systemHealth()` |
-| Execution | `execute()`, `executeDemo()` |
+| Execution (closed with Treasury, 30 Nov 2026) | `execute()`, `executeDemo()` |
 | Market | `getTickers()`, `getMarket()`, `getStats()`, `getLoopStatus()`, `startLoop()`, `stopLoop()`, `triggerScan()` |
-| Signals | `createSubscription()`, `getSubscriptions()`, `deleteSubscription()`, `getSubscriptionStats()`, `getRecentSignals()` |
+| Signals (the hosted signal feed closed on 1 Dec 2026) | `createSubscription()`, `getSubscriptions()`, `deleteSubscription()`, `getSubscriptionStats()`, `getRecentSignals()` |
 | Skills | `getSkills()`, `installSkill()`, `uninstallSkill()`, `getSkillMarketplace()`, `executeSkillAction()` |
 | Strategies | `getStrategies()` |
 | Webhooks | `registerWebhook()`, `getWebhooks()`, `deleteWebhook()`, `testWebhook()` |
 | Auth | `getAuthToken()`, `createAuthKey()`, `getAuthKeys()`, `revokeAuthKey()` |
 | Revenue | `getRevenue()`, `getInfo()` |
 | Nodes | `getNodes()` |
-| Payouts | `createPayoutRun()`, `submitPayout()`, `onboardPayoutRecipient()`, `submitPayoutOnboard()`, `getPayoutRuns()`, `getPayoutTerms()`, `getPayoutInfo()` |
-| Treasury | `getTreasuryInfo()`, `getTreasuryVault()`, `getTreasuryVaults()`, `getTreasuryStrategyAsset()`, `deployTreasuryVault()`, `depositToTreasuryVault()`, `withdrawFromTreasuryVault()`, `setTreasuryRebalanceManager()`, `buildTreasuryRebalance()`, `proposeTreasuryRebalance()`, `executeTreasuryRebalance()`, `submitTreasuryTx()` |
+| Payouts (discontinued 30 Nov 2026) | `createPayoutRun()`, `submitPayout()`, `onboardPayoutRecipient()`, `submitPayoutOnboard()`, `getPayoutRuns()`, `getPayoutTerms()`, `getPayoutInfo()` |
+| Treasury (discontinued 30 Nov 2026) | `getTreasuryInfo()`, `getTreasuryVault()`, `getTreasuryVaults()`, `getTreasuryStrategyAsset()`, `deployTreasuryVault()`, `depositToTreasuryVault()`, `withdrawFromTreasuryVault()`, `setTreasuryRebalanceManager()`, `buildTreasuryRebalance()`, `proposeTreasuryRebalance()`, `executeTreasuryRebalance()`, `submitTreasuryTx()` |
 | Audit Trail | `anchorAuditRecord()`, `getAuditInfo()` |
 | Reporting | `getReportingSummary()`, `getReportingExport()`, `getReportingExportUrl()` |
 | Admin | `configureLLM()` |
@@ -164,7 +154,7 @@ agent.initX402({
   network: 'stellar:testnet',
 });
 
-const response = await agent.x402Fetch('https://nirium-agent.fly.dev/api/v1/premium/signals');
+const response = await agent.x402Fetch('https://nirium-agent.fly.dev/api/v1/premium/market');
 const data = await response.json();
 ```
 
@@ -382,11 +372,11 @@ No in-memory store ships with the package, and you do not need Upstash: any stor
 
 | Access | Endpoints |
 |---|---|
-| **Public** (no key) | `health`, `loop/status`, `execute-demo`, `signals/recent`, `skills` list |
-| **Protected** (API key) | `execute`, `market`, `loop/start\|stop\|scan`, `subscriptions`, `skills/install`, `webhooks` |
-| **WebSocket** (JWT) | `/ws/signals` - real-time signal stream |
-| **x402 Premium** | `/api/v1/premium/signals` ($0.02 USDC), `/api/v1/premium/market` ($0.05 USDC). `/premium/signals` only exists on testnet: on mainnet it answers `501` (no signal source there) and does not charge. `/premium/market` is paid on both networks. |
-| **MPP Charge** | `/api/v1/mpp/signals`, `/api/v1/mpp/market` (testnet verified with settled payments on 15 Oct 2026, mainnet untested, see [MPP Charge](#mpp-charge-experimental)) |
+| **Public** (no key) | `health`, `loop/status`, `skills` list |
+| **Protected** (API key) | `market`, `loop/start\|stop\|scan`, `subscriptions`, `skills/install`, `webhooks` |
+| **WebSocket** (JWT) | `/ws/signals` - signal stream. The hosted endpoint did not accept connections when checked on 21 Nov 2026; run your own agent to use it. |
+| **x402 Premium** | `/api/v1/premium/market` ($0.05 USDC), paid on both networks. `/premium/signals` and `/premium/execute` were closed on 1 Dec 2026 and answer `410` without charging. |
+| **MPP Charge** | `/api/v1/mpp/market` (`/mpp/signals` closed on 1 Dec 2026; testnet verified with settled payments on 15 Oct 2026, mainnet untested, see [MPP Charge](#mpp-charge-experimental)) |
 
 ### x402 Metrics: Observability Wrapper
 
@@ -460,52 +450,9 @@ x402_settlement_latency_seconds_count{route="GET /signals"} 8
 
 No payer addresses or PII are included in metrics output - aggregates only.
 
-## Payouts
+## Treasury and Payouts (discontinued)
 
-Batch disbursement, non-custodial: the node builds an **unsigned** transaction, you sign it with your own wallet and broadcast it. Nirium never holds funds and never sees your keys.
-
-```typescript
-const run = await agent.createPayoutRun({
-  recipients: [{ wallet: 'GABC...', amount: '250.00' }],
-  acknowledgeTerms: true,       // required on every network - 403 without it
-});
-
-const signedXdr = await signWithYourWallet(run.xdr);
-const settled = await agent.submitPayout(run.runId, signedXdr);
-console.log(settled.txHash, settled.cid);   // on-chain hash + IPFS receipt
-```
-
-Licensed for **independent service payments only** - contractors, freelancers, B2B. Not for subordinate-employee salary. Read `getPayoutTerms()` before integrating; classifying recipients and meeting tax and labor obligations is the client's responsibility.
-
-Mainnet is invite-only during early access and additionally requires `clientInfo`.
-
-## Treasury Rebalance
-
-Two ways to rebalance a DeFindex vault between idle cash and an invested strategy. Neither is a swap. The contract's `rebalance()` accepts four instructions (`Unwind`, `Invest`, `SwapExactIn`, `SwapExactOut`); these methods only send `Unwind` and `Invest`. None of the four accepts a destination address, so withdrawing anywhere but back into the vault itself is not expressible.
-
-### Propose: you review and sign (open on testnet, invite-only on mainnet)
-
-The agent decides what it would do, using the same decision logic as the autonomous signer below, but it never signs. Works for any vault where you're already the on-chain rebalance manager. Open to any key on testnet. On mainnet it needs an invited (institutional) key, like every Treasury call that builds a transaction except withdraw; a free key gets a 403.
-
-```typescript
-const proposal = await agent.proposeTreasuryRebalance({
-  vault: 'CABC...',
-  caller: 'GABC...',   // must already be this vault's rebalanceManager on-chain
-  enterAt: 2.5,        // your own mandate - Nirium never supplies a default here
-  exitAt: 2.0,
-});
-
-if (proposal.instructions.length) {
-  const signedXdr = await signWithYourWallet(proposal.xdr!);
-  await agent.submitTreasuryTx(signedXdr);
-} else {
-  console.log('Nothing to propose:', proposal.reason);
-}
-```
-
-### Autonomous: Nirium signs, invite-only until a written legal opinion
-
-`executeTreasuryRebalance()` has Nirium sign and submit with its own RebalanceManager key - full autonomy, no per-cycle approval. **This is invite-only while a specific legal question stays open**: whether executing on a client's behalf without taking custody still counts as regulated facilitation under Mexican law. It only runs against vaults explicitly allowlisted server-side; calling it against any other vault returns 403, and Nirium's mainnet infrastructure returns 501 for it entirely, since that box holds no signing key by design. Ask if you want autonomous execution today - otherwise, `proposeTreasuryRebalance()` above gives you the same decision-making with you as the one who signs.
+Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026. The methods are still in this package, but the node no longer builds, signs or sends anything for them (it answers `410`).
 
 ## Requirements
 
