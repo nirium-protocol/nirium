@@ -14,6 +14,7 @@ import aiohttp  # type: ignore
 import websockets  # type: ignore
 import inspect
 import time
+import warnings
 from decimal import Decimal, InvalidOperation
 from typing import Awaitable, Callable, Dict, Any, List, Optional, Union, NoReturn
 from stellar_sdk import Keypair, Network, Server, TransactionBuilder, Asset  # type: ignore
@@ -27,6 +28,15 @@ import math as _math
 # Cuenta nula: la transacción de pago es una plantilla y el facilitador la
 # re-emite con su propia cuenta y secuencia al pagar el fee de red.
 _X402_NULL_ACCOUNT = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF"
+
+_TREASURY_CLOSED = "Treasury was tested only with the Nirium team's own funds and discontinued on 30 Nov 2026."
+_PAYOUTS_CLOSED = "Payouts was tested only with the Nirium team's own funds and discontinued on 30 Nov 2026."
+_STRATEGIES_CLOSED = "Closed together with Treasury (discontinued 30 Nov 2026)."
+
+
+def _warn_closed(method: str, reason: str) -> None:
+    """The node answers 410 for these routes; the methods stay so old code gets a clear error."""
+    warnings.warn(f"{method}() is deprecated. {reason} The node answers 410.", DeprecationWarning, stacklevel=3)
 
 logger = logging.getLogger("nirium.client")
 
@@ -383,7 +393,8 @@ class Agent:
         return await self._get("/api/loop/status")
 
     async def start_loop(self, config: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """Start the autonomous scanning loop."""
+        """Start the autonomous scanning loop. Deprecated: the node answers 410."""
+        _warn_closed("start_loop", _STRATEGIES_CLOSED)
         return await self._post("/api/loop/start", {"config": config or {}})
 
     async def stop_loop(self) -> Dict[str, Any]:
@@ -412,7 +423,10 @@ class Agent:
             asset: Base asset symbol (e.g. 'XLM')
             params: Optional dict — supports 'amount' in stroops (default 1000)
             stellar_account: Your Stellar wallet address. Required for legal consent verification.
+
+        Deprecated: the node answers 410.
         """
+        _warn_closed("execute", _STRATEGIES_CLOSED)
         extra: Dict[str, str] = {}
         if stellar_account:
             extra["x-stellar-account"] = stellar_account
@@ -426,7 +440,10 @@ class Agent:
 
         Returns a professional market assessment message.
         Response keys: success, simulated_profit, gas_consumed, message
+
+        Deprecated: the node answers 410.
         """
+        _warn_closed("execute_demo", _STRATEGIES_CLOSED)
         return await self._post("/api/execute-demo", {
             "strategy": strategy,
             "asset": asset,
@@ -435,7 +452,8 @@ class Agent:
     # ─── Signals ─────────────────────────────────────────────
 
     async def get_recent_signals(self, count: int = 20) -> Any:
-        """Get recent market signals."""
+        """Get recent market signals. Deprecated: the node answers 410."""
+        _warn_closed("get_recent_signals", _STRATEGIES_CLOSED)
         return await self._get(f"/api/signals/recent?count={count}")
 
     async def create_subscription(self, filters: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -525,12 +543,10 @@ class Agent:
 
     # ─── Payouts / Disbursements ─────────────────────────────
     #
-    # Non-custodial by construction: the node builds an unsigned XDR, you sign
-    # it with your own wallet and broadcast it via submit_payout. Nirium never
-    # holds funds and never sees your keys.
-    #
-    # Licensed for independent service payments only (contractors, freelancers,
-    # B2B) — never for subordinate-employee salary. See get_payout_terms().
+    # Payouts was tested only with the Nirium team's own funds and discontinued
+    # on 30 Nov 2026. The methods that build or send a run get a 410 from the
+    # node and raise a DeprecationWarning; get_payout_runs, get_payout_terms and
+    # get_payout_info still answer.
 
     async def create_payout_run(
         self,
@@ -544,10 +560,9 @@ class Agent:
     ) -> Dict[str, Any]:
         """Build a batch payout (up to 100 recipients) and get back an unsigned XDR.
 
-        ``acknowledge_terms`` must be True on every network — the node replies 403
-        without it. On mainnet the node is invite-only (institutional tier) and
-        additionally requires ``client_info`` with legalName, taxId and repName.
+        Deprecated: Payouts was discontinued on 30 Nov 2026 and the node answers 410.
         """
+        _warn_closed("create_payout_run", _PAYOUTS_CLOSED)
         payload: Dict[str, Any] = {
             "recipients": recipients,
             "acknowledgeTerms": acknowledge_terms,
@@ -561,7 +576,8 @@ class Agent:
         return await self._post("/api/payroll/run", payload)
 
     async def submit_payout(self, run_id: str, signed_xdr: str) -> Dict[str, Any]:
-        """Broadcast the payout XDR after signing it with your own wallet."""
+        """Broadcast the payout XDR after signing it with your own wallet. Deprecated: the node answers 410."""
+        _warn_closed("submit_payout", _PAYOUTS_CLOSED)
         return await self._post("/api/payroll/submit", {"runId": run_id, "signedXdr": signed_xdr})
 
     async def onboard_payout_recipient(
@@ -571,7 +587,8 @@ class Agent:
         sponsor: Optional[str] = None,
         limit: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Build a self-signed USDC trustline so a new recipient can receive payouts."""
+        """Build a self-signed USDC trustline so a new recipient can receive payouts. Deprecated: the node answers 410."""
+        _warn_closed("onboard_payout_recipient", _PAYOUTS_CLOSED)
         payload: Dict[str, Any] = {"employee": employee}
         for key, value in (("asset", asset), ("sponsor", sponsor), ("limit", limit)):
             if value is not None:
@@ -579,7 +596,8 @@ class Agent:
         return await self._post("/api/payroll/onboard", payload)
 
     async def submit_payout_onboard(self, signed_xdr: str) -> Dict[str, Any]:
-        """Broadcast the signed trustline XDR from onboard_payout_recipient."""
+        """Broadcast the signed trustline XDR from onboard_payout_recipient. Deprecated: the node answers 410."""
+        _warn_closed("submit_payout_onboard", _PAYOUTS_CLOSED)
         return await self._post("/api/payroll/onboard/submit", {"signedXdr": signed_xdr})
 
     async def get_payout_runs(self) -> Dict[str, Any]:
@@ -671,11 +689,12 @@ class Agent:
 
     # ─── Treasury (DeFindex) ───────────────────────────────────
     #
-    # Nirium never holds these funds. It holds the RebalanceManager role of a
-    # DeFindex vault the client deploys and owns — every write below returns
-    # an UNSIGNED XDR; you decide whether and when to sign it and call
-    # ``submit_treasury_tx``. ``rebalance()`` never takes a destination
-    # address, so withdrawal is not something the role can express.
+    # Treasury was tested only with the Nirium team's own funds and discontinued
+    # on 30 Nov 2026. Deploy, deposit and rebalance get a 410 from the node and
+    # raise a DeprecationWarning. The exits stay open: withdraw_from_treasury_vault,
+    # set_treasury_rebalance_manager and submit_treasury_tx, plus the reads.
+    # Nirium never held these funds; it held the RebalanceManager role of a
+    # vault the client deployed and owns.
 
     async def get_treasury_info(self) -> Dict[str, Any]:
         """Treasury node metadata: role, custody model, fees, security notes."""
@@ -714,7 +733,10 @@ class Agent:
         ``assets`` is ``[{"address": "C...", "strategies": [{"address": "C...", "name": "..."}]}]``.
         Sign the returned XDR with ``caller`` and submit via
         ``submit_treasury_tx``.
+
+        Deprecated: the node answers 410.
         """
+        _warn_closed("deploy_treasury_vault", _TREASURY_CLOSED)
         payload: Dict[str, Any] = {
             "manager": manager, "caller": caller, "assets": assets,
             "name": name, "symbol": symbol,
@@ -740,7 +762,10 @@ class Agent:
         ``amounts`` is one amount per vault asset, in stroops, as strings —
         an i128 does not survive a JSON number. Sign with ``from_`` and
         submit via ``submit_treasury_tx``.
+
+        Deprecated: the node answers 410.
         """
+        _warn_closed("deposit_to_treasury_vault", _TREASURY_CLOSED)
         payload: Dict[str, Any] = {"vault": vault, "from": from_, "amounts": [str(a) for a in amounts]}
         if invest is not None:
             payload["invest"] = invest
@@ -789,7 +814,10 @@ class Agent:
         expressible. Sign with the vault's RebalanceManager and submit via
         ``submit_treasury_tx``. To have Nirium sign with its own key instead,
         see ``execute_treasury_rebalance``.
+
+        Deprecated: the node answers 410.
         """
+        _warn_closed("build_treasury_rebalance", _TREASURY_CLOSED)
         payload: Dict[str, Any] = {"vault": vault, "instructions": instructions}
         if caller is not None:
             payload["caller"] = caller
@@ -803,14 +831,15 @@ class Agent:
         logic the autonomous signer uses (rate vs. your own ``enter_at``/``exit_at``),
         but this never signs. Returns an unsigned XDR for you to review and sign
         yourself, or an empty ``instructions`` list with a ``reason`` if there's
-        nothing to do right now. Public: no allowlist, no invite — works for any
-        vault where ``caller`` is already the on-chain rebalanceManager. Unlike
-        ``execute_treasury_rebalance``, Nirium never executes on your behalf here,
-        so this doesn't wait on the same written legal opinion the fully autonomous path does.
+        nothing to do right now. Unlike ``execute_treasury_rebalance``, Nirium
+        never executes on your behalf here.
 
         ``enter_at``/``exit_at`` are your mandate, not a Nirium default. ``min_idle``
         is stroops, as a string or number — omit for no minimum (0).
+
+        Deprecated: the node answers 410.
         """
+        _warn_closed("propose_treasury_rebalance", _TREASURY_CLOSED)
         payload: Dict[str, Any] = {
             "vault": vault, "caller": caller, "enterAt": enter_at, "exitAt": exit_at,
         }
@@ -825,7 +854,10 @@ class Agent:
 
         Only available where that key actually lives — mainnet's
         receive-only box returns 501 by design, not a broken 500.
+
+        Deprecated: the node answers 410.
         """
+        _warn_closed("execute_treasury_rebalance", _TREASURY_CLOSED)
         payload: Dict[str, Any] = {"vault": vault, "instructions": instructions}
         if caller is not None:
             payload["caller"] = caller

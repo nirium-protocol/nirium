@@ -616,6 +616,7 @@ export interface TreasuryVaultState {
     holderBalance?: string;
     /** True only when Nirium holds RebalanceManager and NOT Manager on this vault. */
     niriumIsRebalanceManagerOnly: boolean | null;
+    /** Wire value kept for compatibility. Autonomous rebalancing was discontinued with Treasury on 30 Nov 2026. */
     autonomousRebalancing: 'enabled' | 'invite-only' | 'not-managed-by-nirium';
 }
 
@@ -757,6 +758,8 @@ export class Agent {
      * Strategy names: flash-loan-arb, path-arbitrage, cross-dex, blend-yield, soroswap-swap
      *
      * @param stellarAccount - Your Stellar wallet address (required for legal consent verification)
+     * @deprecated Closed together with Treasury (discontinued 30 Nov 2026).
+     * The node answers 410.
      */
     async execute(
         strategy: string,
@@ -774,6 +777,8 @@ export class Agent {
     /**
      * Demo execution (Soroban dry-run simulation, no TX submitted).
      * Returns a professional market assessment message.
+     * @deprecated Closed together with Treasury (discontinued 30 Nov 2026).
+     * The node answers 410.
      */
     async executeDemo(strategy: string, asset: string): Promise<{
         success: boolean;
@@ -806,7 +811,11 @@ export class Agent {
         return this.request('GET', '/api/loop/status');
     }
 
-    /** Start the autonomous scanning loop. */
+    /**
+     * Start the autonomous scanning loop.
+     * @deprecated Closed together with Treasury (discontinued 30 Nov 2026).
+     * The node answers 410.
+     */
     async startLoop(config?: Record<string, unknown>): Promise<{ success: boolean; message: string }> {
         return this.request('POST', '/api/loop/start', { config });
     }
@@ -830,7 +839,11 @@ export class Agent {
         return this.request('POST', '/api/subscriptions', { filters: options });
     }
 
-    /** Get recent signals. */
+    /**
+     * Get recent signals.
+     * @deprecated Closed together with Treasury (discontinued 30 Nov 2026).
+     * The node answers 410.
+     */
     async getRecentSignals(count = 20): Promise<{ signals: Signal[] }> {
         return this.request('GET', `/api/signals/recent?count=${count}`);
     }
@@ -956,31 +969,36 @@ export class Agent {
 
     // ─── Payouts / Disbursements ─────────────────────────────
     //
-    // Non-custodial by construction: the node builds an unsigned XDR, you sign
-    // it with your own wallet and broadcast it via submitPayout. Nirium never
-    // holds funds and never sees your keys.
-    //
-    // Licensed for independent service payments only (contractors, freelancers,
-    // B2B) — never for subordinate-employee salary. See getPayoutTerms().
+    // Payouts was tested only with the Nirium team's own funds and discontinued
+    // on 30 Nov 2026. The methods that build or send a run get a 410 from the
+    // node; getPayoutRuns, getPayoutTerms and getPayoutInfo still answer.
 
     /**
      * Build a batch payout (up to 100 recipients in one classic Stellar tx).
      * Returns an unsigned XDR to sign with your own wallet.
      *
-     * `acknowledgeTerms: true` is mandatory on every network — the node replies
-     * 403 without it. On mainnet the node is invite-only (institutional tier)
-     * and additionally requires `clientInfo`.
+     *
+     * @deprecated Payouts was tested only with the Nirium team's own funds and
+     * discontinued on 30 Nov 2026. The node answers 410.
      */
     async createPayoutRun(options: PayoutRunOptions): Promise<PayoutRun> {
         return this.request('POST', '/api/payroll/run', options as unknown as Record<string, unknown>);
     }
 
-    /** Broadcast the payout XDR after signing it with your own wallet. */
+    /**
+     * Broadcast the payout XDR after signing it with your own wallet.
+     * @deprecated Payouts was tested only with the Nirium team's own funds and
+     * discontinued on 30 Nov 2026. The node answers 410.
+     */
     async submitPayout(runId: string, signedXdr: string): Promise<PayoutRun> {
         return this.request('POST', '/api/payroll/submit', { runId, signedXdr });
     }
 
-    /** Build a self-signed USDC trustline so a new recipient can receive payouts. */
+    /**
+     * Build a self-signed USDC trustline so a new recipient can receive payouts.
+     * @deprecated Payouts was tested only with the Nirium team's own funds and
+     * discontinued on 30 Nov 2026. The node answers 410.
+     */
     async onboardPayoutRecipient(
         employee: string,
         options?: { asset?: string; sponsor?: string; limit?: string }
@@ -988,7 +1006,11 @@ export class Agent {
         return this.request('POST', '/api/payroll/onboard', { employee, ...options });
     }
 
-    /** Broadcast the signed trustline XDR from onboardPayoutRecipient. */
+    /**
+     * Broadcast the signed trustline XDR from onboardPayoutRecipient.
+     * @deprecated Payouts was tested only with the Nirium team's own funds and
+     * discontinued on 30 Nov 2026. The node answers 410.
+     */
     async submitPayoutOnboard(signedXdr: string): Promise<Record<string, unknown>> {
         return this.request('POST', '/api/payroll/onboard/submit', { signedXdr });
     }
@@ -1073,9 +1095,11 @@ export class Agent {
 
     // ─── Treasury (DeFindex) ─────────────────────────────────
     //
-    // Nirium never holds these funds — it holds the RebalanceManager role of
-    // a DeFindex vault the client deploys and owns. Every write below returns
-    // an unsigned XDR; sign it yourself and call submitTreasuryTx.
+    // Treasury was tested only with the Nirium team's own funds and discontinued
+    // on 30 Nov 2026. Deploy, deposit and rebalance get a 410 from the node. The
+    // exits stay open: withdrawFromTreasuryVault, setTreasuryRebalanceManager
+    // and submitTreasuryTx, plus the read methods. Nirium never held these funds;
+    // it held the RebalanceManager role of a vault the client deployed and owns.
 
     /** Treasury node metadata: role, custody model, fees, security notes. */
     async getTreasuryInfo(): Promise<Record<string, unknown>> {
@@ -1102,12 +1126,18 @@ export class Agent {
      * control (rescue, pause, revoke); Nirium only ever holds
      * `rebalanceManager`, which cannot withdraw or change roles. Sign with
      * `caller` and submit via submitTreasuryTx.
+     * @deprecated Treasury was tested only with the Nirium team's own funds and
+     * discontinued on 30 Nov 2026. The node answers 410.
      */
     async deployTreasuryVault(options: TreasuryDeployOptions): Promise<TreasuryDeployResult> {
         return this.request('POST', '/api/treasury/deploy', options as unknown as Record<string, unknown>);
     }
 
-    /** Build an unsigned deposit XDR. Sign with `from` and submit via submitTreasuryTx. */
+    /**
+     * Build an unsigned deposit XDR. Sign with `from` and submit via submitTreasuryTx.
+     * @deprecated Treasury was tested only with the Nirium team's own funds and
+     * discontinued on 30 Nov 2026. The node answers 410.
+     */
     async depositToTreasuryVault(
         options: TreasuryDepositOptions
     ): Promise<{ ok: boolean; network: string; vault: string; xdr: string; signWith: string }> {
@@ -1135,6 +1165,8 @@ export class Agent {
      * strategies — no other instruction is expressible). Sign with the
      * vault's RebalanceManager and submit via submitTreasuryTx. To have
      * Nirium sign with its own key instead, see executeTreasuryRebalance.
+     * @deprecated Treasury was tested only with the Nirium team's own funds and
+     * discontinued on 30 Nov 2026. The node answers 410.
      */
     async buildTreasuryRebalance(options: TreasuryRebalanceOptions): Promise<TreasuryRebalanceResult> {
         return this.request('POST', '/api/treasury/rebalance', options as unknown as Record<string, unknown>);
@@ -1148,8 +1180,9 @@ export class Agent {
      * there's nothing to do right now. Public: no allowlist, no invite —
      * works for any vault where `caller` is already the on-chain
      * rebalanceManager. Unlike executeTreasuryRebalance, Nirium never
-     * executes on your behalf here, so this doesn't wait on the same legal
-     * review the fully autonomous path does.
+     * executes on your behalf here.
+     * @deprecated Treasury was tested only with the Nirium team's own funds and
+     * discontinued on 30 Nov 2026. The node answers 410.
      */
     async proposeTreasuryRebalance(options: TreasuryProposeRebalanceOptions): Promise<TreasuryProposeRebalanceResult> {
         return this.request('POST', '/api/treasury/rebalance/propose', options as unknown as Record<string, unknown>);
@@ -1159,6 +1192,8 @@ export class Agent {
      * Sign and submit a rebalance with Nirium's own RebalanceManager key and
      * wait for confirmation. Only available where that key actually lives —
      * mainnet's receive-only box returns 501 by design, not a broken 500.
+     * @deprecated Treasury was tested only with the Nirium team's own funds and
+     * discontinued on 30 Nov 2026. The node answers 410.
      */
     async executeTreasuryRebalance(options: TreasuryRebalanceOptions): Promise<TreasuryRebalanceExecuteResult> {
         return this.request('POST', '/api/treasury/rebalance/execute', options as unknown as Record<string, unknown>);
@@ -1270,7 +1305,7 @@ export class Agent {
      * // Browser: the key never leaves the wallet
      * agent.initX402({ signer: freighterSigner, network: 'stellar:pubnet' });
      *
-     * const data = await agent.x402Fetch('https://nirium-agent.fly.dev/api/v1/premium/signals');
+     * const data = await agent.x402Fetch('https://nirium-agent.fly.dev/api/v1/premium/market');
      * ```
      */
     initX402(config: X402Config): void {

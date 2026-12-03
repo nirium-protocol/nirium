@@ -2,7 +2,7 @@ from setuptools import setup, find_packages
 
 setup(
     name="nirium",
-    version="0.12.9",
+    version="0.14.0",
     package_dir={"": "src"},
     packages=find_packages(where="src"),
     install_requires=[

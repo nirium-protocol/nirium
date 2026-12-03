@@ -2,6 +2,12 @@
 
 All notable changes to the `nirium` package are documented here.
 
+## 0.22.0 - unreleased
+
+- Marked `@deprecated` the methods whose node routes answer `410`: `execute()`, `executeDemo()`, `startLoop()`, `getRecentSignals()`, `createPayoutRun()`, `submitPayout()`, `onboardPayoutRecipient()`, `submitPayoutOnboard()`, `deployTreasuryVault()`, `depositToTreasuryVault()`, `buildTreasuryRebalance()`, `proposeTreasuryRebalance()` and `executeTreasuryRebalance()`. Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026. The methods stay, so existing code gets the node's error instead of a missing function.
+- Not deprecated: the treasury exits (`withdrawFromTreasuryVault()`, `setTreasuryRebalanceManager()`, `submitTreasuryTx()`), the treasury reads and `getPayoutRuns()` / `getPayoutTerms()` / `getPayoutInfo()`.
+- Docs no longer say "invite-only"; the `x402Fetch()` example uses `/api/v1/premium/market`.
+
 ## 0.21.0 - 2026-11-29
 
 - `anchorAuditRecord()` takes `signer` (a Stellar Keypair or anything with `publicKey()` and `sign()`) and `signerId`: it signs `nirium-audit-v1:<content_sha256>` locally, sends only the public key and the signature, and throws if the node does not confirm the key in `attestedBy`. New exports `auditContentSha256()` and `attestAuditRecord()` for signing elsewhere. Works with stellar-sdk 17, whose `Keypair.sign()` returns a `Uint8Array`.

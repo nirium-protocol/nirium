@@ -128,9 +128,10 @@ live mainnet agent right now:
 
 Paid tools (`get_premium_market` $0.05 over x402, `get_mpp_market` $0.05 over MPP;
 on nirium-mcp 0.6.13 the MPP tool is expected to fail until `@stellar/mpp` supports stellar-sdk 17, use 0.6.12 for it) need a funded `STELLAR_SECRET_KEY`.
-`/api/v1/premium/market` is payable on testnet and mainnet. `get_premium_signals`,
-`execute_paid_strategy` and `get_mpp_signals` call endpoints that were closed on
-1 Dec 2026 and answer `410` without charging. Don't offer them to a user.
+`/api/v1/premium/market` is payable on testnet and mainnet. nirium-mcp 0.9.0
+removed the tools for closed endpoints (`get_premium_signals`, `execute_paid_strategy`,
+`get_mpp_signals`, `execute_demo`, `start_loop`). Older versions still list them and they
+answer `410` without charging. Don't offer them to a user.
 
 ## Reference
 
