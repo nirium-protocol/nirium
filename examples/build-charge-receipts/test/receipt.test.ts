@@ -25,6 +25,7 @@ test('the record carries the resource and the request inside, next to the charge
   const r = buildChargeRecord(req(), res(), served, '2026-11-29T00:00:00.000Z');
   assert.equal(r.kind, RECORD_KIND);
   assert.equal(r.resource, 'https://seller.example/api/answer');
+  assert.equal(r.resourceAssertedBy, 'seller');
   assert.deepEqual(r.request, served);
   assert.equal(r.commitment, C);
   assert.equal(r.chargeId, 'ch_1');

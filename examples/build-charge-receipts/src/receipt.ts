@@ -99,6 +99,9 @@ export function buildChargeRecord(
     ...(ledger.contractChargeId ? { contractChargeId: ledger.contractChargeId } : {}),
     resource,
     request: served,
+    // The resource and the request come from the seller's own /settle call:
+    // neither the gateway nor the chain stores them, so the record says so.
+    resourceAssertedBy: 'seller',
     settledAt,
   };
 }
