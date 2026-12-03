@@ -1,12 +1,11 @@
 # nirium
 
-Verifiable receipts, agentic payments and treasury execution for **Nirium Protocol** on Stellar/Soroban - Python client.
+Verifiable receipts and agentic payments (x402) for **Nirium Protocol** on Stellar/Soroban - Python client.
 
 - **Audit Trail:** anchor a SHA-256 of any event to IPFS and get back a CID that anyone can re-check, optionally signed with your agent's own Stellar key so it also proves *who* declared it. See [Audit Trail](#audit-trail).
 - **x402 payments:** pay for x402 APIs with `init_x402()` / `x402_fetch()`, or from any LangChain agent with `NiriumX402Tool`.
-- **Treasury:** a Nirium agent can move a vault you own between idle cash and its strategy (USDC, or tokenized CETES issued by Etherfuse). Nothing is swapped. It runs on its own on testnet. On mainnet, deploying, depositing, proposals and autonomous execution are invite-only, and withdrawing is always open.
 
-**Status:** x402 and Audit Trail run on Stellar mainnet; MPP Charge does not work in this version; Treasury on mainnet is invite-only (withdrawing stays open). Every claim, with its network, date and transaction hash: [EVIDENCE.md](https://github.com/nirium-protocol/nirium/blob/main/EVIDENCE.md).
+**Status:** x402 and Audit Trail run on Stellar mainnet; MPP Charge does not work in this version; Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026. Every claim, with its network, date and transaction hash: [EVIDENCE.md](https://github.com/nirium-protocol/nirium/blob/main/EVIDENCE.md).
 
 ## Install
 
@@ -36,11 +35,6 @@ async def main():
     market = await agent.get_market()
     print(f"XLM Price: ${market['xlmPrice']:.4f}")
 
-    # Trigger a demo strategy on Nirium's own shared testnet vault - a real,
-    # working transaction, not a simulation, but it moves Nirium's testnet
-    # funds, not yours. To rebalance YOUR OWN vault, see Treasury Rebalance below.
-    result = await agent.execute("blend-yield", "USDC", {"amount": 5000})
-    print(f"Success: {result['success']} | TX: {result.get('txHash')}")
 
 asyncio.run(main())
 ```
@@ -167,7 +161,7 @@ agent.init_x402(
     network="stellar:testnet"
 )
 
-response = await agent.x402_fetch("https://nirium-agent.fly.dev/api/v1/premium/signals")
+response = await agent.x402_fetch("https://nirium-agent.fly.dev/api/v1/premium/market")
 ```
 
 **Spending limits (0.12.0).** `x402_fetch()` pays only what the 402 offers on the network you configured; it never falls back to another network (`X402NetworkMismatchError`). It pays USDC up to **$1** per request by default, like the TypeScript SDK. Anything above the cap, or in another asset, is refused before signing (`X402SpendCapError`) unless you raise the cap or decide case by case:
@@ -241,7 +235,7 @@ agent = create_agent(model="gpt-4o-mini", tools=[tool])
 result = agent.invoke({
     "messages": [{
         "role": "user",
-        "content": "Fetch https://nirium-agent.fly.dev/api/v1/premium/signals",
+        "content": "Fetch https://nirium-agent.fly.dev/api/v1/premium/market",
     }]
 })
 ```
@@ -264,74 +258,32 @@ This is not fixed in the version published today. Use x402 (`init_x402()` / `x40
 
 | Access | Endpoints |
 |---|---|
-| **Public** (no key) | `health`, `loop/status`, `execute-demo`, `signals/recent`, `skills` list |
-| **Protected** (API key) | `execute`, `market`, `loop/start\|stop\|scan`, `subscriptions`, `skills/install`, `webhooks` |
+| **Public** (no key) | `health`, `loop/status`, `skills` list |
+| **Protected** (API key) | `market`, `loop/start\|stop\|scan`, `subscriptions`, `skills/install`, `webhooks` |
 | **WebSocket** (JWT) | `/ws/signals` - signal stream. The hosted endpoint did not accept connections when checked on 21 Nov 2026; run your own agent to use it. |
-| **x402 Premium** | `/api/v1/premium/signals` ($0.02 USDC), `/api/v1/premium/market` ($0.05 USDC) |
-| **MPP Charge** | `/api/v1/mpp/signals`, `/api/v1/mpp/market` (testnet verified with the TypeScript client on 15 Oct 2026, mainnet untested; `mpp_fetch()` does not work in this version) |
+| **x402 Premium** | `/api/v1/premium/market` ($0.05 USDC), paid on both networks. `/premium/signals` and `/premium/execute` were closed on 1 Dec 2026 and answer `410` without charging. |
+| **MPP Charge** | `/api/v1/mpp/market` (`/mpp/signals` closed on 1 Dec 2026; testnet verified with the TypeScript client on 15 Oct 2026, mainnet untested; `mpp_fetch()` does not work in this version) |
 
-## Payouts
+## Treasury and Payouts (discontinued)
 
-Batch disbursement, non-custodial: the node builds an **unsigned** transaction, you sign it with your own wallet and broadcast it. Nirium never holds funds and never sees your keys.
-
-```python
-run = await agent.create_payout_run(
-    recipients=[{"wallet": "GABC...", "amount": "250.00"}],
-    acknowledge_terms=True,   # required on every network - 403 without it
-)
-
-signed_xdr = sign_with_your_wallet(run["xdr"])
-settled = await agent.submit_payout(run["runId"], signed_xdr)
-print(settled["txHash"], settled["cid"])   # on-chain hash + IPFS receipt
-```
-
-Licensed for **independent service payments only** - contractors, freelancers, B2B. Not for subordinate-employee salary. Read `get_payout_terms()` before integrating; classifying recipients and meeting tax and labor obligations is the client's responsibility.
-
-Mainnet is invite-only during early access and additionally requires `client_info`.
-
-## Treasury Rebalance
-
-Two ways to rebalance a DeFindex vault between idle cash and an invested strategy. Neither is a swap. The contract's `rebalance()` accepts four instructions (`Unwind`, `Invest`, `SwapExactIn`, `SwapExactOut`); these methods only send `Unwind` and `Invest`. None of the four accepts a destination address, so withdrawing anywhere but back into the vault itself is not expressible.
-
-### Propose - you review and sign (open on testnet, invite-only on mainnet)
-
-The agent decides what it would do, using the same decision logic as the autonomous signer below, but it never signs. Works for any vault where you're already the on-chain rebalance manager. Open to any key on testnet. On mainnet it needs an invited (institutional) key, like every Treasury call that builds a transaction except withdraw; a free key gets a 403.
-
-```python
-proposal = await agent.propose_treasury_rebalance(
-    vault="CABC...",
-    caller="GABC...",   # must already be this vault's rebalanceManager on-chain
-    enter_at=2.5,        # your own mandate - Nirium never supplies a default here
-    exit_at=2.0,
-)
-
-if proposal["instructions"]:
-    signed_xdr = sign_with_your_wallet(proposal["xdr"])
-    await agent.submit_treasury_tx(signed_xdr)
-else:
-    print("Nothing to propose:", proposal["reason"])
-```
-
-### Autonomous - Nirium signs, invite-only until a written legal opinion
-
-`execute_treasury_rebalance()` has Nirium sign and submit with its own RebalanceManager key - full autonomy, no per-cycle approval. **This is invite-only while a specific legal question stays open**: whether executing on a client's behalf without taking custody still counts as regulated facilitation under Mexican law. It only runs against vaults explicitly allowlisted server-side; calling it against any other vault returns 403, and Nirium's mainnet infrastructure returns 501 for it entirely, since that box holds no signing key by design. Ask if you want autonomous execution today - otherwise, `propose_treasury_rebalance()` above gives you the same decision-making with you as the one who signs.
+Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026. The methods are still in this package, but the node no longer builds, signs or sends anything for them (it answers `410`).
 
 ## API Coverage
 
 | Category | Methods |
 |---|---|
 | Health | `ping()`, `health()`, `system_health()` |
-| Execution | `execute()`, `execute_demo()` |
+| Execution (closed with Treasury, 30 Nov 2026) | `execute()`, `execute_demo()` |
 | Market | `get_tickers()`, `get_market()`, `get_stats()`, `get_loop_status()`, `start_loop()`, `stop_loop()`, `trigger_scan()` |
-| Signals | `create_subscription()`, `get_subscriptions()`, `delete_subscription()`, `get_subscription_stats()`, `get_recent_signals()` |
+| Signals (the hosted signal feed closed on 1 Dec 2026) | `create_subscription()`, `get_subscriptions()`, `delete_subscription()`, `get_subscription_stats()`, `get_recent_signals()` |
 | Skills | `get_skills()`, `install_skill()`, `uninstall_skill()`, `get_skill_marketplace()`, `execute_skill_action()` |
 | Strategies | `get_strategies()` |
 | Webhooks | `register_webhook()`, `get_webhooks()`, `delete_webhook()`, `test_webhook()` |
 | Auth | `get_auth_token()`, `create_auth_key()`, `get_auth_keys()`, `revoke_auth_key()` |
 | Revenue | `get_revenue()`, `get_info()` |
 | Nodes | `get_nodes()` |
-| Payouts | `create_payout_run()`, `submit_payout()`, `onboard_payout_recipient()`, `submit_payout_onboard()`, `get_payout_runs()`, `get_payout_terms()`, `get_payout_info()` |
-| Treasury | `get_treasury_info()`, `get_treasury_vault()`, `get_treasury_vaults()`, `get_treasury_strategy_asset()`, `deploy_treasury_vault()`, `deposit_to_treasury_vault()`, `withdraw_from_treasury_vault()`, `set_treasury_rebalance_manager()`, `build_treasury_rebalance()`, `propose_treasury_rebalance()`, `execute_treasury_rebalance()`, `submit_treasury_tx()` |
+| Payouts (discontinued 30 Nov 2026) | `create_payout_run()`, `submit_payout()`, `onboard_payout_recipient()`, `submit_payout_onboard()`, `get_payout_runs()`, `get_payout_terms()`, `get_payout_info()` |
+| Treasury (discontinued 30 Nov 2026) | `get_treasury_info()`, `get_treasury_vault()`, `get_treasury_vaults()`, `get_treasury_strategy_asset()`, `deploy_treasury_vault()`, `deposit_to_treasury_vault()`, `withdraw_from_treasury_vault()`, `set_treasury_rebalance_manager()`, `build_treasury_rebalance()`, `propose_treasury_rebalance()`, `execute_treasury_rebalance()`, `submit_treasury_tx()` |
 | Audit Trail | `anchor_audit_record()`, `get_audit_info()` |
 | Reporting | `get_reporting_summary()`, `get_reporting_export()` |
 | Admin | `configure_llm()` |

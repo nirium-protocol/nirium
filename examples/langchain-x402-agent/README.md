@@ -32,7 +32,7 @@ Expected result: the agent calls `nirium_x402_fetch`, the SDK completes the 402 
 
 1. Copy the printed `x402_settlement_tx` value, or look up the paid response / facilitator receipt.
 2. Open `https://stellar.expert/explorer/testnet/tx/<TRANSACTION_HASH>`.
-3. Confirm the destination and amount match the premium route (`/api/v1/premium/signals` is $0.02 USDC on the public Nirium testnet agent).
+3. Confirm the destination and amount match the premium route (`/api/v1/premium/market` is $0.05 USDC on the public Nirium testnet agent).
 
 This example was paid end-to-end against the public Nirium testnet endpoint on 23 August 2026. Settlement hash:
 

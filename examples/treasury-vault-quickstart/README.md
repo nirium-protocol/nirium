@@ -1,5 +1,7 @@
 # Non-custodial treasury vault quickstart
 
+> **Discontinued.** Treasury was tested only with the team's own funds and discontinued on 30 Nov 2026. This example is kept for reference: the node no longer builds deploy, deposit or rebalance transactions, so it will not run end to end.
+
 A complete TypeScript loop against a **live Stellar testnet** DeFindex vault:
 
 1. `deployTreasuryVault({ caller, manager })` → sign the unsigned XDR with **your** key → `submitTreasuryTx`

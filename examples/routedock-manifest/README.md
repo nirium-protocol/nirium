@@ -1,5 +1,7 @@
 # RouteDock manifest for Nirium's x402 signals endpoint
 
+> **Update, 2 Dec 2026:** the hosted `/api/v1/premium/signals` endpoint was closed on 1 Dec 2026 and answers `410`. The manifest pattern below still applies; point it at `/api/v1/premium/market` ($0.05 USDC) or at your own `x402Serve()` route.
+
 Serves a signed [RouteDock](https://github.com/winsznx/routedock) discovery
 manifest (`GET /.well-known/routedock.json`) for Nirium's real x402 endpoint:
 

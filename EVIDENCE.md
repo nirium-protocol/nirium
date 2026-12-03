@@ -98,6 +98,8 @@ Not counted as users above:
 
 ## 7. Treasury (mainnet, self-funded)
 
+Treasury was tested only with the team's own funds and discontinued on 30 Nov 2026. The rows below are kept as history.
+
 Four `rebalance()` calls on mainnet, 6 Aug 2026 01:54-02:29 UTC, from RebalanceManager [`GCEAC7KK...MNI`](https://stellar.expert/explorer/public/account/GCEAC7KKHLSPNHEO3N662N57ABRQZQ7QDVIZWQSQAUJZDMHU6ZEH7MNI): [tx1](https://stellar.expert/explorer/public/tx/b7bf6d7079aa128081ac2a5091cbff2da2b1e9f2157232209cf03eab00f840a9), [tx2](https://stellar.expert/explorer/public/tx/9f0e7e03cf3f17655b7e1b755c6a3fb5e65c499835424e440e601ecc8b68f033), [tx3](https://stellar.expert/explorer/public/tx/d8bec2b44a0b053d45f843aed21f87e217a2fe87d2761c1e2d3b04318f6330b1), [tx4](https://stellar.expert/explorer/public/tx/ccae5347739e1f65d319f4ce4c2b586661365ffc919e572a758fd2e11a9b7f45). Team's own funds, self-directed. Treasury was tested only with the team's own funds and was discontinued on 30 Nov 2026.
 
 ## 8. External open-source contributions (GitHub API, checked 28 Nov)

@@ -3,16 +3,17 @@
 [![CI](https://github.com/nirium-protocol/nirium/actions/workflows/ci.yml/badge.svg)](https://github.com/nirium-protocol/nirium/actions/workflows/ci.yml)
 [![Security Gate](https://github.com/nirium-protocol/nirium/actions/workflows/security-gate.yml/badge.svg)](https://github.com/nirium-protocol/nirium/actions/workflows/security-gate.yml)
 
-Open-source verifiable receipts (Audit Trail), agentic payments (x402/MPP) and treasury execution for Stellar/Soroban.
+Open-source verifiable receipts (Audit Trail), agentic payments (x402/MPP) and Reporting for Stellar/Soroban.
 
 This repository contains the TypeScript and Python SDKs, the MCP server, the CLI, examples and quickstarts that let any developer:
 
 - **Anchor tamper-evident audit trails**: SHA-256 content hash pinned to IPFS, optionally carrying an ed25519 signature that proves *who* declared the fact, not just that it is unaltered. Records are pinned with Pinata. To read them back, `nirium verify` and the `verify-audit-cid` Action try a dedicated Filebase gateway first and fall back to shared public gateways, which often answer `429` under load.
 - **Get paid by AI agents**: put your own API behind an x402 pay-gate in one call with `x402Serve()`, or pay for someone else's with `initX402()`.
 - **Cap what your own agent can spend**: both SDKs refuse a payment above $1 of USDC by default unless you raise the cap (TypeScript through `@x402/core`, Python since 0.12.0, which also refuses a 402 offered on another network). On top of that, an experimental pre-sign policy hook (`initX402({ policy })`, shipped in 0.16.0) asks your own ALLOW/DENY policy before any payment is signed - see [`packages/sdk/README.md#pre-sign-policy-hook-experimental`](./packages/sdk/README.md#pre-sign-policy-hook-experimental) for its real scope and what it does not cover.
-- **Automate on-chain treasury**: a Nirium agent moves idle capital into a CETES strategy (tokenized Mexican T-bills via Etherfuse) and back, over a vault **you** own. The agent can propose a rebalance without ever holding a signing key. On mainnet, deploying, depositing, proposals and autonomous execution (the agent signs) are invite-only until we have a written legal opinion; withdrawing is always open.
 
-Software-only and non-custodial: independent partners execute settlement, the client signs every fund movement, and Nirium never holds client funds.
+Software-only and non-custodial: independent partners execute settlement, the client signs every payment, and Nirium never holds client funds.
+
+The same receipts and pre-sign policy also run on other chains, each in its own repo: [nirium-solana](https://github.com/nirium-protocol/nirium-solana) and [nirium-avalanche](https://github.com/nirium-protocol/nirium-avalanche), with first versions on Base and Arbitrum. See [nirium.xyz/chains](https://nirium.xyz/chains).
 
 **Reviewing Nirium?** [`docs/FOR-REVIEWERS.md`](docs/FOR-REVIEWERS.md) is a ten-minute path through things you can check yourself. Every piece of evidence, with its network and date, is in [`EVIDENCE.md`](EVIDENCE.md). Verify any receipt with no account at [nirium.xyz/verify](https://nirium.xyz/verify), and see live usage, each row labeled with its source, at [nirium.xyz/stats](https://nirium.xyz/stats).
 
@@ -149,41 +150,35 @@ Uptime of nirium.xyz and the public mainnet and testnet endpoints is checked on 
 | x402 | Live on mainnet ([last settled payment 24 Nov 2026, our own test](https://stellar.expert/explorer/public/account/GCLBBPON256CV7ATEHM5B54BOKNC7GX53MBINJ42MHVXGDMMZ3ZWKBHP)) |
 | Audit Trail | Live on mainnet (last anchor 24 Nov 2026) |
 | Reporting | Live on mainnet |
-| Treasury Rebalance | Mainnet, invite-only (4 self-funded rebalances, last 6 Aug 2026) |
-| Payouts | Mainnet, invite-only (no mainnet runs yet) |
+| Treasury and Payouts | Tested only with the team's own funds and discontinued on 30 Nov 2026 |
 | Policy hook (pre-sign `ALLOW`/`DENY`) | Experimental (TypeScript SDK; Python SDK since 0.12.9) |
 | MPP Charge | Testnet only (client: use `nirium@0.19.8` until `@stellar/mpp` supports stellar-sdk 17) |
 
 The tables below back each row with a transaction hash or a live endpoint - this one is just the summary.
 
 **Update, 2026-10-24 (checked against the live `/api/v1/mpp/info` on both
-boxes that day):** that applies to x402 and the treasury path below, not to
+boxes that day):** that applies to x402, Audit Trail and Reporting, not to
 **MPP Charge**. MPP is implemented and `charge.enabled: true` on both
 networks, but it has only ever settled on **testnet** (pull and push, 15 Oct
 2026); mainnet is unverified. Don't read "live on both networks" as covering
 MPP - see `packages/sdk/README.md#mpp-charge-experimental`.
 
-**Mainnet** (real value). The API box holds **no signing key** by design; a separate process with no HTTP surface signs autonomous rebalances, and clients sign their own fund movements.
+**Mainnet** (real value). The API box holds **no signing key** by design, and clients sign their own payments.
 
 | What | Verify |
 |---|---|
 | First real x402 payment | [`8a2487b8…d73170`](https://stellar.expert/explorer/public/tx/8a2487b8545e02324ced5d902fa350f0f5d8c2d5d2210272506a320b36d73170) |
-| Treasury vault deployed (client signs) | [`93ff6284…78416`](https://stellar.expert/explorer/public/tx/93ff6284cdf03706624c88434a79fba1b213ee547f58e09a9248f75373178416) |
-| Autonomous invest (**the agent signs**) | [`82d73f53…6b3d4`](https://stellar.expert/explorer/public/tx/82d73f537e907140367f9343f63a36704c74a5286aced7a938cee8fffb56b3d4) |
 | API | [`nirium-agent-mainnet.fly.dev/health`](https://nirium-agent-mainnet.fly.dev/health) |
 
-That third transaction is the point: the agent moved funds it does not own, and the contract gave it no way to take them out. Nirium holds only the vault's `RebalanceManager` role, and `rebalance()` accepts no destination address: withdrawal is not *forbidden*, it is **inexpressible**.
-
-**Testnet** (no real value, where the loop and the key live, and where you should build).
+**Testnet** (no real value, and where you should build).
 
 | Contract | ID |
 |---|---|
-| NiriumVault | [`CDMFURE6MYROTA2A6DLD4TN2S4QTN64L2FZ2I2RY2AREONX6DUQOI2S2`](https://stellar.expert/explorer/testnet/contract/CDMFURE6MYROTA2A6DLD4TN2S4QTN64L2FZ2I2RY2AREONX6DUQOI2S2) (built from a GitHub-attested release, shown as verified on Stellar Expert; in use since 9 Nov 2026, replacing `CBTWMZCG…FAWSZU`) |
 | NiriumProtocol | [`CBKCTMTCCZQIPEESLHHEZKXYSPWNO24NEG33T2XSAAAHPISBND5CNSXX`](https://stellar.expert/explorer/testnet/contract/CBKCTMTCCZQIPEESLHHEZKXYSPWNO24NEG33T2XSAAAHPISBND5CNSXX) (deployed 25 Oct 2026, replacing `CC2TU5BD…FR5L5NR5`; no agents or strategies registered yet) |
 
 API: [`nirium-agent.fly.dev/health`](https://nirium-agent.fly.dev/health) · node catalog: [`/api/nodes`](https://nirium-agent.fly.dev/api/nodes)
 
-Nirium's own **NiriumVault** treasury contract stays on testnet and is audit-gated: no independent third-party audit has happened yet, and no client funds ever reach it. The mainnet treasury path runs over a **DeFindex** vault instead: a third-party contract audited by OtterSec (March 2025, 16 findings total - 13 of them vulnerabilities, all resolved; the other 3 were non-vulnerability suggestions) on a Blend V2 strategy.
+Treasury and Payouts (the NiriumVault contract and the DeFindex rebalancing path) were tested only with the team's own funds and discontinued on 30 Nov 2026. Their code is archived, not deleted, and the node no longer builds, signs or sends anything on those routes.
 
 ## External validation
 
@@ -270,7 +265,7 @@ With pnpm, put the same entry under `"pnpm": { "overrides": { ... } }`. We teste
 
 ## Disclaimer
 
-Experimental software. Not financial advice, not an investment product, and no guarantee of yield, dividends or appreciation. Rate data (Blend supply rate, Etherfuse CETES rate) is public protocol information, not a projection. Smart contracts carry risk even when audited. XLM and Stellar assets are volatile.
+Experimental software. Not financial advice, not an investment product, and no guarantee of yield, dividends or appreciation. Smart contracts carry risk even when audited. XLM and Stellar assets are volatile.
 
 ## License
 

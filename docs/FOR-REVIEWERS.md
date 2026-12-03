@@ -13,8 +13,8 @@ curl https://nirium-agent.fly.dev/api/nodes
 ```
 
 Real JSON, no auth, right now: the live status of every execution node
-(Settlement, Audit Trail, Treasury Rebalance, Payouts, Reporting), which
-network each runs on, and which endpoints back it.
+(Settlement, Audit Trail, Policy Gate, Reporting, and the archived Treasury
+Rebalance and Payouts), which network each runs on, and which endpoints back it.
 
 Uptime history for the same endpoints is public at
 [nirium-protocol.github.io/status](https://nirium-protocol.github.io/status)
@@ -90,32 +90,10 @@ and their 21 test cases now run in our CI (details in EVIDENCE, section 1).
 
 Live counts, each labeled with its source: [nirium.xyz/stats](https://nirium.xyz/stats).
 
-## 4. Treasury Node - real money, on mainnet, with a contract that can't take it
+## 4. Treasury and Payouts
 
-Nirium doesn't hold the vault. It holds the `RebalanceManager` role of a
-[DeFindex](https://defindex.io) vault structured for the client to own (the
-one below is our own, self-funded), and DeFindex's own
-`rebalance()` function never takes a destination address - withdrawal isn't
-forbidden, it's inexpressible in the contract. That's not our framing; it's
-verifiable in DeFindex's own source.
-
-Three things you can check on Stellar Expert directly:
-
-- Vault deployed, client signs: [`93ff6284…78416`](https://stellar.expert/explorer/public/tx/93ff6284cdf03706624c88434a79fba1b213ee547f58e09a9248f75373178416)
-- Autonomous invest, **the agent signs** - this is the one that matters: the agent moved funds it doesn't own, and the contract gave it no way to take them out. [`82d73f53…6b3d4`](https://stellar.expert/explorer/public/tx/82d73f537e907140367f9343f63a36704c74a5286aced7a938cee8fffb56b3d4)
-- The vault contract itself, roles readable on-chain: [`CAMDXG6L…K57MH`](https://stellar.expert/explorer/public/contract/CAMDXG6L4LXLXXV675KZSHM3BMSETZ4NVMC7JYIQCZ2JTG54OMSK57MH)
-
-The DeFindex vault and its Blend v2 strategy code were audited by OtterSec
-(March 2025: 16 findings, 13 of them vulnerabilities, all resolved). The
-Etherfuse CETES pool itself is outside that audit. Full writeup with the
-same links: [this repo's own README, "Networks"
-section](../README.md#networks), and the identical evidence is
-cross-referenced in the full [nirium-core
-mirror](https://github.com/nirium-protocol/nirium-core) - both our repos
-cite the same transactions; the chain is the independent source.
-
-Status: invite-only. Four self-funded rebalances so far, the last on
-6 Aug 2026. Autonomous execution for clients waits on a written legal opinion.
+Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026. Their code is archived, not deleted; the transactions stay public in
+[EVIDENCE.md](../EVIDENCE.md).
 
 ## 5. Real partner integrations, not listed logos
 

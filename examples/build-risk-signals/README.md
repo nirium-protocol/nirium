@@ -1,5 +1,7 @@
 # Risk Signals: Read-Only Vault Concentration Monitor + Owner-Only Signing
 
+> **Discontinued.** Treasury was tested only with the team's own funds and discontinued on 30 Nov 2026. Reading a vault still works, but no new vault can be created through Nirium. Kept for reference.
+
 A non-custodial Stellar testnet integration demonstrating role separation on a DeFindex treasury vault:
 
 1. **Read-only monitor agent** (`src/monitor.ts`): polls `Agent.getTreasuryVault()`, computes single-strategy concentration (`maxStrategyConcentrationPercent`) and idle reserve ratio (`idleBufferPercent`), and raises a signal when a configured threshold is crossed.
