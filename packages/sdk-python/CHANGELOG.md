@@ -2,7 +2,11 @@
 
 All notable changes to the `nirium` (PyPI) package are documented here.
 
-## Unreleased
+## 0.14.0 - unreleased
+
+- The methods whose node routes answer `410` now raise a `DeprecationWarning` before the request: `execute()`, `execute_demo()`, `start_loop()`, `get_recent_signals()`, `create_payout_run()`, `submit_payout()`, `onboard_payout_recipient()`, `submit_payout_onboard()`, `deploy_treasury_vault()`, `deposit_to_treasury_vault()`, `build_treasury_rebalance()`, `propose_treasury_rebalance()` and `execute_treasury_rebalance()`. Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026. The treasury exits and the read methods are unchanged.
+- Docstrings no longer say "invite-only".
+- `__version__` and `setup.py` said 0.12.9 while `pyproject.toml` said 0.13.0; all three now say 0.14.0.
 
 ## 0.13.0 - 2026-11-23
 

@@ -37,45 +37,38 @@ No install needed - run directly with `npx`, or add to your MCP client config. A
 **Free - no key required**
 - `get_market_state` - XLM/USDC price, SDEX spread, base fee, Blend rate, CETES rate
 - `get_loop_status` - autonomous loop status, scan count, last AI decision
-- `execute_demo` - closed on 30 Nov 2026 with Treasury; answers `410`
 - `get_wallet_info` - show the configured x402 (MPP experimental) wallet and enabled tools
 - `get_nodes` - list the execution nodes with live status, custody model and network
 - `anchor_audit_record` - anchor a hash (or a small JSON record) to IPFS, get back a CID
-- `get_reporting_summary` - settled payouts, x402 receipts and anchors for a period
+- `get_reporting_summary` - x402 receipts and anchors for a period
 
 **Authenticated - requires `NIRIUM_API_KEY`**
-- `start_loop` - start the autonomous scanning loop
-- `stop_loop` - stop it
+- `stop_loop` - stop the autonomous scanning loop (starting it was closed with Treasury)
 
 **Paid via x402 - requires a funded `STELLAR_SECRET_KEY`**
-- `get_premium_signals` - closed on 1 Dec 2026; answers `410` without charging
 - `get_premium_market` - $0.05 USDC - market state with reference rates attributed to their source, fee pressure and network conditions. Factual data, no advice.
-- `execute_paid_strategy` - closed on 1 Dec 2026; answers `410` without charging
 
 **Paid via MPP - requires a funded `STELLAR_SECRET_KEY`**
-- `get_mpp_signals` - closed on 1 Dec 2026; answers `410` without charging
 - `get_mpp_market` - $0.05 USDC - same as `get_premium_market`, MPP-settled
+Since 0.9.0 the tools for closed node routes are gone: `start_loop`, `execute_demo`, `get_premium_signals`, `execute_paid_strategy` and `get_mpp_signals`. Older versions still list them and they answer `410` without charging.
+
 - Known issue in 0.6.13: the MPP tools go through `@stellar/mpp` 0.7.1, which does not support `@stellar/stellar-sdk` 17 yet, so they are expected to fail. Use `nirium-mcp@0.6.12` for MPP until a fixed `@stellar/mpp` is published. The x402 tools are not affected.
 
 **Treasury - off by default, discontinued on 30 Nov 2026**
 
-Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026. The tools below stay in the package for reference; the node no longer builds deploy, deposit or rebalance transactions.
+Treasury was tested only with the team's own funds and discontinued on 30 Nov 2026. Since 0.9.0 the deploy, deposit and rebalance tools are gone (the node answers `410`). What stays are the reads and the exits: withdrawing from your own vault, handing the role back and broadcasting a transaction you signed.
 
-Since 0.7.0 these eleven tools load only when `NIRIUM_MCP_TREASURY=1` is set, and never with `STELLAR_NETWORK=mainnet`, where the treasury node is archived. Without the variable the server lists 14 tools.
+These seven tools load only when `NIRIUM_MCP_TREASURY=1` is set, and never with `STELLAR_NETWORK=mainnet`. Without the variable the server lists 9 tools; with it, 16.
 
-Reading a DeFindex vault is free. Changing one needs the key, and ten of these eleven tools only build an unsigned XDR; you sign it yourself and broadcast it with `submit_treasury_tx`. Only `execute_treasury_rebalance` signs anything, and it does so with Nirium's own key - everywhere else, Nirium never holds a key that can move your funds.
+Reading a vault is free. The exits need the key and only build an unsigned XDR or broadcast one you signed; Nirium never holds a key that can move your funds.
 
 - `get_treasury_info` - Treasury node metadata: what role Nirium holds on DeFindex vaults, what it can and cannot do, fees, security notes
 - `get_treasury_vault` - Read a DeFindex vault's roles, assets and managed funds. Pass `holder` to also get that account's balance in the vault's asset
 - `get_treasury_vaults` - List DeFindex vaults Nirium has deployed or read, on the current network
 - `get_treasury_strategy_asset` - Read which asset a DeFindex strategy manages, as declared by the strategy itself - pairs it correctly before deploying a vault
-- `deploy_treasury_vault` (builds unsigned XDR) - Build an UNSIGNED XDR to deploy a DeFindex vault. `manager` keeps control (rescue, pause, revoke); Nirium only ever holds `rebalanceManager`, which cannot withdraw or change roles.
-- `deposit_to_treasury_vault` (builds unsigned XDR) - Build an UNSIGNED XDR to deposit into a DeFindex vault. Sign with `from` and broadcast it with `submit_treasury_tx`.
 - `withdraw_from_treasury_vault` (builds unsigned XDR) - Build an UNSIGNED XDR to withdraw from a DeFindex vault. Omit `shares` to withdraw everything the account holds
 - `set_treasury_rebalance_manager` (builds unsigned XDR) - Build an UNSIGNED XDR handing the RebalanceManager role to a new address. Only the vault's current Manager can sign it - the same door that grants Nirium the role also revokes it.
-- `build_treasury_rebalance` (builds unsigned XDR) - Build an UNSIGNED rebalance XDR, Unwind/Invest between a vault's own strategies only; no other instruction is expressible, and none takes a destination address.
-- `submit_treasury_tx` - Broadcast a treasury XDR you already signed (deploy/deposit/withdraw/rebalance/set-rebalance-manager) and wait for confirmation
-- `execute_treasury_rebalance` (Nirium signs) - Sign and submit a rebalance with Nirium's OWN RebalanceManager key, server-side, and wait for confirmation - the only treasury tool that signs anything itself, and it still cannot withdraw funds. Only available where that key actually lives; a receive-only mainnet box returns 501 by design, not a broken 500
+- `submit_treasury_tx` - Broadcast a treasury XDR you already signed (withdraw or set-rebalance-manager) and wait for confirmation
 
 
 ## Environment variables
@@ -84,9 +77,9 @@ Reading a DeFindex vault is free. Changing one needs the key, and ten of these e
 |---|---|---|
 | `AGENT_API_URL` | No (defaults to `http://127.0.0.1:3002`) | Nirium agent API base URL |
 | `STELLAR_SECRET_KEY` | For paid tools | Funds x402 and MPP payments |
-| `NIRIUM_API_KEY` | For `start_loop`/`stop_loop` | Agent API key from [nirium.xyz/keys](https://nirium.xyz/keys) |
+| `NIRIUM_API_KEY` | For `stop_loop` and the treasury exits | Agent API key from [nirium.xyz/keys](https://nirium.xyz/keys) |
 | `STELLAR_NETWORK` | No (defaults to `testnet`) | `testnet` or `mainnet` |
-| `NIRIUM_MCP_TREASURY` | No (off by default) | `1` loads the eleven treasury tools, on testnet only |
+| `NIRIUM_MCP_TREASURY` | No (off by default) | `1` loads the seven treasury tools, on testnet only |
 | `SOROBAN_RPC_URL` | **Yes on mainnet** | Soroban RPC endpoint. Testnet falls back to the public one; mainnet has no open public RPC, so paid tools stay disabled until you set this. [Providers](https://developers.stellar.org/docs/data/apis/rpc/providers) |
 
 ### A note on anchoring

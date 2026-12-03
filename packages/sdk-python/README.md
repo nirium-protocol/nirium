@@ -273,17 +273,17 @@ Treasury and Payouts were tested only with the team's own funds and discontinued
 | Category | Methods |
 |---|---|
 | Health | `ping()`, `health()`, `system_health()` |
-| Execution (closed with Treasury, 30 Nov 2026) | `execute()`, `execute_demo()` |
-| Market | `get_tickers()`, `get_market()`, `get_stats()`, `get_loop_status()`, `start_loop()`, `stop_loop()`, `trigger_scan()` |
-| Signals (the hosted signal feed closed on 1 Dec 2026) | `create_subscription()`, `get_subscriptions()`, `delete_subscription()`, `get_subscription_stats()`, `get_recent_signals()` |
+| Execution (closed with Treasury, 30 Nov 2026; deprecated, the node answers 410) | `execute()`, `execute_demo()` |
+| Market | `get_tickers()`, `get_market()`, `get_stats()`, `get_loop_status()`, `start_loop()` (deprecated, 410), `stop_loop()`, `trigger_scan()` |
+| Signals (the hosted signal feed closed on 1 Dec 2026) | `create_subscription()`, `get_subscriptions()`, `delete_subscription()`, `get_subscription_stats()`, `get_recent_signals()` (deprecated, 410) |
 | Skills | `get_skills()`, `install_skill()`, `uninstall_skill()`, `get_skill_marketplace()`, `execute_skill_action()` |
 | Strategies | `get_strategies()` |
 | Webhooks | `register_webhook()`, `get_webhooks()`, `delete_webhook()`, `test_webhook()` |
 | Auth | `get_auth_token()`, `create_auth_key()`, `get_auth_keys()`, `revoke_auth_key()` |
 | Revenue | `get_revenue()`, `get_info()` |
 | Nodes | `get_nodes()` |
-| Payouts (discontinued 30 Nov 2026) | `create_payout_run()`, `submit_payout()`, `onboard_payout_recipient()`, `submit_payout_onboard()`, `get_payout_runs()`, `get_payout_terms()`, `get_payout_info()` |
-| Treasury (discontinued 30 Nov 2026) | `get_treasury_info()`, `get_treasury_vault()`, `get_treasury_vaults()`, `get_treasury_strategy_asset()`, `deploy_treasury_vault()`, `deposit_to_treasury_vault()`, `withdraw_from_treasury_vault()`, `set_treasury_rebalance_manager()`, `build_treasury_rebalance()`, `propose_treasury_rebalance()`, `execute_treasury_rebalance()`, `submit_treasury_tx()` |
+| Payouts (discontinued 30 Nov 2026; the first four are deprecated, 410) | `create_payout_run()`, `submit_payout()`, `onboard_payout_recipient()`, `submit_payout_onboard()`, `get_payout_runs()`, `get_payout_terms()`, `get_payout_info()` |
+| Treasury (discontinued 30 Nov 2026; deploy, deposit and the rebalance methods are deprecated, 410) | `get_treasury_info()`, `get_treasury_vault()`, `get_treasury_vaults()`, `get_treasury_strategy_asset()`, `deploy_treasury_vault()`, `deposit_to_treasury_vault()`, `withdraw_from_treasury_vault()`, `set_treasury_rebalance_manager()`, `build_treasury_rebalance()`, `propose_treasury_rebalance()`, `execute_treasury_rebalance()`, `submit_treasury_tx()` |
 | Audit Trail | `anchor_audit_record()`, `get_audit_info()` |
 | Reporting | `get_reporting_summary()`, `get_reporting_export()` |
 | Admin | `configure_llm()` |
