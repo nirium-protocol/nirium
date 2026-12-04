@@ -35,6 +35,7 @@
     "test": "jest --passWithNoTests && node --experimental-strip-types --test test/*.test.ts"
   },
   "dependencies": {
+    "@noble/post-quantum": "^0.7.1",
     "@stellar/mpp": "^0.7.1",
     "@stellar/stellar-sdk": "^17.4.0",
     "@x402/fetch": "^2.32.0",

@@ -79,6 +79,30 @@ await agent.anchorAuditRecord({ hash, agent: agentAttestation });
 
 Live check, 29 Nov 2026, testnet: `signer` with a fresh key anchored [`QmbSMzGr5YofShb4pzPp43bnfMzgED5CMxivtELa6VaY2C`](https://nirium.xyz/verify?cid=QmbSMzGr5YofShb4pzPp43bnfMzgED5CMxivtELa6VaY2C); `npx nirium-cli verify` gives `HASH: MATCH`, `SIGNATURE: VALID` (agent id `sdk-selftest`) and `VERIFICATION PASSED`. A Nirium self-test, not third-party use.
 
+### Post-quantum signature (preview)
+
+A receipt is kept for years, and its ed25519 signature is what a large quantum computer could forge one day. You can add a second signature over the same statement with ML-DSA-65 (NIST FIPS 204). This protects the receipt only: the payment is still signed with your account's ed25519 key.
+
+A second signature is only worth something if the ML-DSA key was tied to your account before ed25519 can be broken. So register it once, on your own account, with a `manage_data` entry `nirium-pq-v1` that holds sha-256 of the public key. The ledger dates it.
+
+```typescript
+import { pqKeygen, pqKeyRegistrationOperation, auditContentSha256, attestPq, verifyPq, findPqKeyRegistration } from 'nirium';
+
+const pq = pqKeygen();                 // keep pq.seed (32 bytes) secret: pqKeygen(seed) rebuilds the pair
+// once: add pqKeyRegistrationOperation(pq.publicKey) to a transaction your account signs and sends
+
+const sha = auditContentSha256({ record });
+const pqAttestation = attestPq(sha, pq);                 // { alg: 'ml-dsa-65', key, signature }
+verifyPq(pqAttestation, sha);                             // { ok: true }
+await findPqKeyRegistration('G...', pqAttestation.key);   // { txHash, registeredAt } or null
+```
+
+Accept the post-quantum signature only if `registeredAt` is before the receipt was anchored. The secret never leaves your process. The `manage_data` entry locks one base reserve of your own XLM until you remove it.
+
+Preview: the node does not store the `pq` block in anchored receipts yet, and `nirium verify` does not check it yet. Keep it next to your copy of the receipt for now.
+
+Live check, 4 Dec 2026, testnet: a fresh account registered its key in [`32f00413…5dc5`](https://stellar.expert/explorer/testnet/tx/32f004136998bf37f1c0b81482a01de7ed2504fe23f6441fea21e797eb865dc5); both signatures verified over the same statement, a changed record failed, and `findPqKeyRegistration()` returned that transaction. A Nirium self-test, not third-party use.
+
 ### Keep your own copy
 
 The receipt lives on IPFS only while someone pins it. `anchorAuditRecord()` returns the exact `document` that was pinned (nodes deployed after 21 Nov 2026); save it, and `receiptCid()` shows any time that your copy is the original. If IPFS ever loses it, add the same bytes again (`ipfs add --cid-version=0`) and you get the same CID.
