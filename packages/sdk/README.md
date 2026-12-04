@@ -86,7 +86,7 @@ A receipt is kept for years, and its ed25519 signature is what a large quantum c
 A second signature is only worth something if the ML-DSA key was tied to your account before ed25519 can be broken. So register it once, on your own account, with a `manage_data` entry `nirium-pq-v1` that holds sha-256 of the public key. The ledger dates it.
 
 ```typescript
-import { pqKeygen, pqKeyRegistrationOperation, auditContentSha256, attestPq, verifyPq, findPqKeyRegistration } from 'nirium';
+import { pqKeygen, pqKeyRegistrationOperation, auditContentSha256, attestPq, verifyPq, checkPqKeyRegistration } from 'nirium';
 
 const pq = pqKeygen();                 // keep pq.seed (32 bytes) secret: pqKeygen(seed) rebuilds the pair
 // once: add pqKeyRegistrationOperation(pq.publicKey) to a transaction your account signs and sends
@@ -94,12 +94,14 @@ const pq = pqKeygen();                 // keep pq.seed (32 bytes) secret: pqKeyg
 const sha = auditContentSha256({ record });
 const pqAttestation = attestPq(sha, pq);                 // { alg: 'ml-dsa-65', key, signature }
 verifyPq(pqAttestation, sha);                             // { ok: true }
-await findPqKeyRegistration('G...', pqAttestation.key);   // { txHash, registeredAt } or null
+await checkPqKeyRegistration('G...', pqAttestation.key);  // { status: 'first' | 'not-first' | 'not-registered', first }
 ```
 
-Accept the post-quantum signature only if `registeredAt` is before the receipt was anchored. The secret never leaves your process. The `manage_data` entry locks one base reserve of your own XLM until you remove it.
+Accept the post-quantum signature only if the key is the **first** one the account registered (`status: 'first'`) and `first.registeredAt` is before the receipt was anchored. Why the first: anyone holding the account's ed25519 key can add an entry, so once ed25519 breaks an attacker could register a key of their own. The first entry was written while ed25519 still held. So register once and keep the seed: a key registered later, even to replace a lost one, does not count. `findPqKeyRegistration()` returns the registration only when the key is the first, and `findFirstPqKeyRegistration()` returns the account's first one whatever key it holds. If the account's history is too long to read, they throw rather than answer "not registered".
 
-Preview: the node does not store the `pq` block in anchored receipts yet, and `nirium verify` does not check it yet. Keep it next to your copy of the receipt for now.
+The secret never leaves your process. The `manage_data` entry locks one base reserve of your own XLM until you remove it; removing it does not change which key was first.
+
+Preview: the node stores the `pq` block in anchored receipts on testnet (since 4 Dec 2026), not yet on mainnet, and `nirium verify` checks it from the next CLI release.
 
 Live check, 4 Dec 2026, testnet: a fresh account registered its key in [`32f00413…5dc5`](https://stellar.expert/explorer/testnet/tx/32f004136998bf37f1c0b81482a01de7ed2504fe23f6441fea21e797eb865dc5); both signatures verified over the same statement, a changed record failed, and `findPqKeyRegistration()` returned that transaction. A Nirium self-test, not third-party use.
 

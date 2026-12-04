@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 const require = createRequire(import.meta.url);
 const sdk = require('../dist/index.js');
 const { pqKeygen, attestPq, verifyPq, pqKeyId, pqKeyRegistrationOperation, findPqKeyRegistration,
-    auditContentSha256, attestAuditRecord, PQ_REGISTRATION_KEY } = sdk;
+    checkPqKeyRegistration, findFirstPqKeyRegistration, auditContentSha256, attestAuditRecord, PQ_REGISTRATION_KEY } = sdk;
 const { Keypair, Operation } = require('@stellar/stellar-sdk');
 
 const RECORD = { order: 'A-12', amount: '0.05', asset: 'USDC', approvedBy: 'policy-v1' };
@@ -105,26 +105,63 @@ function horizonStub(pages: any[][]) {
     return { fetchImpl, urls };
 }
 
-test('findPqKeyRegistration returns the first own, successful manage_data with this key', async () => {
+const OTHER_VALUE = Buffer.alloc(32, 9).toString('base64');
+
+function regOps(account: string, publicKey: Uint8Array) {
+    const value = Buffer.from(pqKeyId(publicKey), 'hex').toString('base64');
+    return (o: object) => ({ type: 'manage_data', name: PQ_REGISTRATION_KEY, value, transaction_successful: true, source_account: account, ...o });
+}
+
+test('findPqKeyRegistration: the first own, successful registration counts (failed, foreign and deleted ones are skipped)', async () => {
     const account = Keypair.random().publicKey();
     const keys = pqKeygen(SEED);
-    const value = Buffer.from(pqKeyId(keys.publicKey), 'hex').toString('base64');
-    const op = (o: object) => ({ type: 'manage_data', name: PQ_REGISTRATION_KEY, value, transaction_successful: true, source_account: account, ...o });
+    const op = regOps(account, keys.publicKey);
     const filler = Array.from({ length: 200 }, () => ({ type: 'payment' }));
     const { fetchImpl, urls } = horizonStub([
         filler,
         [
-            op({ transaction_successful: false, transaction_hash: 'failed' }),
-            op({ source_account: Keypair.random().publicKey(), transaction_hash: 'someone-else' }),
-            op({ value: Buffer.alloc(32).toString('base64'), transaction_hash: 'other-key' }),
+            op({ value: OTHER_VALUE, transaction_successful: false, transaction_hash: 'failed-other' }),
+            op({ value: OTHER_VALUE, source_account: Keypair.random().publicKey(), transaction_hash: 'someone-else' }),
+            op({ value: '', transaction_hash: 'deletion' }),
             op({ transaction_hash: 'good', created_at: '2026-12-04T18:00:00Z' }),
-            op({ transaction_hash: 'later', created_at: '2026-12-05T18:00:00Z' }),
+            op({ value: OTHER_VALUE, transaction_hash: 'later-other', created_at: '2026-12-05T18:00:00Z' }),
         ],
     ]);
     const reg = await findPqKeyRegistration(account, keys.publicKey, { horizonUrl: 'https://h.invalid/', fetchImpl });
     assert.deepEqual(reg, { account, keyId: pqKeyId(keys.publicKey), txHash: 'good', registeredAt: '2026-12-04T18:00:00Z' });
     assert.equal(urls[0], `https://h.invalid/accounts/${account}/operations?order=asc&limit=200`);
     assert.equal(urls.length, 2);
+});
+
+test('a key registered after another key does not count, even if registered before the receipt', async () => {
+    // The attack: after ed25519 breaks, someone registers their own ML-DSA key on the victim's account.
+    const account = Keypair.random().publicKey();
+    const keys = pqKeygen(SEED);
+    const op = regOps(account, keys.publicKey);
+    const { fetchImpl } = horizonStub([[
+        op({ value: OTHER_VALUE, transaction_hash: 'first-other', created_at: '2026-12-01T00:00:00Z' }),
+        op({ transaction_hash: 'second-this', created_at: '2026-12-04T18:00:00Z' }),
+    ]]);
+    assert.equal(await findPqKeyRegistration(account, keys.publicKey, { fetchImpl }), null);
+    const check = await checkPqKeyRegistration(account, keys.publicKey, { fetchImpl: horizonStub([[
+        op({ value: OTHER_VALUE, transaction_hash: 'first-other', created_at: '2026-12-01T00:00:00Z' }),
+        op({ transaction_hash: 'second-this', created_at: '2026-12-04T18:00:00Z' }),
+    ]]).fetchImpl });
+    assert.equal(check.status, 'not-first');
+    assert.deepEqual(check.first, { account, keyId: Buffer.alloc(32, 9).toString('hex'), txHash: 'first-other', registeredAt: '2026-12-01T00:00:00Z' });
+});
+
+test('checkPqKeyRegistration says first / not-registered; findFirstPqKeyRegistration returns the first key whatever it is', async () => {
+    const account = Keypair.random().publicKey();
+    const keys = pqKeygen(SEED);
+    const op = regOps(account, keys.publicKey);
+    const first = await checkPqKeyRegistration(account, keys.publicKey, { fetchImpl: horizonStub([[op({ transaction_hash: 'a', created_at: 't' })]]).fetchImpl });
+    assert.equal(first.status, 'first');
+    assert.equal(first.first?.txHash, 'a');
+    const none = await checkPqKeyRegistration(account, keys.publicKey, { fetchImpl: horizonStub([[{ type: 'payment' }]]).fetchImpl });
+    assert.deepEqual(none, { status: 'not-registered', first: null });
+    const any = await findFirstPqKeyRegistration(account, { fetchImpl: horizonStub([[op({ value: OTHER_VALUE, transaction_hash: 'b', created_at: 't2' })]]).fetchImpl });
+    assert.equal(any?.keyId, Buffer.alloc(32, 9).toString('hex'));
 });
 
 test('findPqKeyRegistration returns null when absent, and for an unknown account', async () => {
@@ -134,4 +171,12 @@ test('findPqKeyRegistration returns null when absent, and for an unknown account
     const notFound = (async () => new Response('{}', { status: 404 })) as typeof fetch;
     assert.equal(await findPqKeyRegistration(account, pqKeygen(SEED).publicKey, { fetchImpl: notFound }), null);
     await assert.rejects(() => findPqKeyRegistration('GBAD', pqKeygen(SEED).publicKey, { fetchImpl }), /G\.\.\. address/);
+});
+
+test('a history longer than maxPages throws instead of saying "not registered"', async () => {
+    const account = Keypair.random().publicKey();
+    const filler = Array.from({ length: 200 }, () => ({ type: 'payment' }));
+    const { fetchImpl, urls } = horizonStub([filler, filler, filler]);
+    await assert.rejects(() => findPqKeyRegistration(account, pqKeygen(SEED).publicKey, { fetchImpl, maxPages: 2 }), /longer than 2 pages/);
+    assert.equal(urls.length, 2);
 });
