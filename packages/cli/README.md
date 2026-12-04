@@ -133,6 +133,8 @@ nirium verify <cid> --gateway https://gateway.pinata.cloud --gateway https://ipf
 | `--evidence <file>` | file whose SHA-256 is compared with the anchored hash | none |
 | `--allow-unsigned` | accept a document with no agent signature on its hash alone (integrity only) | off |
 | `--require-signature` | fail unless the document has a valid agent signature (the default since 4.0.0, kept for existing scripts) | on |
+| `--require-pq` | fail unless the document has a valid post-quantum signature whose key the signer registered before the anchor | off |
+| `--horizon <url>` | Horizon used to look up the post-quantum key registration | from the document's `network` |
 
 If every gateway comes back 404 after exhausting retries, that's
 reported as **NOT YET AVAILABLE** (`availability: "not_yet_available"`
@@ -160,6 +162,32 @@ only reads a document whose bytes match it (`cidMatch` in `--json`), so a
 gateway cannot hand it a different document. A gateway that serves
 anything else is skipped; if none matches, it fails with
 `availability: "cid_mismatch"`.
+
+### Post-quantum signature (pq)
+
+Some receipts carry a second signature next to `agent`: a `pq` block with
+ML-DSA-65 (NIST FIPS 204) over the same `nirium-audit-v1:<content_sha256>`
+statement. `verify` checks it and prints two more lines:
+
+```
+✔ PQ SIGNATURE: VALID (ML-DSA-65, NIST FIPS 204, same statement)
+✔ PQ KEY:      REGISTERED by G... on 2026-12-04T18:06:22Z, before the anchor (tx e773af42...)
+```
+
+A `pq` block that does not verify, or one with no valid `agent` signature
+next to it, fails the whole receipt. The signature only says something
+about the signer if the signer's own account registered sha-256 of the key
+(`manage_data` entry `nirium-pq-v1`) before the receipt was anchored, while
+ed25519 was still safe. `verify` looks that up on Horizon (mainnet or
+testnet, from the document's `network`; `--horizon` to use another). If
+the key was registered after the receipt, or never, it prints a warning
+and the receipt still passes on its ed25519 signature. Pass `--require-pq`
+to fail instead. In `--json`: `pqStatus` (`absent`, `valid`, `invalid`)
+and `pqRegistration.status` (`before-anchor`, `after-anchor`,
+`not-found`, `unknown`).
+
+This protects the receipt only. The payment it describes is still signed
+with the account's ed25519 key.
 
 ## Charge for your API in five minutes
 
