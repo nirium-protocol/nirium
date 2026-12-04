@@ -95,6 +95,11 @@ const sha = auditContentSha256({ record });
 const pqAttestation = attestPq(sha, pq);                 // { alg: 'ml-dsa-65', key, signature }
 verifyPq(pqAttestation, sha);                             // { ok: true }
 await checkPqKeyRegistration('G...', pqAttestation.key);  // { status: 'first' | 'not-first' | 'not-registered', first }
+
+// Or let anchorAuditRecord sign both: ed25519 (`signer`) and ML-DSA-65 (`pqSigner`).
+// Only public keys and signatures are sent. It throws if the node does not confirm `pqAttested`.
+const anchor = await agent.anchorAuditRecord({ record, signer: keypair, pqSigner: pq });
+anchor.pqAttested;                                        // true
 ```
 
 Accept the post-quantum signature only if the key is the **first** one the account registered (`status: 'first'`) and `first.registeredAt` is before the receipt was anchored. Why the first: anyone holding the account's ed25519 key can add an entry, so once ed25519 breaks an attacker could register a key of their own. The first entry was written while ed25519 still held. So register once and keep the seed: a key registered later, even to replace a lost one, does not count. `findPqKeyRegistration()` returns the registration only when the key is the first, and `findFirstPqKeyRegistration()` returns the account's first one whatever key it holds. If the account's history is too long to read, they throw rather than answer "not registered".
@@ -104,6 +109,8 @@ The secret never leaves your process. The `manage_data` entry locks one base res
 Preview: the node stores the `pq` block in anchored receipts on testnet (since 4 Dec 2026), not yet on mainnet, and `nirium verify` checks it from the next CLI release.
 
 Live check, 4 Dec 2026, testnet: a fresh account registered its key in [`32f00413…5dc5`](https://stellar.expert/explorer/testnet/tx/32f004136998bf37f1c0b81482a01de7ed2504fe23f6441fea21e797eb865dc5); both signatures verified over the same statement, a changed record failed, and `findPqKeyRegistration()` returned that transaction. A Nirium self-test, not third-party use.
+
+Live check of `pqSigner` and the first-key rule, 4 Dec 2026, testnet: another fresh account registered key A ([`02fd706e…e020`](https://stellar.expert/explorer/testnet/tx/02fd706e94c26dc9830736fa941d60ffe413e8ee8d1d41800cd2fd95e80ee020)) and anchored [`QmWwdPH9…wJjNBG`](https://nirium.xyz/verify?cid=QmWwdPH98fbStnEDYXCGZKpAz8u2qKU7pcba1EgKwJjNBG) with `anchorAuditRecord({ signer, pqSigner })`. It then registered key B ([`ef588465…c86b`](https://stellar.expert/explorer/testnet/tx/ef58846543245ba08f52f40b06fc78c4b1748961a37df7da9c741c0085b6c86b)) and anchored [`QmPAWPW5…Gs6j`](https://nirium.xyz/verify?cid=QmPAWPW5XzJmJY99cMQKQhMi7ma7ryb59A48cxB585Gs6j) with it. `nirium verify --require-pq` passes the first and fails the second ("registered a different post-quantum key first"). A Nirium self-test.
 
 ### Keep your own copy
 

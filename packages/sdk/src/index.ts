@@ -22,6 +22,7 @@ import {
     type X402BaseSigner, type X402PolicyHook, type X402PaymentRequirementsView,
 } from './x402-policy';
 import { captureRequirements, toSpendCapError, type X402OfferedRequirement } from './x402-spend-cap';
+import { attestPq, type PqAttestation, type PqKeyPair } from './pq';
 export { receiptCid } from './receipt-cid';
 export * from './pq';
 
@@ -383,6 +384,21 @@ export interface AuditAnchorOptions {
     signer?: AuditSigner;
     /** Label for the signer (max 64 chars), used with `signer`. */
     signerId?: string;
+    /**
+     * Second, post-quantum signature (ML-DSA-65) over the same statement as `agent`.
+     * Build it with attestPq(), or pass `pqSigner` instead. Needs `agent` or `signer`:
+     * the node rejects a `pq` without an ed25519 signature next to it.
+     */
+    pq?: PqAttestation;
+    /**
+     * Sign the `pq` block for you with this ML-DSA-65 key pair (from pqKeygen(seed)).
+     * Only the public key and the signature are sent; the seed and secret key never
+     * leave this process. Throws if the node does not confirm it (`pqAttested`).
+     * Ignored when `pq` is given. Register the key on the signer's account once
+     * (pqKeyRegistrationOperation) before relying on it: verifiers only count the
+     * account's first registered key.
+     */
+    pqSigner?: Pick<PqKeyPair, 'publicKey' | 'secretKey'>;
 }
 
 /** What attestAuditRecord() needs: a Stellar Keypair fits. */
@@ -423,6 +439,8 @@ export interface AuditAnchor {
     anchoredAt: string;
     /** Present when the anchor carried a verified agent attestation. */
     attestedBy?: string;
+    /** True when the node verified and stored a `pq` (ML-DSA-65) signature next to `agent`. */
+    pqAttested?: boolean;
     /**
      * The exact document pinned to IPFS (nodes deployed after 21 Nov 2026).
      * Keep it: `JSON.stringify(document)`, with no trailing newline, gives back
@@ -1046,15 +1064,25 @@ export class Agent {
      * outlive any erasure request.
      */
     async anchorAuditRecord(options: AuditAnchorOptions): Promise<AuditAnchor> {
-        const { signer, signerId, ...body } = options;
+        const { signer, signerId, pqSigner, ...body } = options;
         const agent = body.agent ?? (signer ? attestAuditRecord(body, signer, signerId) : undefined);
         if (agent) body.agent = agent;
+        const pq = body.pq ?? (pqSigner ? attestPq(auditContentSha256(body), pqSigner) : undefined);
+        if (pq) {
+            // Same rule as the node: a post-quantum signature alone says nothing about the signer.
+            if (!agent) throw new Error('anchorAuditRecord: `pq` needs an ed25519 signature next to it (`agent` or `signer`)');
+            body.pq = pq;
+        }
         const res = await this.request<AuditAnchor & { content_sha256?: unknown }>(
             'POST', '/api/audit/log', body as unknown as Record<string, unknown>,
         );
         // When we signed, the node must confirm the same key, or the receipt doesn't say what we think.
         if (signer && !options.agent && res?.attestedBy !== agent?.key) {
             throw new Error(`audit/log did not confirm the signature of ${agent?.key} (attestedBy: ${String(res?.attestedBy)})`);
+        }
+        // Same for pq: a node that predates it would drop or refuse the block.
+        if (pq && res?.pqAttested !== true) {
+            throw new Error(`audit/log did not confirm the post-quantum signature (pqAttested: ${String(res?.pqAttested)}); the node may not support \`pq\` yet`);
         }
         // The node answers with `content_sha256`; expose it as the typed `contentSha256` too.
         if (res && typeof res === 'object' && typeof res.contentSha256 !== 'string' && typeof res.content_sha256 === 'string') {

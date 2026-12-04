@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { createHash } from 'node:crypto';
 
 const require = createRequire(import.meta.url);
-const { Agent, attestAuditRecord, auditContentSha256 } = require('../dist/index.js');
+const { Agent, attestAuditRecord, auditContentSha256, pqKeygen, attestPq, verifyPq } = require('../dist/index.js');
 const { Keypair } = require('@stellar/stellar-sdk');
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
@@ -65,4 +65,43 @@ test('without signer the request is unchanged', async () => {
     const bodies = stubFetch(() => ({ cid: 'QmP' }));
     await agent().anchorAuditRecord({ record: RECORD });
     assert.equal(bodies[0].agent, undefined);
+    assert.equal(bodies[0].pq, undefined);
+});
+
+const PQ_SEED = new Uint8Array(32).fill(7);
+
+test('pqSigner: adds a pq block over the same statement, sends no secret', async () => {
+    const kp = Keypair.random();
+    const pqKeys = pqKeygen(PQ_SEED);
+    const bodies = stubFetch((b) => ({ cid: 'QmQ', content_sha256: sha(JSON.stringify(b.record)), attestedBy: b.agent.key, pqAttested: true }));
+    const out = await agent().anchorAuditRecord({ record: RECORD, signer: kp, pqSigner: pqKeys });
+    assert.equal(out.pqAttested, true);
+    const body = bodies[0];
+    assert.equal(body.pqSigner, undefined);
+    assert.deepEqual(Object.keys(body.pq).sort(), ['alg', 'key', 'signature']);
+    assert.equal(body.pq.key, Buffer.from(pqKeys.publicKey).toString('base64'));
+    const raw = JSON.stringify(body);
+    assert.equal(raw.includes(Buffer.from(pqKeys.secretKey).toString('base64')), false);
+    assert.equal(raw.includes(Buffer.from(pqKeys.seed).toString('base64')), false);
+    assert.deepEqual(verifyPq(body.pq, sha(JSON.stringify(RECORD))), { ok: true });
+});
+
+test('pqSigner without an ed25519 signer is refused before anything is sent', async () => {
+    const bodies = stubFetch(() => ({ cid: 'QmX' }));
+    await assert.rejects(() => agent().anchorAuditRecord({ record: RECORD, pqSigner: pqKeygen(PQ_SEED) }), /needs an ed25519 signature/);
+    assert.equal(bodies.length, 0);
+});
+
+test('pq: throws if the node does not confirm it (an older node)', async () => {
+    const kp = Keypair.random();
+    stubFetch((b) => ({ cid: 'QmOld', attestedBy: b.agent.key }));
+    await assert.rejects(() => agent().anchorAuditRecord({ record: RECORD, signer: kp, pqSigner: pqKeygen(PQ_SEED) }), /did not confirm the post-quantum signature/);
+});
+
+test('a ready-made pq block is sent as given (pqSigner ignored)', async () => {
+    const kp = Keypair.random();
+    const pq = attestPq(sha(JSON.stringify(RECORD)), pqKeygen(PQ_SEED));
+    const bodies = stubFetch((b) => ({ cid: 'QmR', attestedBy: b.agent.key, pqAttested: true }));
+    await agent().anchorAuditRecord({ record: RECORD, signer: kp, pq, pqSigner: pqKeygen(new Uint8Array(32).fill(8)) });
+    assert.deepEqual(bodies[0].pq, pq);
 });
