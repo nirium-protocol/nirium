@@ -1,7 +1,30 @@
 import crypto from 'node:crypto';
 import { StrKey } from '@stellar/stellar-base';
+import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 
 export type SignatureStatus = 'valid' | 'invalid' | 'absent';
+
+// Post-quantum key registration, same rule as `nirium verify` (nirium-cli) and
+// nirium.xyz/verify: only the account's FIRST successful, self-sourced
+// `manage_data nirium-pq-v1` entry counts (its value is sha-256 of the raw
+// ML-DSA-65 key). Anyone holding the account's ed25519 key can add an entry, so
+// once ed25519 breaks an attacker could register a key of their own and anchor
+// after it; the first entry was written while ed25519 still held.
+export type PqRegistrationStatus = 'before-anchor' | 'after-anchor' | 'not-first' | 'not-found' | 'unknown';
+export interface PqRegistration {
+  status: PqRegistrationStatus;
+  horizon?: string;
+  txHash?: string;
+  registeredAt?: string;
+  error?: string;
+}
+export const PQ_REGISTRATION_KEY = 'nirium-pq-v1';
+const PQ_KEY_BYTES = 1952;
+const PQ_SIGNATURE_BYTES = 3309;
+const HORIZON_BY_NETWORK: Record<string, string> = {
+  'stellar:pubnet': 'https://horizon.stellar.org',
+  'stellar:testnet': 'https://horizon-testnet.stellar.org',
+};
 
 export interface AuditDocument {
   version?: string;
@@ -14,6 +37,13 @@ export interface AuditDocument {
     alg?: string;
     statement?: string;
     signature: string;
+  };
+  // Optional second signature (ML-DSA-65, NIST FIPS 204) over the same statement as `agent`.
+  pq?: {
+    alg?: string;
+    key?: string;
+    signature?: string;
+    statement?: string;
   };
   network?: string;
   tag?: string;
@@ -42,6 +72,11 @@ export interface VerifyResult {
   statement?: string;
   declaredStatement?: string;
   agentId?: string;
+  // 'absent' when the document has no `pq` block. 'valid' needs a valid agent
+  // signature next to it; a `pq` that is invalid, or has no valid agent, fails the document.
+  pqStatus: SignatureStatus;
+  // Set by fetchAndVerifyCid when pqStatus is 'valid'.
+  pqRegistration?: PqRegistration;
   error?: string;
 }
 
@@ -60,6 +95,11 @@ export interface FetchAndVerifyOptions extends VerifyOptions {
   fetchFn?: typeof fetch;
   timeoutMs?: number;
   retries?: number;
+  // Fail unless the document has a valid `pq` whose key is the first one the
+  // signer's account registered, before the anchor.
+  requirePq?: boolean;
+  // Horizon used for the key registration lookup. Default: from the document's `network`.
+  horizonUrl?: string;
 }
 
 // Tried in order until one answers. Filebase's dedicated gateway goes first:
@@ -115,6 +155,60 @@ export function computeRecordHash(record: Record<string, unknown> | undefined): 
   return crypto.createHash('sha256').update(recordStr).digest('hex');
 }
 
+// ML-DSA-65 (FIPS 204, pure, empty context) over the statement the verifier rebuilt,
+// never over the `statement` written in the document.
+export function verifyMlDsa65(pq: AuditDocument['pq'], statement: string): boolean {
+  try {
+    if (!pq || pq.alg !== 'ml-dsa-65' || typeof pq.key !== 'string' || typeof pq.signature !== 'string') return false;
+    const key = Buffer.from(pq.key, 'base64');
+    const signature = Buffer.from(pq.signature, 'base64');
+    if (key.length !== PQ_KEY_BYTES || signature.length !== PQ_SIGNATURE_BYTES) return false;
+    return ml_dsa65.verify(signature, Buffer.from(statement, 'utf8'), key);
+  } catch {
+    return false;
+  }
+}
+
+// Reads the signer's history on Horizon (oldest first) for its first `nirium-pq-v1`
+// registration. 'unknown' (Horizon down, or a history longer than maxPages) is not
+// the same as 'not-found'.
+export async function checkPqRegistration(
+  doc: AuditDocument,
+  fetchFn: typeof fetch,
+  { horizonUrl, timeoutMs = 8_000, maxPages = 25 }: { horizonUrl?: string; timeoutMs?: number; maxPages?: number } = {},
+): Promise<PqRegistration> {
+  const account = doc.agent?.key ?? '';
+  const base = (horizonUrl || HORIZON_BY_NETWORK[doc.network ?? ''] || '').replace(/\/+$/, '');
+  if (!base) return { status: 'unknown', error: `No Horizon for network "${doc.network}"; set the horizon input` };
+  if (!doc.pq?.key) return { status: 'unknown', horizon: base, error: 'No pq key' };
+  const want = crypto.createHash('sha256').update(Buffer.from(doc.pq.key, 'base64')).digest('base64');
+  let url: string | undefined = `${base}/accounts/${account}/operations?order=asc&limit=200`;
+  try {
+    for (let page = 0; url && page < maxPages; page += 1) {
+      const res = await fetchFn(url, { signal: AbortSignal.timeout(timeoutMs) });
+      if (res.status === 404) return { status: 'not-found', horizon: base };
+      if (!res.ok) return { status: 'unknown', horizon: base, error: `Horizon answered ${res.status}` };
+      const body = (await res.json()) as { _embedded?: { records?: any[] }; _links?: { next?: { href?: string } } };
+      const records = body?._embedded?.records ?? [];
+      const first = records.find((op) => op.type === 'manage_data' && op.name === PQ_REGISTRATION_KEY
+        && typeof op.value === 'string' && op.value !== ''
+        && op.transaction_successful !== false && op.source_account === account);
+      if (first) {
+        if (first.value !== want) {
+          return { status: 'not-first', horizon: base, txHash: first.transaction_hash, registeredAt: first.created_at };
+        }
+        const before = typeof doc.anchoredAt === 'string' && Date.parse(first.created_at) < Date.parse(doc.anchoredAt);
+        return { status: before ? 'before-anchor' : 'after-anchor', horizon: base, txHash: first.transaction_hash, registeredAt: first.created_at };
+      }
+      if (records.length < 200) return { status: 'not-found', horizon: base };
+      url = body?._links?.next?.href;
+    }
+    return { status: 'unknown', horizon: base, error: `account history longer than ${maxPages * 200} operations, not fully read` };
+  } catch (err: unknown) {
+    return { status: 'unknown', horizon: base, error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 export function verifyAuditDocument(doc: AuditDocument, cid?: string, opts: VerifyOptions = {}): VerifyResult {
   if (!doc || typeof doc !== 'object') {
     return {
@@ -125,6 +219,7 @@ export function verifyAuditDocument(doc: AuditDocument, cid?: string, opts: Veri
       expectedHash: '',
       computedHash: '',
       signatureStatus: 'absent',
+      pqStatus: 'absent',
       error: 'Invalid audit document format',
     };
   }
@@ -158,6 +253,12 @@ export function verifyAuditDocument(doc: AuditDocument, cid?: string, opts: Veri
     signatureStatus = isValidSig ? 'valid' : 'invalid';
   }
 
+  // A pq signature alone says nothing about the signer: it needs a valid agent next to it.
+  let pqStatus: SignatureStatus = 'absent';
+  if (doc.pq !== undefined) {
+    pqStatus = signatureStatus === 'valid' && statement !== undefined && verifyMlDsa65(doc.pq, statement) ? 'valid' : 'invalid';
+  }
+
   // A pass needs at least one check that actually ran and passed, same rule
   // as nirium-cli. "Nothing failed" is not enough: a hash-only document has
   // no record to recompute, so hashMatch above is trivially true, and with
@@ -166,7 +267,7 @@ export function verifyAuditDocument(doc: AuditDocument, cid?: string, opts: Veri
   // In record mode the recomputed hash is a real check, so an unsigned
   // record still passes on integrity alone (signature_valid says absent).
   const hashChecked = !hashOnly && hashMatch;
-  const anyFailed = !hashMatch || signatureStatus === 'invalid';
+  const anyFailed = !hashMatch || signatureStatus === 'invalid' || pqStatus === 'invalid';
   const anyPassed = hashChecked || signatureStatus === 'valid';
   const requireSignature = opts.requireSignature !== false;
   const signatureMissing = requireSignature && signatureStatus === 'absent';
@@ -185,6 +286,7 @@ export function verifyAuditDocument(doc: AuditDocument, cid?: string, opts: Veri
     statement,
     declaredStatement,
     agentId,
+    pqStatus,
     ...(nothingVerified
       ? { error: 'Nothing verified: hash-only document without an agent signature. Its content_sha256 cannot be checked here and no signature vouches for it.' }
       : signatureMissing
@@ -306,6 +408,7 @@ export async function fetchAndVerifyCid(
       expectedHash: '',
       computedHash: '',
       signatureStatus: 'absent',
+      pqStatus: 'absent',
       error: 'Only CIDv0 (Qm...) CIDs, as the Nirium node returns them, can be checked against the served bytes',
     };
   }
@@ -325,12 +428,23 @@ export async function fetchAndVerifyCid(
     for (let attempt = 0; attempt <= retries; attempt += 1) {
       try {
         const doc = await fetchJsonWithTimeout(url, cid, fetchFn, timeoutMs);
-        return {
+        const result: VerifyResult = {
           ...verifyAuditDocument(doc, cid, { requireSignature: options.requireSignature }),
           cidMatch: true,
           gateway: gw,
           url,
         };
+        // checkPqRegistration never throws, so a Horizon problem is never read as a gateway failure.
+        if (result.pqStatus === 'valid') {
+          result.pqRegistration = await checkPqRegistration(doc, fetchFn, { horizonUrl: options.horizonUrl });
+        }
+        if (options.requirePq && result.ok && !(result.pqStatus === 'valid' && result.pqRegistration?.status === 'before-anchor')) {
+          result.ok = false;
+          result.error = result.pqStatus === 'absent'
+            ? 'No post-quantum signature (pq) in this document, and require-pq is set.'
+            : `The post-quantum key is not the first one the signer's account registered, before this receipt (registration: ${result.pqRegistration?.status ?? 'not checked'}), and require-pq is set.`;
+        }
+        return result;
       } catch (err: unknown) {
         lastError = err instanceof Error ? err.message : String(err);
         // Wrong bytes will not become right on a retry: try the next gateway.
@@ -350,6 +464,7 @@ export async function fetchAndVerifyCid(
     expectedHash: '',
     computedHash: '',
     signatureStatus: 'absent',
+    pqStatus: 'absent',
     error: `Failed to fetch CID from gateway: ${lastError}`,
   };
 }

@@ -21,6 +21,7 @@
   ],
   "license": "Apache-2.0",
   "dependencies": {
+    "@noble/post-quantum": "^0.7.1",
     "@stellar/stellar-base": "^15.0.0"
   },
   "devDependencies": {

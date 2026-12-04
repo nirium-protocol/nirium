@@ -1,5 +1,5 @@
 name: Verify Nirium Audit CID
-description: Verify a Nirium audit CID hash and optional Stellar Ed25519 agent attestation.
+description: Verify a Nirium audit CID hash, its Stellar Ed25519 agent attestation and optional post-quantum (ML-DSA-65) signature.
 author: Nirium
 
 inputs:
@@ -34,6 +34,22 @@ inputs:
       (signature_valid: absent).
     required: false
     default: "true"
+  require-pq:
+    description: >-
+      Set to "true" to fail unless the document carries a valid post-quantum
+      signature (pq, ML-DSA-65, NIST FIPS 204) whose key is the first one the
+      signer's account registered (manage_data nirium-pq-v1), before the
+      anchor. Default "false": a document with a valid pq still verifies on
+      its ed25519 signature, and the key check is reported in
+      pq_registration and as a warning.
+    required: false
+    default: "false"
+  horizon:
+    description: >-
+      Horizon URL used to look up the post-quantum key registration. Default:
+      from the document's network (stellar:pubnet or stellar:testnet).
+    required: false
+    default: ""
   fail-on-error:
     description: Fail the workflow step when verification fails.
     required: false
@@ -58,6 +74,14 @@ outputs:
     description: Echo of the CID input.
   gateway:
     description: The gateway URL that actually answered (first one that worked, or the last one tried if all failed).
+  pq_signature:
+    description: "valid, invalid, or absent: the post-quantum signature (pq, ML-DSA-65) over the same statement as the agent signature. valid needs a valid agent signature next to it; invalid fails the document."
+  pq_registration:
+    description: "When pq_signature is valid: before-anchor (the key is the first one the signer's account registered, before the anchor), after-anchor, not-first (the account registered a different key first; only the first counts), not-found, or unknown (Horizon unavailable or history too long to read). Empty otherwise."
+  pq_registered_at:
+    description: Ledger close time of the account's first post-quantum key registration, when found.
+  pq_registration_tx:
+    description: Transaction hash of the account's first post-quantum key registration, when found.
   error:
     description: Error detail when verification or fetch fails.
 
