@@ -5,8 +5,12 @@ This action verifies a Nirium audit document fetched from IPFS. It recomputes
 `content_sha256`, and verifies an optional Stellar Ed25519 agent attestation
 over `nirium-audit-v1:<content_sha256>`.
 
-The action does not call a Nirium API. The CID and gateway are the only network
-inputs.
+When the document also carries a post-quantum signature (`pq`, ML-DSA-65), the
+action checks it and looks up the key registration on Stellar's Horizon (see
+[Post-quantum signature](#post-quantum-signature-pq)).
+
+The action does not call a Nirium API. The network inputs are the CID, the
+gateway and, for documents with `pq`, Horizon.
 
 ## Usage
 
@@ -38,6 +42,8 @@ verification even for a perfectly healthy CID.
 | `gateway` | no | (unset) | A single IPFS gateway, overriding the default fallback list. Values ending in `/ipfs` or `/ipfs/` are used directly. |
 | `gateways` | no | (unset) | Comma- or newline-separated list of gateways to try in order. Ignored if `gateway` is set. Defaults to `https://nirium.myfilebase.com/ipfs/,https://ipfs.io/ipfs/,https://dweb.link/ipfs/` when both are unset. |
 | `require-signature` | no | `true` | By default the document only verifies with a valid agent signature. An unsigned record proves only that it matches its hash (integrity), not who declared it, and a record that was changed, re-hashed and stripped of its signature also matches its hash. Set to `false` to accept unsigned records on their hash alone. **Changed in #567:** the default used to be `false`. |
+| `require-pq` | no | `false` | When `true`, the document only verifies with a valid post-quantum signature whose key is the first one the signer's account registered, before the anchor. |
+| `horizon` | no | (from the document's `network`) | Horizon used to look up the post-quantum key registration. |
 | `fail-on-error` | no | `true` | When `true`, failed verification marks the step failed. |
 
 ## Outputs
@@ -53,6 +59,10 @@ verification even for a perfectly healthy CID.
 | `content_sha256` | Recomputed SHA-256 hash of `doc.record`, or the document's own declared hash when `hash_only` is `true`. |
 | `cid` | Echo of the `cid` input. |
 | `gateway` | Gateway used for the fetch. |
+| `pq_signature` | `valid`, `invalid`, or `absent`. `valid` needs a valid agent signature next to it; `invalid` fails the document. |
+| `pq_registration` | When `pq_signature` is `valid`: `before-anchor`, `after-anchor`, `not-first`, `not-found` or `unknown`. Empty otherwise. |
+| `pq_registered_at` | Ledger time of the account's first post-quantum key registration, when found. |
+| `pq_registration_tx` | Transaction hash of that registration, when found. |
 | `error` | Error detail when fetch or verification fails. |
 
 ## Verification model
@@ -80,3 +90,33 @@ are accepted. What this action cannot verify, in
 either mode, is whether the declared hash matches evidence you have not
 shown it - that comparison only the holder of the original evidence can
 make, by hashing it themselves and comparing.
+
+## Post-quantum signature (pq)
+
+Some receipts carry a second signature next to `agent`: a `pq` block with
+ML-DSA-65 (NIST FIPS 204) over the same `nirium-audit-v1:<content_sha256>`
+statement, rebuilt by the action as for `agent`. A `pq` that does not
+verify, or one with no valid agent signature next to it, fails the document.
+
+The signature only says something about the signer if the signer's own
+account registered sha-256 of the key (`manage_data` entry `nirium-pq-v1`)
+while ed25519 was still safe. Only the account's **first** registration
+counts: anyone holding the account's ed25519 key can add an entry, so once
+ed25519 breaks an attacker could register a key of their own and anchor
+after it. Failed transactions, other accounts' operations and deletions are
+skipped. Same rule as `nirium verify` and nirium.xyz/verify.
+
+```yaml
+      - uses: nirium-protocol/nirium/actions/verify-audit-cid@main
+        id: audit
+        with:
+          cid: ${{ env.RECEIPT_CID }}
+          require-pq: "true"
+      - run: echo "${{ steps.audit.outputs.pq_registration }}"   # before-anchor
+```
+
+Without `require-pq`, a document with a valid `pq` still verifies on its
+ed25519 signature and the key check is reported in `pq_registration` and as
+a warning. Horizon down or an account history longer than 5,000 operations
+is `unknown`, never `not-found`. This protects the receipt only: the payment
+it describes is still signed with the account's ed25519 key.
