@@ -2,7 +2,7 @@
 
 All notable changes to the `nirium-cli` package are documented here.
 
-## Unreleased
+## 4.1.0 - 2026-12-04
 
 `nirium verify` checks the post-quantum signature some receipts now carry (`pq`: ML-DSA-65, NIST FIPS 204, over the same statement as `agent`). An invalid `pq`, or a `pq` without a valid `agent` next to it, fails the receipt. When it is valid, `verify` looks up on Horizon whether the key is the first one the signer registered on its own account (`manage_data nirium-pq-v1`), before the anchor, and warns if not (`not-first` when the account registered a different key first). A history too long to read is reported as not checked, never as not registered. New options `--require-pq` (fail unless both hold) and `--horizon <url>`; `--json` adds `pqStatus` and `pqRegistration`. Receipts without `pq` are reported exactly as before. Adds `@noble/post-quantum`.
 
