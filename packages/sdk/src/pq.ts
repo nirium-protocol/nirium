@@ -16,8 +16,13 @@
 // of their ML-DSA public key on their own Stellar account (manage_data
 // `nirium-pq-v1`) while ed25519 is still safe, and the ledger dates it.
 // findPqKeyRegistration() reads that date back from Horizon. A verifier
-// should accept the post-quantum signature only if the key was registered
-// before the receipt was anchored.
+// should accept the post-quantum signature only if the key is the FIRST one
+// the account ever registered, and it was registered before the receipt was
+// anchored. Why the first: anyone holding the account's ed25519 key can add
+// a `nirium-pq-v1` entry. Once ed25519 breaks, an attacker could register an
+// ML-DSA key of their own and anchor a forged receipt after it. The first
+// entry was written while ed25519 still held, so it is the one to trust.
+// Removing or overwriting the entry later does not change which key was first.
 //
 // Nirium never sees the ML-DSA secret: keys are made and used in the payer's
 // own process, the same as the ed25519 signer.
@@ -139,6 +144,8 @@ export function verifyPq(pq: unknown, contentSha256: string): PqCheck {
  * The manage_data operation that registers the ML-DSA-65 key on the payer's
  * own account. Add it to a transaction the payer signs and pays for. The
  * entry locks one base reserve of the account's own XLM until it is removed.
+ * Do it once: only the first key an account registers counts, so a later
+ * registration of another key (even after losing the first) is not accepted.
  */
 export function pqKeyRegistrationOperation(publicKey: Uint8Array | string): xdr.Operation {
     return Operation.manageData({ name: PQ_REGISTRATION_KEY, value: Buffer.from(pqKeyId(publicKey), 'hex') });
@@ -146,46 +153,85 @@ export function pqKeyRegistrationOperation(publicKey: Uint8Array | string): xdr.
 
 export interface PqKeyRegistration {
     account: string;
+    /** sha-256 (hex) of the registered ML-DSA-65 public key. */
     keyId: string;
-    /** Transaction that first set `nirium-pq-v1` to this key id. */
+    /** Transaction that set `nirium-pq-v1` to this key id. */
     txHash: string;
     /** Ledger close time of that transaction (ISO 8601). Accept only receipts anchored after it. */
     registeredAt: string;
 }
 
+export interface PqKeyCheck {
+    /**
+     * `first`: this key is the first one the account registered.
+     * `not-first`: the account registered a different key first; this one does not count.
+     * `not-registered`: the account never registered a post-quantum key (or does not exist).
+     */
+    status: 'first' | 'not-first' | 'not-registered';
+    /** The account's first registration, whatever key it holds. Null when `not-registered`. */
+    first: PqKeyRegistration | null;
+}
+
+type HorizonOpts = { horizonUrl?: string; maxPages?: number; fetchImpl?: typeof fetch };
+
 /**
- * Looks in the account's history (oldest first) for the first successful
- * manage_data that set `nirium-pq-v1` to sha-256 of `publicKey`, done by the
- * account itself. Returns null if there is none within `maxPages` pages of
- * 200 operations.
+ * The account's first post-quantum key registration: oldest successful
+ * manage_data that set `nirium-pq-v1` to a value, done by the account itself
+ * (failed transactions, other accounts' operations and deletions are skipped).
+ * Null if the account never registered one. Throws if Horizon fails or the
+ * history is longer than `maxPages` pages of 200 operations, because then it
+ * cannot tell.
  */
-export async function findPqKeyRegistration(
-    account: string,
-    publicKey: Uint8Array | string,
-    opts: { horizonUrl?: string; maxPages?: number; fetchImpl?: typeof fetch } = {},
-): Promise<PqKeyRegistration | null> {
-    if (!StrKey.isValidEd25519PublicKey(account)) throw new Error('findPqKeyRegistration: account must be a G... address');
-    const keyId = pqKeyId(publicKey);
-    const want = Buffer.from(keyId, 'hex').toString('base64');
+export async function findFirstPqKeyRegistration(account: string, opts: HorizonOpts = {}): Promise<PqKeyRegistration | null> {
+    if (!StrKey.isValidEd25519PublicKey(account)) throw new Error('findFirstPqKeyRegistration: account must be a G... address');
     const base = (opts.horizonUrl ?? 'https://horizon.stellar.org').replace(/\/+$/, '');
     const doFetch = opts.fetchImpl ?? fetch;
+    const maxPages = opts.maxPages ?? 25;
     let url: string | undefined = `${base}/accounts/${account}/operations?order=asc&limit=200`;
-    for (let page = 0; url && page < (opts.maxPages ?? 25); page++) {
+    for (let page = 0; url && page < maxPages; page++) {
         const res = await doFetch(url);
         if (res.status === 404) return null;
         if (!res.ok) throw new Error(`Horizon ${res.status} for ${url}`);
         const body = (await res.json()) as { _embedded?: { records?: any[] }; _links?: { next?: { href?: string } } };
         const records = body._embedded?.records ?? [];
         for (const op of records) {
-            if (op.type === 'manage_data' && op.name === PQ_REGISTRATION_KEY && op.value === want
+            if (op.type === 'manage_data' && op.name === PQ_REGISTRATION_KEY && typeof op.value === 'string' && op.value !== ''
                 && op.transaction_successful !== false && op.source_account === account) {
-                return { account, keyId, txHash: op.transaction_hash, registeredAt: op.created_at };
+                return {
+                    account,
+                    keyId: Buffer.from(op.value, 'base64').toString('hex'),
+                    txHash: op.transaction_hash,
+                    registeredAt: op.created_at,
+                };
             }
         }
-        if (records.length < 200) break;
+        if (records.length < 200) return null;
         url = body._links?.next?.href;
     }
-    return null;
+    throw new Error(`findFirstPqKeyRegistration: history of ${account} is longer than ${maxPages} pages; cannot tell which key was first`);
+}
+
+/** Whether `publicKey` is the first post-quantum key `account` registered. */
+export async function checkPqKeyRegistration(account: string, publicKey: Uint8Array | string, opts: HorizonOpts = {}): Promise<PqKeyCheck> {
+    const keyId = pqKeyId(publicKey);
+    const first = await findFirstPqKeyRegistration(account, opts);
+    if (!first) return { status: 'not-registered', first: null };
+    return { status: first.keyId === keyId ? 'first' : 'not-first', first };
+}
+
+/**
+ * The registration of `publicKey` if it is the first post-quantum key the
+ * account registered; null if the account registered another key first, or
+ * none. Use checkPqKeyRegistration() to tell those two apart.
+ */
+export async function findPqKeyRegistration(
+    account: string,
+    publicKey: Uint8Array | string,
+    opts: HorizonOpts = {},
+): Promise<PqKeyRegistration | null> {
+    if (!StrKey.isValidEd25519PublicKey(account)) throw new Error('findPqKeyRegistration: account must be a G... address');
+    const r = await checkPqKeyRegistration(account, publicKey, opts);
+    return r.status === 'first' ? r.first : null;
 }
 
 function toBytes(v: unknown, field: string): Buffer {

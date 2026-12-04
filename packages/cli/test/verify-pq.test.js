@@ -32,6 +32,8 @@ const REAL = JSON.parse(fs.readFileSync(path.join(fixtures, 'testnet-QmPW2nfY.js
 const ACCOUNT = REAL.agent.key;
 const KEY_HASH = crypto.createHash('sha256').update(Buffer.from(REAL.pq.key, 'base64')).digest('base64');
 const REG_TX = 'e773af42a90f14252cdc1bc2b8b9e04a4c84e4fafcd5185555777c98551222d6';
+const OTHER_HASH = Buffer.alloc(32, 9).toString('base64');
+const OTHER_TX = 'aa'.repeat(32);
 
 // Horizon mode, switched per test.
 let horizonMode = 'before';
@@ -54,6 +56,13 @@ test.before(async () => {
     horizonServer = http.createServer((req, res) => {
         assert.equal(req.url, `/accounts/${ACCOUNT}/operations?order=asc&limit=200`);
         if (horizonMode === 'down') { res.writeHead(503).end(); return; }
+        if (horizonMode === 'long') {
+            // 200 operations per page, forever: the CLI must give up and say it could not tell.
+            const records = Array.from({ length: 200 }, () => ({ type: 'payment' }));
+            res.writeHead(200, { 'content-type': 'application/json' })
+                .end(JSON.stringify({ _embedded: { records }, _links: { next: { href: `${horizon}${req.url}` } } }));
+            return;
+        }
         const records = {
             before: [registration('2026-12-04T18:06:22Z')],
             after: [registration('2026-12-05T00:00:00Z')],
@@ -61,6 +70,15 @@ test.before(async () => {
             // a failed tx and someone else's op with the same value must not count
             spoofed: [registration('2026-12-01T00:00:00Z', { transaction_successful: false }),
                 registration('2026-12-01T00:00:00Z', { source_account: 'GOTHER' })],
+            // the attack: another key registered first; ours comes later, still before the anchor
+            'other-first': [registration('2026-12-01T00:00:00Z', { value: OTHER_HASH, transaction_hash: OTHER_TX }),
+                registration('2026-12-04T18:06:22Z')],
+            // failed or foreign registrations of another key, and a deletion, do not make it "first"
+            'noise-first': [registration('2026-12-01T00:00:00Z', { value: OTHER_HASH, transaction_successful: false }),
+                registration('2026-12-01T00:00:00Z', { value: OTHER_HASH, source_account: 'GOTHER' }),
+                registration('2026-12-02T00:00:00Z', { value: '' }),
+                registration('2026-12-04T18:06:22Z'),
+                registration('2026-12-05T00:00:00Z', { value: OTHER_HASH, transaction_hash: OTHER_TX })],
         }[horizonMode];
         res.writeHead(200, { 'content-type': 'application/json' })
             .end(JSON.stringify({ _embedded: { records }, _links: { next: { href: 'unused' } } }));
@@ -136,6 +154,33 @@ test('key registered after the anchor, or never: warning, still passes on ed2551
     horizonMode = 'spoofed';
     r = await run('testnet-QmPW2nfY');
     assert.match(r.out, /⚠ PQ KEY: +NOT REGISTERED/);
+});
+
+test('another key registered first: ours does not count, --require-pq fails', async () => {
+    horizonMode = 'other-first';
+    let r = await run('testnet-QmPW2nfY');
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, new RegExp(`⚠ PQ KEY: +NOT THE ACCOUNT'S KEY: ${ACCOUNT} registered a different post-quantum key first, on 2026-12-01T00:00:00Z \\(tx ${OTHER_TX}\\)`));
+    r = await run('testnet-QmPW2nfY', '--json');
+    assert.deepEqual(JSON.parse(r.out).pqRegistration, { status: 'not-first', horizon, txHash: OTHER_TX, registeredAt: '2026-12-01T00:00:00Z' });
+    r = await run('testnet-QmPW2nfY', '--require-pq');
+    assert.equal(r.code, 1);
+    assert.match(r.out, /not the first one the signer's account registered/);
+});
+
+test('failed, foreign and deleted entries before ours, and another key after: ours is still the first', async () => {
+    horizonMode = 'noise-first';
+    const r = await run('testnet-QmPW2nfY', '--require-pq');
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, new RegExp(`✔ PQ KEY: +REGISTERED by ${ACCOUNT} on 2026-12-04T18:06:22Z, before the anchor \\(tx ${REG_TX}\\)`));
+});
+
+test('history too long to read: "not checked", never "not registered"', async () => {
+    horizonMode = 'long';
+    const { code, out } = await run('testnet-QmPW2nfY');
+    assert.equal(code, 0, out);
+    assert.match(out, /ℹ PQ KEY: +NOT CHECKED \(account history longer than 5000 operations, not fully read\)/);
+    assert.doesNotMatch(out, /NOT REGISTERED/);
 });
 
 test('Horizon down: registration not checked, said plainly', async () => {

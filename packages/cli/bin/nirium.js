@@ -182,7 +182,7 @@ program
     .option('--evidence <file>', 'Original evidence file; its sha-256 is compared with the anchored hash')
     .option('--allow-unsigned', 'Accept a document with no agent signature on its hash alone (integrity only: it does not say who declared it)')
     .option('--require-signature', 'Default since 4.0.0 (kept so existing scripts keep working): fail unless the document carries a valid agent signature')
-    .option('--require-pq', 'Fail unless the document carries a valid post-quantum signature (pq, ML-DSA-65) whose key the signer registered on their own account before the anchor')
+    .option('--require-pq', 'Fail unless the document carries a valid post-quantum signature (pq, ML-DSA-65) whose key is the first one the signer registered on their own account, before the anchor')
     .option('--horizon <url>', 'Horizon used to look up the post-quantum key registration (default: from the document network)')
     .description('Independently verify IPFS audit document content hash, agent ed25519 signature and, when present, its post-quantum (ML-DSA-65) signature')
     .action(async (cid, options) => {
@@ -1686,6 +1686,10 @@ function verifyMlDsa65(pq, statement) {
 // The pq key only says something about the signer if the signer's own account
 // registered it (manage_data `nirium-pq-v1` = sha-256 of the raw key) before the
 // receipt was anchored, while ed25519 was still safe. The ledger gives the date.
+// Only the account's FIRST registration counts: anyone holding the ed25519 key can
+// add one, so once ed25519 breaks an attacker could register a key of their own and
+// anchor after it. Failed transactions, other accounts' operations and deletions
+// (empty value) are skipped; overwriting or removing the entry later changes nothing.
 const PQ_REGISTRATION_KEY = 'nirium-pq-v1';
 const HORIZON_BY_NETWORK = { 'stellar:pubnet': 'https://horizon.stellar.org', 'stellar:testnet': 'https://horizon-testnet.stellar.org' };
 async function checkPqRegistration(doc, fetchFn, { horizonUrl, timeoutMs = 8000, maxPages = 25 } = {}) {
@@ -1701,16 +1705,20 @@ async function checkPqRegistration(doc, fetchFn, { horizonUrl, timeoutMs = 8000,
             if (!res.ok) return { status: 'unknown', horizon: base, error: `Horizon answered ${res.status}` };
             const body = await res.json();
             const records = (body && body._embedded && body._embedded.records) || [];
-            const hit = records.find((op) => op.type === 'manage_data' && op.name === PQ_REGISTRATION_KEY && op.value === want
+            const first = records.find((op) => op.type === 'manage_data' && op.name === PQ_REGISTRATION_KEY
+                && typeof op.value === 'string' && op.value !== ''
                 && op.transaction_successful !== false && op.source_account === account);
-            if (hit) {
-                const before = typeof doc.anchoredAt === 'string' && Date.parse(hit.created_at) < Date.parse(doc.anchoredAt);
-                return { status: before ? 'before-anchor' : 'after-anchor', horizon: base, txHash: hit.transaction_hash, registeredAt: hit.created_at };
+            if (first) {
+                if (first.value !== want) {
+                    return { status: 'not-first', horizon: base, txHash: first.transaction_hash, registeredAt: first.created_at };
+                }
+                const before = typeof doc.anchoredAt === 'string' && Date.parse(first.created_at) < Date.parse(doc.anchoredAt);
+                return { status: before ? 'before-anchor' : 'after-anchor', horizon: base, txHash: first.transaction_hash, registeredAt: first.created_at };
             }
-            if (records.length < 200) break;
+            if (records.length < 200) return { status: 'not-found', horizon: base };
             url = body && body._links && body._links.next && body._links.next.href;
         }
-        return { status: 'not-found', horizon: base };
+        return { status: 'unknown', horizon: base, error: `account history longer than ${maxPages * 200} operations, not fully read` };
     } catch (err) {
         return { status: 'unknown', horizon: base, error: err?.message || String(err) };
     }
@@ -1844,13 +1852,13 @@ async function fetchAndVerifyCid(cid, gateways = 'https://gateway.pinata.cloud',
                 if (result.pqStatus === 'valid') {
                     result.pqRegistration = await checkPqRegistration(doc, fetchFn, { horizonUrl: opts.horizonUrl, timeoutMs });
                 }
-                // --require-pq: pass only with a valid pq whose key was registered before the anchor.
+                // --require-pq: pass only with a valid pq whose key is the account's first and was registered before the anchor.
                 if (opts.requirePq && result.ok && !(result.pqStatus === 'valid' && result.pqRegistration?.status === 'before-anchor')) {
                     result.ok = false;
                     result.verified = false;
                     result.error = result.pqStatus === 'absent'
                         ? 'No post-quantum signature (pq) in this receipt, and --require-pq was given.'
-                        : 'The post-quantum key was not registered on the signer\'s account before this receipt (see PQ KEY), and --require-pq was given.';
+                        : 'The post-quantum key is not the first one the signer\'s account registered, before this receipt (see PQ KEY), and --require-pq was given.';
                 }
                 return result;
             } catch (err) {
@@ -1948,6 +1956,8 @@ function formatVerifyOutput(result) {
             lines.push(`✔ PQ KEY:      REGISTERED by ${result.signerKey} on ${reg.registeredAt}, before the anchor (tx ${reg.txHash})`);
         } else if (reg?.status === 'after-anchor') {
             lines.push(`⚠ PQ KEY:      registered on ${reg.registeredAt}, AFTER this receipt (tx ${reg.txHash}): the pq signature does not protect this receipt`);
+        } else if (reg?.status === 'not-first') {
+            lines.push(`⚠ PQ KEY:      NOT THE ACCOUNT'S KEY: ${result.signerKey} registered a different post-quantum key first, on ${reg.registeredAt} (tx ${reg.txHash}). Only the first one counts, so the pq signature does not protect this receipt`);
         } else if (reg?.status === 'not-found') {
             lines.push(`⚠ PQ KEY:      NOT REGISTERED on ${result.signerKey}: the pq signature is not tied to the signer`);
         } else if (reg) {

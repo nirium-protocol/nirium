@@ -133,7 +133,7 @@ nirium verify <cid> --gateway https://gateway.pinata.cloud --gateway https://ipf
 | `--evidence <file>` | file whose SHA-256 is compared with the anchored hash | none |
 | `--allow-unsigned` | accept a document with no agent signature on its hash alone (integrity only) | off |
 | `--require-signature` | fail unless the document has a valid agent signature (the default since 4.0.0, kept for existing scripts) | on |
-| `--require-pq` | fail unless the document has a valid post-quantum signature whose key the signer registered before the anchor | off |
+| `--require-pq` | fail unless the document has a valid post-quantum signature whose key is the first one the signer registered, before the anchor | off |
 | `--horizon <url>` | Horizon used to look up the post-quantum key registration | from the document's `network` |
 
 If every gateway comes back 404 after exhausting retries, that's
@@ -179,12 +179,22 @@ next to it, fails the whole receipt. The signature only says something
 about the signer if the signer's own account registered sha-256 of the key
 (`manage_data` entry `nirium-pq-v1`) before the receipt was anchored, while
 ed25519 was still safe. `verify` looks that up on Horizon (mainnet or
-testnet, from the document's `network`; `--horizon` to use another). If
-the key was registered after the receipt, or never, it prints a warning
-and the receipt still passes on its ed25519 signature. Pass `--require-pq`
-to fail instead. In `--json`: `pqStatus` (`absent`, `valid`, `invalid`)
-and `pqRegistration.status` (`before-anchor`, `after-anchor`,
-`not-found`, `unknown`).
+testnet, from the document's `network`; `--horizon` to use another).
+
+Only the account's **first** registration counts. Anyone holding the
+account's ed25519 key can add an entry, so once ed25519 breaks an attacker
+could register a key of their own and anchor after it; the first entry was
+written while ed25519 still held. Failed transactions, other accounts'
+operations and deletions are skipped, and overwriting or removing the
+entry later changes nothing.
+
+If the key was registered after the receipt, is not the account's first
+key, or was never registered, it prints a warning and the receipt still
+passes on its ed25519 signature. If Horizon is down or the account's
+history is longer than 5,000 operations, it says the key was not checked.
+Pass `--require-pq` to fail in all of those cases. In `--json`: `pqStatus`
+(`absent`, `valid`, `invalid`) and `pqRegistration.status`
+(`before-anchor`, `after-anchor`, `not-first`, `not-found`, `unknown`).
 
 This protects the receipt only. The payment it describes is still signed
 with the account's ed25519 key.
