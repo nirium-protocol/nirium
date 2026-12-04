@@ -21,6 +21,7 @@ import { fileURLToPath } from 'url';
 import express from 'express';
 import { Agent as NiriumAgent, x402Serve } from 'nirium';
 import { Keypair, StrKey } from '@stellar/stellar-sdk';
+import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 
 function readCliVersion() {
     try {
@@ -181,7 +182,9 @@ program
     .option('--evidence <file>', 'Original evidence file; its sha-256 is compared with the anchored hash')
     .option('--allow-unsigned', 'Accept a document with no agent signature on its hash alone (integrity only: it does not say who declared it)')
     .option('--require-signature', 'Default since 4.0.0 (kept so existing scripts keep working): fail unless the document carries a valid agent signature')
-    .description('Independently verify IPFS audit document content hash & agent ed25519 signature')
+    .option('--require-pq', 'Fail unless the document carries a valid post-quantum signature (pq, ML-DSA-65) whose key the signer registered on their own account before the anchor')
+    .option('--horizon <url>', 'Horizon used to look up the post-quantum key registration (default: from the document network)')
+    .description('Independently verify IPFS audit document content hash, agent ed25519 signature and, when present, its post-quantum (ML-DSA-65) signature')
     .action(async (cid, options) => {
         let expectedHash;
         try {
@@ -209,7 +212,7 @@ program
             console.error('❌ Use either --allow-unsigned or --require-signature, not both');
             process.exit(1);
         }
-        const result = await fetchAndVerifyCid(cid, gateways, globalThis.fetch, { expectedHash, requireSignature: !options.allowUnsigned, retries, timeoutMs });
+        const result = await fetchAndVerifyCid(cid, gateways, globalThis.fetch, { expectedHash, requireSignature: !options.allowUnsigned, retries, timeoutMs, requirePq: !!options.requirePq, horizonUrl: options.horizon });
         if (options.json) {
             console.log(JSON.stringify(result, null, 2));
         } else {
@@ -1660,6 +1663,59 @@ function verifyEd25519Signature(pubKeyGAddress, statement, signature) {
     }
 }
 
+// Post-quantum signature (`pq`): ML-DSA-65 (NIST FIPS 204) over the same
+// statement as `agent`. Same rules as the node (services/pqAttestation.ts) and
+// the SDK (verifyPq): base64 key of 1,952 bytes, signature of 3,309 bytes.
+const PQ_PUBLIC_KEY_BYTES = 1952;
+const PQ_SIGNATURE_BYTES = 3309;
+const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+function verifyMlDsa65(pq, statement) {
+    try {
+        if (!pq || typeof pq !== 'object' || pq.alg !== 'ml-dsa-65') return false;
+        if (typeof pq.key !== 'string' || !BASE64_RE.test(pq.key)) return false;
+        if (typeof pq.signature !== 'string' || !BASE64_RE.test(pq.signature)) return false;
+        const pk = Buffer.from(pq.key, 'base64');
+        const sig = Buffer.from(pq.signature, 'base64');
+        if (pk.length !== PQ_PUBLIC_KEY_BYTES || sig.length !== PQ_SIGNATURE_BYTES) return false;
+        return ml_dsa65.verify(sig, Buffer.from(statement, 'utf8'), pk);
+    } catch {
+        return false;
+    }
+}
+
+// The pq key only says something about the signer if the signer's own account
+// registered it (manage_data `nirium-pq-v1` = sha-256 of the raw key) before the
+// receipt was anchored, while ed25519 was still safe. The ledger gives the date.
+const PQ_REGISTRATION_KEY = 'nirium-pq-v1';
+const HORIZON_BY_NETWORK = { 'stellar:pubnet': 'https://horizon.stellar.org', 'stellar:testnet': 'https://horizon-testnet.stellar.org' };
+async function checkPqRegistration(doc, fetchFn, { horizonUrl, timeoutMs = 8000, maxPages = 25 } = {}) {
+    const account = doc.agent && doc.agent.key;
+    const base = (horizonUrl || HORIZON_BY_NETWORK[doc.network] || '').replace(/\/+$/, '');
+    if (!base) return { status: 'unknown', error: `No Horizon for network "${doc.network}" - pass --horizon <url>` };
+    const want = crypto.createHash('sha256').update(Buffer.from(doc.pq.key, 'base64')).digest('base64');
+    let url = `${base}/accounts/${account}/operations?order=asc&limit=200`;
+    try {
+        for (let page = 0; url && page < maxPages; page += 1) {
+            const res = await fetchFn(url, { signal: AbortSignal.timeout(timeoutMs) });
+            if (res.status === 404) return { status: 'not-found', horizon: base };
+            if (!res.ok) return { status: 'unknown', horizon: base, error: `Horizon answered ${res.status}` };
+            const body = await res.json();
+            const records = (body && body._embedded && body._embedded.records) || [];
+            const hit = records.find((op) => op.type === 'manage_data' && op.name === PQ_REGISTRATION_KEY && op.value === want
+                && op.transaction_successful !== false && op.source_account === account);
+            if (hit) {
+                const before = typeof doc.anchoredAt === 'string' && Date.parse(hit.created_at) < Date.parse(doc.anchoredAt);
+                return { status: before ? 'before-anchor' : 'after-anchor', horizon: base, txHash: hit.transaction_hash, registeredAt: hit.created_at };
+            }
+            if (records.length < 200) break;
+            url = body && body._links && body._links.next && body._links.next.href;
+        }
+        return { status: 'not-found', horizon: base };
+    } catch (err) {
+        return { status: 'unknown', horizon: base, error: err?.message || String(err) };
+    }
+}
+
 // requireSignature defaults to true since 4.0.0 (same as the Action's
 // require-signature, nirium#569): an unsigned receipt only proves its bytes
 // match its hash, not who declared it. --allow-unsigned turns it off.
@@ -1706,10 +1762,18 @@ function verifyAuditDocument(doc, cid, { expectedHash, requireSignature = true }
         signatureStatus = signatureScheme ? 'valid' : 'invalid';
     }
 
+    // `pq` is only meaningful next to a valid `agent`: its key is looked up on
+    // the agent's account. A `pq` that is present and does not check out fails
+    // the whole receipt, same as an invalid agent signature.
+    let pqStatus = 'absent';
+    if (doc.pq !== undefined) {
+        pqStatus = signatureStatus === 'valid' && verifyMlDsa65(doc.pq, statement) ? 'valid' : 'invalid';
+    }
+
     // A pass requires at least one check to have actually run and succeeded.
     // "No check failed" alone is true when both were skipped (hash unchecked,
     // signature absent), which is not the same as the evidence being verified.
-    const anyFailed = hashStatus === 'mismatch' || signatureStatus === 'invalid';
+    const anyFailed = hashStatus === 'mismatch' || signatureStatus === 'invalid' || pqStatus === 'invalid';
     const anyPassed = hashStatus === 'match' || signatureStatus === 'valid';
     // Unsigned: with --allow-unsigned a record passes on its hash alone, which
     // also means a record changed, re-hashed and stripped of its signature
@@ -1717,7 +1781,7 @@ function verifyAuditDocument(doc, cid, { expectedHash, requireSignature = true }
     const signatureMissing = !!requireSignature && signatureStatus === 'absent';
     const ok = !anyFailed && anyPassed && !signatureMissing;
     return {
-        ok, verified: ok, cid, mode, hashMatch: hashStatus === 'match', hashStatus, expectedHash: anchoredHash, computedHash, providedHash: expectedHash || '', signatureStatus, signatureScheme, signerKey, statement, declaredStatement, agentId,
+        ok, verified: ok, cid, mode, hashMatch: hashStatus === 'match', hashStatus, expectedHash: anchoredHash, computedHash, providedHash: expectedHash || '', signatureStatus, signatureScheme, signerKey, statement, declaredStatement, agentId, pqStatus,
         ...(signatureMissing && !anyFailed && anyPassed ? { error: 'Not signed: the content matches its hash (integrity only), but no agent signature says who declared it. Pass --allow-unsigned to accept unsigned receipts.' } : {}),
     };
 }
@@ -1776,7 +1840,19 @@ async function fetchAndVerifyCid(cid, gateways = 'https://gateway.pinata.cloud',
                     break;
                 }
                 const doc = JSON.parse(bytes.toString('utf8'));
-                return { ...verifyAuditDocument(doc, cid, opts), cidMatch: true, gateway: gatewayUrl, attempts: [...attempts, { gateway: gatewayUrl, attempt, status: 200 }] };
+                const result = { ...verifyAuditDocument(doc, cid, opts), cidMatch: true, gateway: gatewayUrl, attempts: [...attempts, { gateway: gatewayUrl, attempt, status: 200 }] };
+                if (result.pqStatus === 'valid') {
+                    result.pqRegistration = await checkPqRegistration(doc, fetchFn, { horizonUrl: opts.horizonUrl, timeoutMs });
+                }
+                // --require-pq: pass only with a valid pq whose key was registered before the anchor.
+                if (opts.requirePq && result.ok && !(result.pqStatus === 'valid' && result.pqRegistration?.status === 'before-anchor')) {
+                    result.ok = false;
+                    result.verified = false;
+                    result.error = result.pqStatus === 'absent'
+                        ? 'No post-quantum signature (pq) in this receipt, and --require-pq was given.'
+                        : 'The post-quantum key was not registered on the signer\'s account before this receipt (see PQ KEY), and --require-pq was given.';
+                }
+                return result;
             } catch (err) {
                 attempts.push({ gateway: gatewayUrl, attempt, error: err?.message || String(err) });
                 break; // network-level failure (unreachable, timeout) - try the next gateway
@@ -1864,6 +1940,21 @@ function formatVerifyOutput(result) {
         lines.push(`❌ SIGNATURE:   INVALID (Signature check failed for key ${result.signerKey})`);
     } else {
         lines.push(`ℹ SIGNATURE:   ABSENT (No agent attestation embedded)`);
+    }
+    if (result.pqStatus === 'valid') {
+        lines.push(`✔ PQ SIGNATURE: VALID (ML-DSA-65, NIST FIPS 204, same statement)`);
+        const reg = result.pqRegistration;
+        if (reg?.status === 'before-anchor') {
+            lines.push(`✔ PQ KEY:      REGISTERED by ${result.signerKey} on ${reg.registeredAt}, before the anchor (tx ${reg.txHash})`);
+        } else if (reg?.status === 'after-anchor') {
+            lines.push(`⚠ PQ KEY:      registered on ${reg.registeredAt}, AFTER this receipt (tx ${reg.txHash}): the pq signature does not protect this receipt`);
+        } else if (reg?.status === 'not-found') {
+            lines.push(`⚠ PQ KEY:      NOT REGISTERED on ${result.signerKey}: the pq signature is not tied to the signer`);
+        } else if (reg) {
+            lines.push(`ℹ PQ KEY:      NOT CHECKED (${reg.error || 'Horizon unavailable'})`);
+        }
+    } else if (result.pqStatus === 'invalid') {
+        lines.push(`❌ PQ SIGNATURE: INVALID (ML-DSA-65 check failed, or no valid agent signature next to it)`);
     }
     lines.push(`--------------------------------------------------`);
     if (result.error) {
