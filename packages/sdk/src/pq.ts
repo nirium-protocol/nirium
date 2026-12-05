@@ -33,6 +33,7 @@
 
 import { createHash, randomBytes } from 'node:crypto';
 import { Operation, StrKey, type xdr } from '@stellar/stellar-sdk';
+import { findFirstDataEntry, type HorizonOpts } from './pq-registry';
 
 export const PQ_ALG = 'ml-dsa-65' as const;
 /** manage_data entry name that holds sha-256 of the ML-DSA-65 public key. */
@@ -172,8 +173,6 @@ export interface PqKeyCheck {
     first: PqKeyRegistration | null;
 }
 
-type HorizonOpts = { horizonUrl?: string; maxPages?: number; fetchImpl?: typeof fetch };
-
 /**
  * The account's first post-quantum key registration: oldest successful
  * manage_data that set `nirium-pq-v1` to a value, done by the account itself
@@ -183,32 +182,8 @@ type HorizonOpts = { horizonUrl?: string; maxPages?: number; fetchImpl?: typeof 
  * cannot tell.
  */
 export async function findFirstPqKeyRegistration(account: string, opts: HorizonOpts = {}): Promise<PqKeyRegistration | null> {
-    if (!StrKey.isValidEd25519PublicKey(account)) throw new Error('findFirstPqKeyRegistration: account must be a G... address');
-    const base = (opts.horizonUrl ?? 'https://horizon.stellar.org').replace(/\/+$/, '');
-    const doFetch = opts.fetchImpl ?? fetch;
-    const maxPages = opts.maxPages ?? 25;
-    let url: string | undefined = `${base}/accounts/${account}/operations?order=asc&limit=200`;
-    for (let page = 0; url && page < maxPages; page++) {
-        const res = await doFetch(url);
-        if (res.status === 404) return null;
-        if (!res.ok) throw new Error(`Horizon ${res.status} for ${url}`);
-        const body = (await res.json()) as { _embedded?: { records?: any[] }; _links?: { next?: { href?: string } } };
-        const records = body._embedded?.records ?? [];
-        for (const op of records) {
-            if (op.type === 'manage_data' && op.name === PQ_REGISTRATION_KEY && typeof op.value === 'string' && op.value !== ''
-                && op.transaction_successful !== false && op.source_account === account) {
-                return {
-                    account,
-                    keyId: Buffer.from(op.value, 'base64').toString('hex'),
-                    txHash: op.transaction_hash,
-                    registeredAt: op.created_at,
-                };
-            }
-        }
-        if (records.length < 200) return null;
-        url = body._links?.next?.href;
-    }
-    throw new Error(`findFirstPqKeyRegistration: history of ${account} is longer than ${maxPages} pages; cannot tell which key was first`);
+    const r = await findFirstDataEntry(account, PQ_REGISTRATION_KEY, opts, 'findFirstPqKeyRegistration');
+    return r ? { account: r.account, keyId: r.valueHex, txHash: r.txHash, registeredAt: r.registeredAt } : null;
 }
 
 /** Whether `publicKey` is the first post-quantum key `account` registered. */
