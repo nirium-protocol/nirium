@@ -2,6 +2,10 @@
 
 All notable changes to the `nirium` package are documented here.
 
+## Unreleased
+
+- New, preview: a second post-quantum signature from a different family of math. `slhKeygen()`, `attestSlh()` and `verifySlh()` sign and check `nirium-audit-v1:<content_sha256>` with SLH-DSA-SHA2-128s (NIST FIPS 205), whose security rests only on SHA-256, next to the lattice-based ML-DSA-65 `pq`. `slhKeyRegistrationOperation()` registers the 32-byte public key itself on the payer's own account (`manage_data` `nirium-slh-v1`), and `checkSlhKeyRegistration()` / `findFirstSlhKeyRegistration()` apply the same "only the first key counts" rule as `pq`. Checked off chain only: Protocol 30 (CAP-87) verifies ML-DSA, not SLH-DSA. Signing takes about a second; verifying a few milliseconds. The node and `nirium-cli` do not read `slh` yet.
+
 ## 0.23.0 - 2026-12-04
 
 - New, preview: post-quantum signature for audit receipts. `pqKeygen()`, `attestPq()` and `verifyPq()` sign and check `nirium-audit-v1:<content_sha256>` with ML-DSA-65 (NIST FIPS 204), the same statement the ed25519 `agent` signature covers. `pqKeyRegistrationOperation()` and `findPqKeyRegistration()` register the key's sha-256 on the payer's own account (`manage_data` `nirium-pq-v1`) and read its ledger date back from Horizon. Adds `@noble/post-quantum`, loaded only when one of these functions runs. The Nirium node stores `pq` in the anchored receipt (testnet and mainnet since 4 Dec 2026), and `nirium-cli` 4.1.0 checks it.

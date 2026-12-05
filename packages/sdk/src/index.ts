@@ -25,6 +25,7 @@ import { captureRequirements, toSpendCapError, type X402OfferedRequirement } fro
 import { attestPq, type PqAttestation, type PqKeyPair } from './pq';
 export { receiptCid } from './receipt-cid';
 export * from './pq';
+export * from './pq-slh';
 
 export interface AgentConfig {
     apiKey: string;
