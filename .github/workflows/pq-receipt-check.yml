@@ -24,10 +24,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Rust toolchain
+      # Pinned so the wasm can be rebuilt byte for byte: 1.97.1 built the deployed contract.
+      - name: Rust toolchain 1.97.1
         run: |
-          rustup toolchain install stable --profile minimal --target wasm32v1-none
-          rustup default stable
+          rustup toolchain install 1.97.1 --profile minimal --target wasm32v1-none
+          rustup default 1.97.1
 
       - name: Tests (real testnet receipt)
         run: cargo test --locked
@@ -43,3 +44,7 @@ jobs:
 
       - name: Wasm builds
         run: stellar contract build
+
+      # Informational: compare with the deployed contracts (see README, "Rebuild the deployed wasm").
+      - name: Wasm sha-256
+        run: sha256sum target/wasm32v1-none/release/pq_receipt_check.wasm

@@ -59,6 +59,21 @@ cargo test                     # 5 tests against a real testnet receipt in test_
 stellar contract build
 ```
 
+### Rebuild the deployed wasm
+
+The mainnet contract `CCQQ2G3Q4SAJ5QSC3Z754HGGGQ72F6T5T27IILN3VES3WTATN2HRTFVX` and the testnet
+contract `CBQKCPCCGJ2OTGLUZ5XTKIRFJ3UHITDKMOUGOUKKKUT4O3X5CDFXAGC2` run the same 1,372-byte wasm,
+sha-256 `a16a622521e7bd75963a29f22e0004567bf74603fabd802b849a4bc86c884e51`. It was built with:
+
+- rustc 1.97.1, target `wasm32v1-none`
+- stellar-cli 30.0.1 (`stellar contract build`)
+- soroban-sdk 30.0.0, from the committed `Cargo.lock`
+- the release profile in `Cargo.toml`
+
+To check it, build with those versions and compare `sha256sum target/wasm32v1-none/release/pq_receipt_check.wasm`
+with the hash above, or with `stellar contract fetch --id <CONTRACT> --network mainnet -o deployed.wasm`.
+Rebuilt from a fresh clone on 7 Dec 2026 with these versions: same hash. A rebuild on another machine has not been confirmed yet.
+
 Invoke it (hex for the byte arguments):
 
 ```sh
