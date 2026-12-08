@@ -45,6 +45,8 @@ client-supplied network field is rejected server-side anyway.
 | `--tag <label>` | free-form label | none |
 | `--sign` | attach an ed25519 attestation of which key produced this anchor | off |
 | `--key-env <VAR>` | env var holding the secret key to sign with (`--sign` only) | config store's `secretKey` |
+| `--pq` | also sign with your post-quantum key (ML-DSA-65), same statement; needs `--sign` | off |
+| `--pq-seed-env <VAR>` | env var holding the ML-DSA-65 seed (64 hex chars); implies `--pq` | config store's `pqSeed` |
 | `-u, --url <url>` | agent URL | `https://nirium-agent.fly.dev` |
 | `--save <file>` | save your own copy of the anchored document (see below) | off |
 | `--json` | machine-readable result | off |
@@ -85,6 +87,44 @@ public key (`G...`) ever leave this process, never the secret itself. If
 the node rejects the signature, nothing is anchored (`400`, exit non-zero).
 `nirium verify <cid>` independently re-checks it afterward and reports
 `SIGNATURE: VALID` against the same public key.
+
+### Post-quantum signature on your receipts
+
+```bash
+nirium pq keygen                     # once: ML-DSA-65 key, seed kept in ~/.niriumrc.json (pqSeed), never printed
+nirium pq register                   # once: manage_data nirium-pq-v1 on your own account (testnet by default)
+nirium anchor --record '{"order":"A-12"}' --sign --pq
+nirium verify <cid> --require-pq
+```
+
+A receipt is kept for years, and its ed25519 signature is what a large
+quantum computer could forge one day. `--pq` adds a second signature,
+ML-DSA-65 (NIST FIPS 204), over the same `nirium-audit-v1:<content_sha256>`
+statement, made locally like `--sign`: only the public key and the
+signature leave this process. It needs `--sign`, and the command fails if
+the node does not confirm it (`pqAttested`).
+
+The second signature only says something if your account registered the
+key before the receipt, while ed25519 still held. `nirium pq register`
+writes `sha-256` of the public key under `nirium-pq-v1` on the account of
+your `secretKey` (or `--key-env`). Only the account's first registration
+counts, so it refuses when the account already registered a different key,
+and does nothing when this key is already the first one. On
+`stellar:pubnet` it needs `--yes-mainnet`: it is a real transaction, and
+the entry locks one base reserve of your own XLM until you remove it.
+Back up `~/.niriumrc.json`: the 32-byte seed is the only way to rebuild
+the key, and a key registered later does not count. `nirium pq id` prints
+the key id; `--pq-seed-env <VAR>` takes the seed from an environment
+variable instead of the config store.
+
+This protects the receipt only. The payment it describes is still signed
+with the account's ed25519 key.
+
+Live check, 8 Dec 2026, testnet: a fresh account registered its key
+([`451c68ca…4e49`](https://stellar.expert/explorer/testnet/tx/451c68ca3a293f0b4ad12935b0e2439aab4f91b3c8a7a7cf69a5844e75444e49)),
+anchored [`QmZAomRf…Fia16`](https://nirium.xyz/verify?cid=QmZAomRfKZP1hLH4k7fP5oMa58NXUBcM8UqhooiZuFia16)
+with `--sign --pq`, and `nirium verify --require-pq` passed (`PQ KEY:
+REGISTERED ... before the anchor`). A Nirium self-test, not third-party use.
 
 ## Verify an audit record
 
@@ -444,12 +484,13 @@ for the period, plus the Payouts history block. `report export
 ```bash
 nirium config set secretKey        # hidden prompt; or pipe it: ... | nirium config set secretKey
 nirium config set facilitatorApiKey  # same: never as an argument
+nirium config set pqSeed             # same; `nirium pq keygen` creates one for you
 nirium config list
 nirium config get payTo
 nirium config delete facilitatorApiKey
 ```
 
-Stores `secretKey`, `payTo`, `network`, and `facilitatorApiKey` in
+Stores `secretKey`, `payTo`, `network`, `facilitatorApiKey` and `pqSeed` in
 `~/.niriumrc.json` (mode `600`) so `pay`, `serve`, and `doctor` don't need
 them repeated on every invocation. Command-line flags and environment
 variables still take priority when present. `list` and `get` mask secret

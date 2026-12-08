@@ -2,6 +2,10 @@
 
 All notable changes to the `nirium-cli` package are documented here.
 
+## 4.2.0 - 2026-12-08
+
+Sign receipts with a post-quantum key from the terminal, not only verify them. `nirium anchor --sign --pq` adds an ML-DSA-65 (NIST FIPS 204) signature over the same `nirium-audit-v1:<content_sha256>` statement as `--sign`, made locally, and fails if the node does not confirm it (`pqAttested`). New `nirium pq keygen` (seed kept in `~/.niriumrc.json` as `pqSeed`, never printed), `nirium pq id` and `nirium pq register` (manage_data `nirium-pq-v1` on your own account; refuses when the account already registered a different key, a no-op when this one is already first, `--yes-mainnet` required on `stellar:pubnet`). `pqSeed` joins the secrets `config set` only takes on a hidden prompt or stdin, and `config list`/`get` never show it. Live check on testnet, 8 Dec 2026: registration `451c68ca…`, receipt `QmZAomRf…`, `verify --require-pq` passed.
+
 ## 4.1.1 - 2026-12-08
 
 - README only: the Reporting section described the summary around payroll runs. It now leads with x402 receipts and anchors, and says the `payroll` export keeps the history of Payouts, discontinued on 30 Nov 2026. No code change.
