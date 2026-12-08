@@ -2,7 +2,7 @@
 
 Verifiable receipts and agentic payments (x402) for **Nirium Protocol** on Stellar/Soroban - Python client.
 
-- **Audit Trail:** anchor a SHA-256 of any event to IPFS and get back a CID that anyone can re-check, optionally signed with your agent's own Stellar key so it also proves *who* declared it. See [Audit Trail](#audit-trail).
+- **Audit Trail:** anchor a SHA-256 of any event to IPFS and get back a CID that anyone can re-check, optionally signed with your agent's own Stellar key so it also proves *who* declared it, and optionally with a post-quantum (ML-DSA-65) signature too. See [Audit Trail](#audit-trail).
 - **x402 payments:** pay for x402 APIs with `init_x402()` / `x402_fetch()`, or from any LangChain agent with `NiriumX402Tool`.
 
 **Status:** x402 and Audit Trail run on Stellar mainnet; MPP Charge does not work in this version; Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026. Every claim, with its network, date and transaction hash: [EVIDENCE.md](https://github.com/nirium-protocol/nirium/blob/main/EVIDENCE.md).
@@ -72,6 +72,35 @@ anchor = await agent.anchor_audit_record(
 )
 print(anchor["cid"], anchor["attestedBy"])
 ```
+
+Or let the SDK sign: `signer=kp` does the same and raises if the node does not confirm the key in `attestedBy`.
+
+```python
+anchor = await agent.anchor_audit_record(record={"order": "A-12", "amount": "0.05"}, signer=kp, signer_id="my-agent")
+```
+
+Put amounts in a `record` as strings (`"0.05"`), not floats: the node hashes the record the way JavaScript writes it, and JavaScript writes some floats differently, so the SDK refuses them.
+
+### Post-quantum signature
+
+A receipt is kept for years, and its ed25519 signature is what a large quantum computer could forge one day. You can add a second signature over the same statement with ML-DSA-65 (NIST FIPS 204). It protects the receipt only: the payment is still signed with your account's ed25519 key.
+
+```bash
+pip install "nirium[pq]"
+```
+
+```python
+from nirium import pq_keygen, pq_key_registration_operation, check_pq_key_registration
+
+pq = pq_keygen()        # keep pq.seed (32 bytes) secret: pq_keygen(seed) rebuilds the key
+# once: add pq_key_registration_operation(pq.public_key) to a transaction your account signs and sends
+
+anchor = await agent.anchor_audit_record(record={"order": "A-12"}, signer=kp, pq_signer=pq)
+anchor["pqAttested"]    # True; the call raises if the node does not confirm it
+await check_pq_key_registration(kp.public_key, pq.public_key)   # {"status": "first", ...}
+```
+
+The second signature counts only if your account registered the key (manage_data `nirium-pq-v1` = sha-256 of the key) before the receipt, and only the account's **first** registration counts: anyone holding the ed25519 key could add another one later. Register once and keep the seed. The same seed gives the same key as `nirium pq keygen` (CLI) and `pqKeygen` (TypeScript), and `npx nirium-cli verify <cid> --require-pq` checks both signatures and the registration.
 
 ### Keep your own copy
 
@@ -284,7 +313,8 @@ Treasury and Payouts were tested only with the team's own funds and discontinued
 | Nodes | `get_nodes()` |
 | Payouts (discontinued 30 Nov 2026; the first four are deprecated, 410) | `create_payout_run()`, `submit_payout()`, `onboard_payout_recipient()`, `submit_payout_onboard()`, `get_payout_runs()`, `get_payout_terms()`, `get_payout_info()` |
 | Treasury (discontinued 30 Nov 2026; deploy, deposit and the rebalance methods are deprecated, 410) | `get_treasury_info()`, `get_treasury_vault()`, `get_treasury_vaults()`, `get_treasury_strategy_asset()`, `deploy_treasury_vault()`, `deposit_to_treasury_vault()`, `withdraw_from_treasury_vault()`, `set_treasury_rebalance_manager()`, `build_treasury_rebalance()`, `propose_treasury_rebalance()`, `execute_treasury_rebalance()`, `submit_treasury_tx()` |
-| Audit Trail | `anchor_audit_record()`, `get_audit_info()` |
+| Audit Trail | `anchor_audit_record()`, `get_audit_info()`, `audit_content_sha256()`, `attest_audit_record()`, `receipt_cid()` |
+| Post-quantum (`nirium[pq]`) | `pq_keygen()`, `attest_pq()`, `verify_pq()`, `pq_key_id()`, `pq_key_registration_operation()`, `check_pq_key_registration()`, `find_first_pq_key_registration()` |
 | Reporting | `get_reporting_summary()`, `get_reporting_export()` |
 | Admin | `configure_llm()` |
 | WebSocket | `subscribe()`, `on()` decorator |

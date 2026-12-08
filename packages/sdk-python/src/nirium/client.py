@@ -625,6 +625,10 @@ class Agent:
         network: Optional[str] = None,
         tag: Optional[str] = None,
         agent: Optional[Dict[str, Any]] = None,
+        signer: Optional[Any] = None,
+        signer_id: Optional[str] = None,
+        pq_signer: Optional[Any] = None,
+        pq: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Anchor evidence to IPFS and get back a CID.
 
@@ -636,18 +640,47 @@ class Agent:
         Pass ``agent`` as ``{"key": "G...", "signature": "<base64>", "id": "..."}``
         to attest *who* produced the evidence: sign the exact string
         ``nirium-audit-v1:<content_sha256>`` with that ed25519 key. An invalid
-        signature is rejected with 400 and nothing is anchored.
+        signature is rejected with 400 and nothing is anchored. Or pass
+        ``signer`` (a ``stellar_sdk.Keypair``) and the SDK signs locally; it then
+        raises if the node does not confirm the same key in ``attestedBy``.
+
+        ``pq_signer`` (from ``pq_keygen()``) or a ready ``pq`` block adds a
+        post-quantum signature (ML-DSA-65) over the same statement. It needs an
+        ed25519 signature next to it (``signer`` or ``agent``), and the call
+        raises if the node does not confirm ``pqAttested``. Register the key
+        on the signer's account first (``pq_key_registration_operation``):
+        only the account's first registered key counts.
         """
         if hash is None and record is None:
             raise ValueError("provide `hash` (sha-256 of your evidence) or `record` (JSON object)")
+        if signer is not None and agent is None:
+            from .audit import attest_audit_record
+            agent = attest_audit_record(signer, hash=hash, record=record, agent_id=signer_id)
+        if pq is None and pq_signer is not None:
+            from .audit import audit_content_sha256
+            from .pq import attest_pq
+            pq = attest_pq(audit_content_sha256(hash=hash, record=record), pq_signer)
+        if pq is not None and agent is None:
+            raise ValueError("`pq` needs an ed25519 signature next to it: pass `signer` or `agent`. Nothing was sent.")
         payload: Dict[str, Any] = {}
         for key, value in (
             ("hash", hash), ("record", record), ("txHash", tx_hash),
-            ("network", network), ("tag", tag), ("agent", agent),
+            ("network", network), ("tag", tag), ("agent", agent), ("pq", pq),
         ):
             if value is not None:
                 payload[key] = value
-        return await self._post("/api/audit/log", payload)
+        result = await self._post("/api/audit/log", payload)
+        if signer is not None and (result or {}).get("attestedBy") != agent["key"]:
+            raise RuntimeError(
+                f"the node did not confirm the signature of {agent['key']} (attestedBy: {(result or {}).get('attestedBy')!r}); "
+                "treat this anchor as unsigned"
+            )
+        if pq is not None and (result or {}).get("pqAttested") is not True:
+            raise RuntimeError(
+                f"the node anchored {(result or {}).get('cid')} but did not confirm the post-quantum signature "
+                "(no pqAttested), so that receipt carries no pq block"
+            )
+        return result
 
     async def get_audit_info(self) -> Dict[str, Any]:
         """Audit Trail node metadata: limits, pricing and disclaimer."""

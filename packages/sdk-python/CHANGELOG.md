@@ -2,7 +2,14 @@
 
 All notable changes to the `nirium` (PyPI) package are documented here.
 
-## 0.14.0 - unreleased
+## 0.15.0 - 2026-12-08
+
+- Post-quantum signature for Audit Trail receipts, parity with the TypeScript SDK (nirium 0.23): `pq_keygen()`, `attest_pq()`, `verify_pq()`, `pq_key_id()`, `pq_key_registration_operation()` (manage_data `nirium-pq-v1` on your own account), `find_first_pq_key_registration()` and `check_pq_key_registration()` (only the account's first key counts). ML-DSA-65 (NIST FIPS 204), pure, empty context, over the same `nirium-audit-v1:<content_sha256>` statement as the ed25519 signature; the same seed gives the same key as `nirium pq keygen` and `pqKeygen`. New optional extra: `pip install "nirium[pq]"` (cryptography 51+).
+- `anchor_audit_record()` takes `signer` (a stellar_sdk Keypair, signs locally and checks `attestedBy`), `signer_id`, `pq_signer` and `pq`. A `pq` without an ed25519 signature sends nothing; a missing `pqAttested` in the answer raises.
+- New `audit_content_sha256()` and `attest_audit_record()`: the content hash follows the node's rule (`JSON.stringify` of the record, including JavaScript's key order), and floats are refused because JavaScript writes some of them differently.
+- Live checks, 8 Dec 2026, Nirium self-tests (not third-party use): testnet, a fresh account registered its key with `pq_key_registration_operation` (tx 8f1b2a6b...) and anchored QmWHkTV38bmSMmQDyop7WkQ95xu37smW9EkWuJXj3vuF2H; mainnet, the account that registered its key with nirium-cli 4.2.0 (tx 1cf5ff3c...) anchored QmdUWvhbXbENU9d4HBHef6pwxkXyr2ZF5LXanBaKP27ySQ from Python with the same seed. `nirium verify --require-pq` passes both.
+
+## 0.14.0 - 2026-12-03
 
 - The methods whose node routes answer `410` now raise a `DeprecationWarning` before the request: `execute()`, `execute_demo()`, `start_loop()`, `get_recent_signals()`, `create_payout_run()`, `submit_payout()`, `onboard_payout_recipient()`, `submit_payout_onboard()`, `deploy_treasury_vault()`, `deposit_to_treasury_vault()`, `build_treasury_rebalance()`, `propose_treasury_rebalance()` and `execute_treasury_rebalance()`. Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026. The treasury exits and the read methods are unchanged.
 - Docstrings no longer say "invite-only".

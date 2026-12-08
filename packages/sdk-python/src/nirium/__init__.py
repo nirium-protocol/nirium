@@ -13,11 +13,23 @@ from .client import (  # type: ignore
     X402PolicyDecision,
 )
 from .receipts import receipt_cid
+from .audit import audit_content_sha256, attest_audit_record
+from .pq import (
+    PQ_ALG,
+    PqKeyPair,
+    pq_keygen,
+    pq_key_id,
+    attest_pq,
+    verify_pq,
+    pq_key_registration_operation,
+    find_first_pq_key_registration,
+    check_pq_key_registration,
+)
 
 if TYPE_CHECKING:
     from .langchain_tools import NiriumX402Tool, create_nirium_x402_tool
 
-__version__ = "0.14.0"
+__version__ = "0.15.0"
 __all__ = [
     "Agent",
     "WebSocketMaxRetriesExceeded",
@@ -28,6 +40,17 @@ __all__ = [
     "X402PolicyContext",
     "X402PolicyDecision",
     "receipt_cid",
+    "audit_content_sha256",
+    "attest_audit_record",
+    "PQ_ALG",
+    "PqKeyPair",
+    "pq_keygen",
+    "pq_key_id",
+    "attest_pq",
+    "verify_pq",
+    "pq_key_registration_operation",
+    "find_first_pq_key_registration",
+    "check_pq_key_registration",
     "NiriumX402Tool",
     "create_nirium_x402_tool",
 ]
