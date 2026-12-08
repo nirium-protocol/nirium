@@ -403,14 +403,15 @@ nirium report export anchors|payments|payroll [--from <date>] [--to <date>] [--l
 
 Thin client for the Reporting node's `GET /api/reporting/summary` and
 `GET /api/reporting/export` - an aggregation layer over what the
-protocol has already anchored (payroll runs, x402/MPP receipts, IPFS
-anchors). **This is institutional-format output, not certified
+protocol has already anchored (x402/MPP receipts and IPFS anchors; the
+`payroll` export keeps the history of Payouts, which was tested only with
+the team's own funds and discontinued on 30 Nov 2026). **This is institutional-format output, not certified
 regulatory reporting** - anything filed with an authority remains the
 caller's own responsibility (the server's own disclaimer is reprinted in
 both commands' output).
 
-`report summary` prints settled payroll runs and totals, payment
-receipts by gateway, and anchor counts for the period. `report export
+`report summary` prints payment receipts by gateway and anchor counts
+for the period, plus the Payouts history block. `report export
 <type>` pulls the underlying rows:
 
 - Without `--csv`, rows print one per line on stdout. For `export
