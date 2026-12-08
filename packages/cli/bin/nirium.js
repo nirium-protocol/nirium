@@ -20,7 +20,7 @@ import { execSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import express from 'express';
 import { Agent as NiriumAgent, x402Serve } from 'nirium';
-import { Keypair, StrKey } from '@stellar/stellar-sdk';
+import { Keypair, StrKey, Horizon, TransactionBuilder, Operation, Networks } from '@stellar/stellar-sdk';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 
 function readCliVersion() {
@@ -234,11 +234,50 @@ program
     .option('--tag <tag>', 'Free-form label for this anchor. Node metadata: not covered by the hash or by --sign')
     .option('--sign', 'Attach an ed25519 attestation of which key produced this anchor (signs the record or hash, not --tx or --tag)')
     .option('--key-env <VAR>', 'Environment variable holding the Stellar secret key to sign with (--sign only; default: the config store\'s secretKey)')
+    .option('--pq', 'Also sign with your post-quantum key (ML-DSA-65, from `nirium pq keygen`), over the same statement as --sign. Needs --sign')
+    .option('--pq-seed-env <VAR>', 'Environment variable holding the ML-DSA-65 seed (64 hex chars) to sign with. Implies --pq (default: the config store\'s pqSeed)')
     .option('-u, --url <url>', 'Agent URL', 'https://nirium-agent.fly.dev')
     .option('--save <file>', 'Save your own copy of the anchored document; its bytes give back the same CID if IPFS ever loses it')
     .option('--json', 'Output result as JSON')
     .action(async (options) => {
         await executeAnchorCommand(options);
+    });
+
+// --- COMMAND: pq ---
+const pqCommand = program
+    .command('pq')
+    .description('Post-quantum (ML-DSA-65) key for your receipts: create it, show its id, register it on your own Stellar account');
+
+pqCommand
+    .command('keygen')
+    .description('Create an ML-DSA-65 key and keep its seed in ~/.niriumrc.json (pqSeed). The seed is never printed')
+    .option('--force', 'Replace an existing pqSeed. Only the first key your account registers counts, so replacing a key that was already registered loses it for good')
+    .option('--json', 'Output result as JSON')
+    .action(async (options) => {
+        await executePqKeygenCommand(options);
+    });
+
+pqCommand
+    .command('id')
+    .description('Print the key id (sha-256 of the ML-DSA-65 public key) of your key: the value `nirium pq register` writes on your account')
+    .option('--pq-seed-env <VAR>', 'Environment variable holding the ML-DSA-65 seed (default: the config store\'s pqSeed)')
+    .option('--json', 'Output result as JSON')
+    .action(async (options) => {
+        await executePqIdCommand(options);
+    });
+
+pqCommand
+    .command('register')
+    .description('Register your post-quantum key on your own Stellar account (manage_data nirium-pq-v1 = key id). Once: only the first key an account registers counts')
+    .addOption(new Option('-n, --network <network>', 'Stellar network').choices(['stellar:testnet', 'stellar:pubnet']).default('stellar:testnet'))
+    .option('--key-env <VAR>', 'Environment variable holding the Stellar secret key of the account (default: the config store\'s secretKey)')
+    .option('--pq-seed-env <VAR>', 'Environment variable holding the ML-DSA-65 seed (default: the config store\'s pqSeed)')
+    .option('--horizon <url>', 'Horizon URL (default: from --network)')
+    .option('--fee <stroops>', 'Maximum fee for the transaction, in stroops', '1000')
+    .option('--yes-mainnet', 'Required with stellar:pubnet: the transaction is real and locks one base reserve of your own XLM until the entry is removed')
+    .option('--json', 'Output result as JSON')
+    .action(async (options) => {
+        await executePqRegisterCommand(options);
     });
 
 // --- COMMAND: cid ---
@@ -603,6 +642,11 @@ const SECRET_CONFIG_KEYS = {
         valid: (v) => typeof v === 'string' && v.length > 0,
         invalid: 'the facilitator API key is empty.',
     },
+    pqSeed: {
+        prompt: 'ML-DSA-65 seed (64 hex chars): ',
+        valid: (v) => /^[0-9a-fA-F]{64}$/.test(v),
+        invalid: 'not a 64-hex-char ML-DSA-65 seed.',
+    },
 };
 
 // Hidden prompt on a terminal, stdin otherwise. Never a process argument.
@@ -637,6 +681,7 @@ async function executeConfigCommand(action, key, value) {
         console.log(`   payTo:              ${currentConfig.payTo || '(not set)'}`);
         console.log(`   network:            ${currentConfig.network || '(default: stellar:testnet)'}`);
         console.log(`   facilitatorApiKey:  ${maskSecret(currentConfig.facilitatorApiKey)}`);
+        console.log(`   pqSeed:             ${currentConfig.pqSeed ? '(set, hidden)' : '(not set)'}`);
         return;
     }
 
@@ -646,7 +691,9 @@ async function executeConfigCommand(action, key, value) {
             process.exit(1);
         }
         const val = currentConfig[key];
-        if (key.toLowerCase().includes('secret') || key.toLowerCase().includes('key')) {
+        if (key === 'pqSeed') {
+            console.log(`${key}: ${val ? '(set, hidden)' : '(not set)'}`);
+        } else if (key.toLowerCase().includes('secret') || key.toLowerCase().includes('key')) {
             console.log(`${key}: ${maskSecret(val)}`);
         } else {
             console.log(`${key}: ${val || '(not set)'}`);
@@ -2144,6 +2191,10 @@ async function executeAnchorCommand(options) {
     if (agentAttestation === 'failed') return; // fail() already called and exited
     if (agentAttestation) body.agent = agentAttestation;
 
+    const pqAttestation = maybeBuildPqAttestation(options, body, agentAttestation, fail);
+    if (pqAttestation === 'failed') return; // fail() already called and exited
+    if (pqAttestation) body.pq = pqAttestation;
+
     let response;
     try {
         response = await fetch(`${options.url}/api/audit/log`, {
@@ -2170,6 +2221,14 @@ async function executeAnchorCommand(options) {
         return;
     }
 
+    // Same rule as the SDK's anchorAuditRecord({ pqSigner }): a node that does not
+    // confirm the pq block (one that predates pq) anchored the receipt without it.
+    if (body.pq && data?.pqAttested !== true) {
+        fail(`The node anchored ${data?.cid || 'the receipt'} but did not confirm the post-quantum signature (no pqAttested), `
+            + 'so that receipt carries no pq block. The node may predate post-quantum support.');
+        return;
+    }
+
     const saved = options.save ? await saveReceiptCopy(data, options.save) : undefined;
     if (saved && !saved.saved) process.exitCode = 1;
 
@@ -2183,6 +2242,7 @@ async function executeAnchorCommand(options) {
     console.log(`   Content sha256: ${data.content_sha256}`);
     if (data.gatewayUrl) console.log(`   Gateway URL:    ${data.gatewayUrl}`);
     if (data.attestedBy) console.log(`   Attested by:    ${data.attestedBy}`);
+    if (data.pqAttested) console.log(`   Post-quantum:   ML-DSA-65 signature stored (key id ${pqKeyIdHex(Buffer.from(body.pq.key, 'base64'))})`);
     console.log(`   Anchored at:    ${data.anchoredAt}`);
     if (saved?.saved) {
         console.log(`   Saved copy:     ${saved.path} (gives back ${saved.cid})`);
@@ -2238,6 +2298,253 @@ async function maybeBuildAgentAttestation(options, body, fail) {
     const signature = Buffer.from(keypair.sign(Buffer.from(statement, 'utf8'))).toString('base64');
 
     return { key: keypair.publicKey(), signature };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// pq — post-quantum (ML-DSA-65) key: keygen, id, register, and the
+// `anchor --pq` signature. Same statement as --sign, same registration
+// rule as `verify` (manage_data nirium-pq-v1 = sha-256 of the raw key,
+// only the account's first registration counts).
+// ═══════════════════════════════════════════════════════════════
+
+const PQ_SEED_RE = /^[0-9a-fA-F]{64}$/;
+
+function pqKeysFromSeed(seedHex) {
+    const { publicKey, secretKey } = ml_dsa65.keygen(new Uint8Array(Buffer.from(seedHex, 'hex')));
+    return { publicKey, secretKey };
+}
+
+function pqKeyIdHex(publicKey) {
+    return crypto.createHash('sha256').update(Buffer.from(publicKey)).digest('hex');
+}
+
+function jsonAwareFail(options) {
+    return (error, hint) => {
+        if (options.json) {
+            console.log(JSON.stringify({ ok: false, error, ...(hint ? { hint } : {}) }));
+        } else {
+            console.error(`❌ Error: ${error}${hint ? `\n   ${hint}` : ''}`);
+        }
+        process.exit(1);
+    };
+}
+
+// The seed (64 hex chars) from --pq-seed-env or the config store, or 'failed'
+// after fail(). The seed is a secret: it is never printed and never sent.
+function resolvePqSeed(options, fail) {
+    let seed;
+    let from;
+    if (options.pqSeedEnv !== undefined) {
+        from = `--pq-seed-env ${options.pqSeedEnv}`;
+        seed = process.env[options.pqSeedEnv];
+        if (!seed) {
+            fail(`${from} is not set (or is empty) in the environment.`);
+            return 'failed';
+        }
+    } else {
+        from = 'the config store (pqSeed)';
+        seed = loadConfig().pqSeed;
+        if (!seed) {
+            fail('No post-quantum key: run `nirium pq keygen` once, or pass --pq-seed-env <VAR> with a 64-hex-char ML-DSA-65 seed.');
+            return 'failed';
+        }
+    }
+    seed = String(seed).trim();
+    if (!PQ_SEED_RE.test(seed)) {
+        fail(`The post-quantum seed in ${from} is not 64 hex characters.`);
+        return 'failed';
+    }
+    return seed.toLowerCase();
+}
+
+// The `pq` block for the request body, undefined without --pq/--pq-seed-env,
+// or 'failed' after fail(). Signs the same statement as --sign, locally.
+function maybeBuildPqAttestation(options, body, agentAttestation, fail) {
+    if (!options.pq && options.pqSeedEnv === undefined) return undefined;
+    if (!agentAttestation) {
+        fail('--pq needs --sign: the node takes a post-quantum signature only next to an ed25519 one, '
+            + 'from the account that registered the key.');
+        return 'failed';
+    }
+    const seed = resolvePqSeed(options, fail);
+    if (seed === 'failed') return 'failed';
+    const keys = pqKeysFromSeed(seed);
+    const contentSha = body.hash
+        ? body.hash
+        : crypto.createHash('sha256').update(JSON.stringify(body.record)).digest('hex');
+    const msg = Buffer.from(`nirium-audit-v1:${contentSha}`, 'utf8');
+    const signature = ml_dsa65.sign(msg, keys.secretKey);
+    if (!ml_dsa65.verify(signature, msg, keys.publicKey)) {
+        fail('--pq: the post-quantum signature did not verify locally. Nothing was sent.');
+        return 'failed';
+    }
+    return {
+        alg: 'ml-dsa-65',
+        key: Buffer.from(keys.publicKey).toString('base64'),
+        signature: Buffer.from(signature).toString('base64'),
+    };
+}
+
+async function executePqKeygenCommand(options) {
+    const fail = jsonAwareFail(options);
+    const config = loadConfig();
+    if (config.pqSeed && !options.force) {
+        fail('A post-quantum key already exists in ~/.niriumrc.json (pqSeed). Only the first key your account registers counts, so keep it. '
+            + 'Pass --force only if that key was never registered.');
+        return;
+    }
+    const seed = crypto.randomBytes(32).toString('hex');
+    const keyId = pqKeyIdHex(pqKeysFromSeed(seed).publicKey);
+    saveConfig({ ...config, pqSeed: seed });
+    if (options.json) {
+        console.log(JSON.stringify({ ok: true, alg: 'ml-dsa-65', keyId, stored: CONFIG_FILE }, null, 2));
+        return;
+    }
+    console.log('✅ Post-quantum key created (ML-DSA-65, NIST FIPS 204)');
+    console.log(`   Key id:   ${keyId}  (sha-256 of the public key)`);
+    console.log(`   Stored:   ${CONFIG_FILE} (pqSeed, file mode 600). The 32-byte seed rebuilds the key: back up that file.`);
+    console.log('\n   Next: register it on your Stellar account, once: nirium pq register');
+}
+
+async function executePqIdCommand(options) {
+    const fail = jsonAwareFail(options);
+    const seed = resolvePqSeed(options, fail);
+    if (seed === 'failed') return;
+    const keyId = pqKeyIdHex(pqKeysFromSeed(seed).publicKey);
+    if (options.json) {
+        console.log(JSON.stringify({ ok: true, alg: 'ml-dsa-65', keyId }, null, 2));
+        return;
+    }
+    console.log(`ml-dsa-65 key id: ${keyId}`);
+}
+
+// The account's first successful nirium-pq-v1 registration, read from Horizon.
+// { status: 'found', value, txHash, registeredAt } | { status: 'none' }
+// | { status: 'no-account' } | { status: 'unknown', error }
+async function findFirstPqRegistration(base, account, fetchFn, { timeoutMs = 8000, maxPages = 25 } = {}) {
+    let url = `${base}/accounts/${account}/operations?order=asc&limit=200`;
+    try {
+        for (let page = 0; url && page < maxPages; page += 1) {
+            const res = await fetchFn(url, { signal: AbortSignal.timeout(timeoutMs) });
+            if (res.status === 404) return { status: 'no-account' };
+            if (!res.ok) return { status: 'unknown', error: `Horizon answered ${res.status}` };
+            const body = await res.json();
+            const records = (body && body._embedded && body._embedded.records) || [];
+            const first = records.find((op) => op.type === 'manage_data' && op.name === PQ_REGISTRATION_KEY
+                && typeof op.value === 'string' && op.value !== ''
+                && op.transaction_successful !== false && op.source_account === account);
+            if (first) return { status: 'found', value: first.value, txHash: first.transaction_hash, registeredAt: first.created_at };
+            if (records.length < 200) return { status: 'none' };
+            url = body && body._links && body._links.next && body._links.next.href;
+        }
+        return { status: 'unknown', error: `account history longer than ${maxPages * 200} operations, not fully read` };
+    } catch (err) {
+        return { status: 'unknown', error: err?.message || String(err) };
+    }
+}
+
+async function executePqRegisterCommand(options) {
+    const fail = jsonAwareFail(options);
+    const network = options.network;
+    const passphrase = network === 'stellar:pubnet' ? Networks.PUBLIC : Networks.TESTNET;
+    if (network === 'stellar:pubnet' && !options.yesMainnet) {
+        fail('Registering on stellar:pubnet is a real transaction and locks one base reserve of your own XLM until the entry is removed. '
+            + 'Pass --yes-mainnet to confirm. Nothing was sent.');
+        return;
+    }
+    const fee = Number(options.fee);
+    if (!Number.isInteger(fee) || fee < 100) {
+        fail(`--fee must be a whole number of stroops, 100 or more (got "${options.fee}").`);
+        return;
+    }
+
+    let secretKey;
+    if (options.keyEnv !== undefined) {
+        secretKey = process.env[options.keyEnv];
+        if (!secretKey) {
+            fail(`--key-env ${options.keyEnv} is not set (or is empty) in the environment.`);
+            return;
+        }
+    } else {
+        secretKey = loadConfig().secretKey;
+        if (!secretKey) {
+            fail('pq register needs the account\'s key: run `nirium config set secretKey`, or pass --key-env <VAR>.');
+            return;
+        }
+    }
+    let keypair;
+    try {
+        keypair = Keypair.fromSecret(secretKey);
+    } catch (err) {
+        fail(`invalid Stellar secret key - ${err?.message || String(err)}`);
+        return;
+    }
+
+    const seed = resolvePqSeed(options, fail);
+    if (seed === 'failed') return;
+    const keyId = pqKeyIdHex(pqKeysFromSeed(seed).publicKey);
+    const wanted = Buffer.from(keyId, 'hex').toString('base64');
+    const account = keypair.publicKey();
+    const base = (options.horizon || HORIZON_BY_NETWORK[network]).replace(/\/+$/, '');
+
+    const first = await findFirstPqRegistration(base, account, globalThis.fetch);
+    if (first.status === 'unknown') {
+        fail(`Could not read ${account}'s history on ${base}: ${first.error}. Nothing was sent.`);
+        return;
+    }
+    if (first.status === 'no-account') {
+        fail(`Account ${account} does not exist on ${network}. Fund it first. Nothing was sent.`);
+        return;
+    }
+    if (first.status === 'found') {
+        if (first.value !== wanted) {
+            fail(`${account} already registered a different post-quantum key first (tx ${first.txHash}, ${first.registeredAt}). `
+                + 'Only the first key counts, so registering this one would not protect your receipts. Nothing was sent.');
+            return;
+        }
+        const result = { ok: true, alreadyRegistered: true, account, network, keyId, txHash: first.txHash, registeredAt: first.registeredAt };
+        if (options.json) {
+            console.log(JSON.stringify(result, null, 2));
+            return;
+        }
+        console.log('✅ Already registered: this is the account\'s first post-quantum key');
+        console.log(`   Account:        ${account}`);
+        console.log(`   Key id:         ${keyId}`);
+        console.log(`   Registered at:  ${first.registeredAt} (tx ${first.txHash})`);
+        return;
+    }
+
+    let submitted;
+    let registeredAt;
+    try {
+        const server = new Horizon.Server(base, { allowHttp: base.startsWith('http://') });
+        const source = await server.loadAccount(account);
+        const tx = new TransactionBuilder(source, { fee: String(fee), networkPassphrase: passphrase })
+            .addOperation(Operation.manageData({ name: PQ_REGISTRATION_KEY, value: Buffer.from(keyId, 'hex') }))
+            .setTimeout(120)
+            .build();
+        tx.sign(keypair);
+        submitted = await server.submitTransaction(tx);
+        const txRes = await globalThis.fetch(`${base}/transactions/${submitted.hash}`, { signal: AbortSignal.timeout(8000) });
+        if (txRes.ok) registeredAt = (await txRes.json()).created_at;
+    } catch (err) {
+        const codes = err?.response?.data?.extras?.result_codes;
+        fail(`The registration transaction failed: ${codes ? JSON.stringify(codes) : (err?.message || String(err))}`);
+        return;
+    }
+
+    const result = { ok: true, alreadyRegistered: false, account, network, keyId, txHash: submitted.hash, ledger: submitted.ledger, registeredAt: registeredAt || null };
+    if (options.json) {
+        console.log(JSON.stringify(result, null, 2));
+        return;
+    }
+    console.log('✅ Post-quantum key registered on your account');
+    console.log(`   Account:        ${account} (${network})`);
+    console.log(`   Key id:         ${keyId}`);
+    console.log(`   Transaction:    ${submitted.hash}${submitted.ledger ? ` (ledger ${submitted.ledger})` : ''}`);
+    if (registeredAt) console.log(`   Registered at:  ${registeredAt}`);
+    console.log('\n   Receipts you anchor from now on with `nirium anchor --sign --pq` carry a pq signature that');
+    console.log('   `nirium verify --require-pq` accepts. Keep the seed: a key registered later does not count.');
 }
 
 // ═══════════════════════════════════════════════════════════════
