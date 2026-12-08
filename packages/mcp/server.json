@@ -9,12 +9,12 @@
     "source": "github",
     "subfolder": "packages/mcp"
   },
-  "version": "0.9.1",
+  "version": "0.10.0",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "nirium-mcp",
-      "version": "0.9.1",
+      "version": "0.10.0",
       "transport": {
         "type": "stdio"
       },
@@ -27,6 +27,12 @@
         {
           "name": "STELLAR_SECRET_KEY",
           "description": "Stellar wallet you control, only for paid x402 tools",
+          "isRequired": false,
+          "isSecret": true
+        },
+        {
+          "name": "NIRIUM_PQ_SEED",
+          "description": "ML-DSA-65 seed (64 hex) for post-quantum signatures on receipts (pq: true)",
           "isRequired": false,
           "isSecret": true
         },

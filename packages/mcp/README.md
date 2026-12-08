@@ -80,6 +80,7 @@ Reading a vault is free. The exits need the key and only build an unsigned XDR o
 | `NIRIUM_API_KEY` | For `stop_loop` and the treasury exits | Agent API key from [nirium.xyz/keys](https://nirium.xyz/keys) |
 | `STELLAR_NETWORK` | No (defaults to `testnet`) | `testnet` or `mainnet` |
 | `NIRIUM_MCP_TREASURY` | No (off by default) | `1` loads the seven treasury tools, on testnet only |
+| `NIRIUM_PQ_SEED` | For `pq: true` | ML-DSA-65 seed (64 hex chars) for post-quantum signatures on anchored receipts. Create and register it with `nirium pq keygen` and `nirium pq register` (nirium-cli 4.2.0+) |
 | `SOROBAN_RPC_URL` | **Yes on mainnet** | Soroban RPC endpoint. Testnet falls back to the public one; mainnet has no open public RPC, so paid tools stay disabled until you set this. [Providers](https://developers.stellar.org/docs/data/apis/rpc/providers) |
 
 ### A note on anchoring
@@ -95,6 +96,10 @@ Reading a vault is free. The exits need the key and only build an unsigned XDR o
 ```
 
 Live check, 29 Nov 2026, testnet: a signed call through the tool anchored [`QmSP1XGuFL2sgULzugG3YjREfegdAjRzaKyTcK5bamkhTe`](https://nirium.xyz/verify?cid=QmSP1XGuFL2sgULzugG3YjREfegdAjRzaKyTcK5bamkhTe); `npx nirium-cli verify` gives `HASH: MATCH`, `SIGNATURE: VALID` and `VERIFICATION PASSED`. A Nirium self-test, not third-party use.
+
+**Post-quantum signature (`pq: true`).** Together with `sign: true`, `pq: true` also signs the same statement with ML-DSA-65 (NIST FIPS 204), using the seed in `NIRIUM_PQ_SEED`. A receipt is kept for years, and its ed25519 signature is what a large quantum computer could forge one day. Only the public key and the signature are sent, never the seed. The second signature counts only if the account of `STELLAR_SECRET_KEY` registered that key before the receipt: run `nirium pq register --pq-seed-env NIRIUM_PQ_SEED` once (only the account's first registration counts). Without `sign: true` or without the seed the call anchors nothing and says why, and if the node does not confirm it (`pqAttested`) the tool returns an error. `npx nirium-cli verify <cid> --require-pq` checks both signatures and the registration. It protects the receipt, not the payment.
+
+Live check, 8 Dec 2026, testnet: a fresh account registered its key ([`a6e2c658…0056`](https://stellar.expert/explorer/testnet/tx/a6e2c65887849b1080446dd25eaa5b18b60df27969263f2101c11be4ff0d0056)), the tool anchored [`Qmf93QKr…At5t`](https://nirium.xyz/verify?cid=Qmf93QKrMXbL37ZoJBhTCFEg1kuLVQY6mCs3h8qfk6At5t) with `sign: true, pq: true`, and `nirium verify --require-pq` passed. A Nirium self-test, not third-party use.
 
 Anchor a **hash** of your data rather than the data itself. Nobody can guarantee that something is deleted from IPFS (anyone with the CID may have kept a copy), so raw personal data could outlive any erasure request.
 
