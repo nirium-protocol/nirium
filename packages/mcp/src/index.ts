@@ -46,6 +46,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { createHash } from 'node:crypto';
 import { Keypair } from '@stellar/stellar-sdk';
+import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { wrapFetchWithPayment, x402Client } from '@x402/fetch';
 import { ExactStellarScheme } from '@x402/stellar';
 import { createEd25519Signer, STELLAR_TESTNET_CAIP2, DEFAULT_TESTNET_RPC_URL } from '@x402/stellar';
@@ -64,6 +65,8 @@ export interface NiriumMcpOptions {
     mppFetch?: typeof fetch;
     /** Load the treasury (DeFindex vault) tools. Testnet only; off by default. Env: NIRIUM_MCP_TREASURY=1 */
     treasury?: boolean;
+    /** ML-DSA-65 seed (64 hex chars) for `anchor_audit_record` with `pq: true`. Env: NIRIUM_PQ_SEED */
+    pqSeed?: string;
 }
 
 export type ToolResult = { content: [{ type: 'text'; text: string }]; isError?: boolean };
@@ -78,6 +81,7 @@ export function createNiriumMcpServer(options: NiriumMcpOptions = {}): McpServer
     const API_URL        = options.apiUrl        ?? (process.env.AGENT_API_URL       || 'http://127.0.0.1:3002');
     const STELLAR_KEY    = options.stellarKey    ?? (process.env.STELLAR_SECRET_KEY  || '');
     const NIRIUM_API_KEY = options.niriumApiKey ?? (process.env.NIRIUM_API_KEY      || '');
+    const PQ_SEED        = (options.pqSeed      ?? (process.env.NIRIUM_PQ_SEED      || '')).trim();
     const IS_MAINNET     = options.isMainnet     ?? (process.env.STELLAR_NETWORK === 'mainnet');
     // Treasury tools: off by default and never on mainnet. Treasury was tested
     // only with the Nirium team's own funds and discontinued on 30 Nov 2026; what
@@ -302,6 +306,7 @@ export function createNiriumMcpServer(options: NiriumMcpOptions = {}): McpServer
         + '`txHash`, `network` and `tag` are node metadata, outside the signature. '
         + 'Set `sign: true` to sign the record with this server\'s STELLAR_SECRET_KEY, so the receipt says which key declared it '
         + '(this publishes that public key with the receipt). '
+        + 'Add `pq: true` to also sign it with the post-quantum (ML-DSA-65) key in NIRIUM_PQ_SEED, the key the account registered with `nirium pq register`. '
         + 'Anchor hashes rather than raw personal data — nobody can guarantee that something is deleted from IPFS. Free during open beta.',
         {
             hash: z.string().optional().describe('sha-256 hex (64 chars), optionally prefixed "sha-256:"'),
@@ -311,12 +316,17 @@ export function createNiriumMcpServer(options: NiriumMcpOptions = {}): McpServer
             tag: z.string().optional().describe('Free-form label to group anchors. Node metadata: not covered by the signature'),
             sign: z.boolean().optional().describe('Sign "nirium-audit-v1:<content_sha256>" with STELLAR_SECRET_KEY so the receipt names the declaring key. Off by default'),
             agentId: z.string().max(64).optional().describe('Label for the signing agent, shown by verifiers (sign only, max 64 chars)'),
+            pq: z.boolean().optional().describe('Also sign the same statement with the ML-DSA-65 key in NIRIUM_PQ_SEED (post-quantum). Needs sign: true. Off by default'),
         },
         async (args) => {
             if (!args.hash && !args.record)
                 return fail('Provide `hash` (sha-256 of your evidence) or `record` (small JSON object).');
-            const { sign, agentId, ...body } = args;
+            const { sign, agentId, pq, ...body } = args;
             let signer: string | undefined;
+            if (pq && !sign)
+                return fail('`pq: true` needs `sign: true`: the node takes a post-quantum signature only next to an ed25519 one. Nothing was anchored.');
+            if (pq && !/^[0-9a-fA-F]{64}$/.test(PQ_SEED))
+                return fail('`pq: true` needs NIRIUM_PQ_SEED (64 hex chars, the ML-DSA-65 seed) in the server environment. Nothing was anchored.');
             if (sign) {
                 if (!STELLAR_KEY)
                     return fail('`sign: true` needs STELLAR_SECRET_KEY in the server environment. Nothing was anchored.');
@@ -334,6 +344,19 @@ export function createNiriumMcpServer(options: NiriumMcpOptions = {}): McpServer
                 const signature = Buffer.from(kp.sign(Buffer.from(`nirium-audit-v1:${contentSha256}`, 'utf8'))).toString('base64');
                 signer = kp.publicKey();
                 (body as Record<string, unknown>).agent = { key: signer, signature, ...(agentId ? { id: agentId } : {}) };
+                if (pq) {
+                    // Same statement, ML-DSA-65 (NIST FIPS 204). Only the public key and the signature leave this process.
+                    const pqKeys = ml_dsa65.keygen(new Uint8Array(Buffer.from(PQ_SEED, 'hex')));
+                    const msg = Buffer.from(`nirium-audit-v1:${contentSha256}`, 'utf8');
+                    const pqSignature = ml_dsa65.sign(msg, pqKeys.secretKey);
+                    if (!ml_dsa65.verify(pqSignature, msg, pqKeys.publicKey))
+                        return fail('The post-quantum signature did not verify locally. Nothing was anchored.');
+                    (body as Record<string, unknown>).pq = {
+                        alg: 'ml-dsa-65',
+                        key: Buffer.from(pqKeys.publicKey).toString('base64'),
+                        signature: Buffer.from(pqSignature).toString('base64'),
+                    };
+                }
             }
             const res = await callJson(`${API_URL}/api/audit/log`, {
                 method: 'POST',
@@ -350,6 +373,16 @@ export function createNiriumMcpServer(options: NiriumMcpOptions = {}): McpServer
                 }
                 if (attestedBy !== signer)
                     return fail(`The node did not confirm the signature of ${signer} (attestedBy: ${String(attestedBy)}). Treat this anchor as unsigned.`);
+                if (pq) {
+                    let pqAttested: unknown;
+                    try {
+                        pqAttested = JSON.parse(res.content[0].text).pqAttested;
+                    } catch {
+                        pqAttested = undefined;
+                    }
+                    if (pqAttested !== true)
+                        return fail('The node anchored the receipt but did not confirm the post-quantum signature (no pqAttested), so the receipt carries no pq block. The node may predate post-quantum support.');
+                }
             }
             return res;
         },
