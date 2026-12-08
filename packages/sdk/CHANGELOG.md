@@ -2,6 +2,10 @@
 
 All notable changes to the `nirium` package are documented here.
 
+## 0.23.1 - 2026-12-08
+
+- README only: the post-quantum section said the node stored `pq` only on testnet and that `nirium verify` would check it in a later CLI release. The node stores it on mainnet too (since 4 Dec 2026) and nirium-cli 4.1.0 checks it. No code change.
+
 ## 0.23.0 - 2026-12-04
 
 - New, preview: post-quantum signature for audit receipts. `pqKeygen()`, `attestPq()` and `verifyPq()` sign and check `nirium-audit-v1:<content_sha256>` with ML-DSA-65 (NIST FIPS 204), the same statement the ed25519 `agent` signature covers. `pqKeyRegistrationOperation()` and `findPqKeyRegistration()` register the key's sha-256 on the payer's own account (`manage_data` `nirium-pq-v1`) and read its ledger date back from Horizon. Adds `@noble/post-quantum`, loaded only when one of these functions runs. The Nirium node stores `pq` in the anchored receipt (testnet and mainnet since 4 Dec 2026), and `nirium-cli` 4.1.0 checks it.

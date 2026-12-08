@@ -106,7 +106,7 @@ Accept the post-quantum signature only if the key is the **first** one the accou
 
 The secret never leaves your process. The `manage_data` entry locks one base reserve of your own XLM until you remove it; removing it does not change which key was first.
 
-Preview: the node stores the `pq` block in anchored receipts on testnet (since 4 Dec 2026), not yet on mainnet, and `nirium verify` checks it from the next CLI release.
+The Nirium node stores the `pq` block in anchored receipts on testnet and mainnet (since 4 Dec 2026), and `nirium verify` checks it since nirium-cli 4.1.0 (`--require-pq` to require it). Mainnet self-test, 4 Dec 2026: [`QmS3gaAi…X4jEtf`](https://nirium.xyz/verify?cid=QmS3gaAiADPXit864n38qy2sBQpW1NmSuARxQvg6X4jEtf), a Nirium self-test, not third-party use.
 
 Live check, 4 Dec 2026, testnet: a fresh account registered its key in [`32f00413…5dc5`](https://stellar.expert/explorer/testnet/tx/32f004136998bf37f1c0b81482a01de7ed2504fe23f6441fea21e797eb865dc5); both signatures verified over the same statement, a changed record failed, and `findPqKeyRegistration()` returned that transaction. A Nirium self-test, not third-party use.
 

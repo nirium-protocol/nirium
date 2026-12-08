@@ -2,7 +2,11 @@
 
 All notable changes to the `nirium-mcp` package are documented here.
 
-## 0.9.0 - unreleased
+## 0.9.1 - 2026-12-08
+
+- README only: the MPP known issue named 0.6.13 as if it were the current version; it says the issue is still open. No code change.
+
+## 0.9.0 - 2026-12-03
 
 - Removed the tools whose node routes answer `410`: `start_loop`, `execute_demo`, `get_premium_signals`, `execute_paid_strategy`, `get_mpp_signals`, and the treasury tools `deploy_treasury_vault`, `deposit_to_treasury_vault`, `build_treasury_rebalance` and `execute_treasury_rebalance`. Treasury was tested only with the team's own funds and discontinued on 30 Nov 2026; the signals and strategy routes went with it.
 - The treasury exits stay: `withdraw_from_treasury_vault`, `set_treasury_rebalance_manager` and `submit_treasury_tx`, plus the four read tools, still behind `NIRIUM_MCP_TREASURY=1` and testnet only. The server lists 9 tools by default and 16 with treasury on.
