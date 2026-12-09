@@ -2,6 +2,7 @@
 // contract in stellar/soroban-examples (`ml_dsa_account`): pure ML-DSA-65, empty
 // context, over the 32-byte signature_payload, set as an ScVal of type Bytes.
 // Protocol 30 (CAP-87) verifies it on chain; nothing here is Nirium-specific.
+// No Node-only APIs: the web page bundles this same file.
 import {
     authorizeEntry,
     buildAuthorizationEntryPreimage,
@@ -23,7 +24,7 @@ export function authPayload(
     networkPassphrase: string,
 ): Uint8Array {
     const preimage = buildAuthorizationEntryPreimage(entry, validUntilLedgerSeq, networkPassphrase);
-    return Uint8Array.from(hash(Buffer.from(preimage.toXDR())));
+    return Uint8Array.from(hash(preimage.toXDR()));
 }
 
 /**
@@ -37,7 +38,7 @@ export function mlDsaAuthorizer(accountContractId: string, secretKey: Uint8Array
         authorizeEntry(
             entry,
             async (_preimage, payload) => ({
-                signatureScVal: xdr.ScVal.scvBytes(Buffer.from(ml_dsa65.sign(Uint8Array.from(payload), secretKey))),
+                signatureScVal: xdr.ScVal.scvBytes(ml_dsa65.sign(Uint8Array.from(payload), secretKey)),
             }),
             validUntilLedgerSeq,
             networkPassphrase,
@@ -102,7 +103,16 @@ export function contractAccountAuths(envelopeXdrBase64: string, networkPassphras
     return out;
 }
 
+export function toHex(bytes: Uint8Array): string {
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export function fromHex(hex: string): Uint8Array {
+    if (!/^([0-9a-f]{2})*$/i.test(hex)) throw new Error('not a hex string');
+    return Uint8Array.from(hex.match(/../g) ?? [], (b) => parseInt(b, 16));
+}
+
 /** sha-256 of the 1952-byte public key, the id used in receipts and logs. */
 export function keyId(publicKey: Uint8Array): string {
-    return Buffer.from(hash(Buffer.from(publicKey))).toString('hex');
+    return toHex(Uint8Array.from(hash(publicKey)));
 }

@@ -19,6 +19,8 @@ export interface MlDsaAccountSchemeOptions {
     allowedAssets?: string[];
     /** If set, refuse any payee not in the list. */
     allowedPayTo?: string[];
+    /** Called when a payment is refused before signing (to keep a record of it, for example). */
+    onRefuse?: (requirements: PaymentRequirements, reason: string) => void | Promise<void>;
 }
 
 export class MlDsaAccountExactScheme implements SchemeNetworkClient {
@@ -29,17 +31,10 @@ export class MlDsaAccountExactScheme implements SchemeNetworkClient {
     async createPaymentPayload(x402Version: number, req: PaymentRequirements): Promise<PaymentPayloadResult> {
         const { accountContractId: account, networkPassphrase, rpcUrl } = this.opts;
         // Limits are checked before anything is signed: a refused payment leaves no signature behind.
-        if (!(req.extra as { areFeesSponsored?: boolean } | undefined)?.areFeesSponsored) {
-            throw new Error('refused: the facilitator does not sponsor fees, and this account holds no XLM to pay them');
-        }
-        if (BigInt(req.amount) > this.opts.maxAmount) {
-            throw new Error(`refused: ${req.amount} is above the limit of ${this.opts.maxAmount}`);
-        }
-        if (this.opts.allowedAssets && !this.opts.allowedAssets.includes(req.asset)) {
-            throw new Error(`refused: asset ${req.asset} is not allowed`);
-        }
-        if (this.opts.allowedPayTo && !this.opts.allowedPayTo.includes(req.payTo)) {
-            throw new Error(`refused: payee ${req.payTo} is not allowed`);
+        const reason = this.refusal(req);
+        if (reason) {
+            await this.opts.onRefuse?.(req, reason);
+            throw new Error(`refused: ${reason}`);
         }
 
         const server = new rpc.Server(rpcUrl);
@@ -75,5 +70,16 @@ export class MlDsaAccountExactScheme implements SchemeNetworkClient {
         }
         if (!tx.built) throw new Error('no transaction was built');
         return { x402Version, payload: { transaction: tx.built.toXDR() } };
+    }
+
+    /** Why these requirements break the limits, or null if they don't. */
+    refusal(req: PaymentRequirements): string | null {
+        if (!(req.extra as { areFeesSponsored?: boolean } | undefined)?.areFeesSponsored) {
+            return 'the facilitator does not sponsor fees, and this account holds no XLM to pay them';
+        }
+        if (BigInt(req.amount) > this.opts.maxAmount) return `${req.amount} is above the limit of ${this.opts.maxAmount}`;
+        if (this.opts.allowedAssets && !this.opts.allowedAssets.includes(req.asset)) return `asset ${req.asset} is not allowed`;
+        if (this.opts.allowedPayTo && !this.opts.allowedPayTo.includes(req.payTo)) return `payee ${req.payTo} is not allowed`;
+        return null;
     }
 }

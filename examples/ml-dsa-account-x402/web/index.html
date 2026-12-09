@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ML-DSA account pays x402 (testnet)</title>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; max-width: 760px; margin: 2rem auto; padding: 0 1rem; color: #1b1b1f; }
+    h1 { font-size: 1.3rem; }
+    .note { background: #fff6e0; border: 1px solid #e8c66a; padding: .6rem .8rem; border-radius: 6px; }
+    label { display: block; margin-top: .8rem; font-weight: 600; }
+    small { font-weight: 400; color: #555; }
+    input { width: 100%; box-sizing: border-box; padding: .45rem; font: 13px ui-monospace, monospace; }
+    fieldset { margin-top: 1rem; border: 1px solid #ccc; border-radius: 6px; }
+    button { margin-top: 1rem; padding: .6rem 1.2rem; font-size: 1rem; cursor: pointer; }
+    pre { background: #111; color: #e6e6e6; padding: .8rem; border-radius: 6px; white-space: pre-wrap; word-break: break-all; min-height: 4rem; }
+  </style>
+</head>
+<body>
+  <h1>Pay an x402 API from an ML-DSA account, in the browser</h1>
+  <p class="note"><strong>Testnet only.</strong> This page asks for seeds so it can sign. That makes it a test tool,
+    not a wallet: run it locally, with testnet keys. Seeds stay in this tab; only public keys and signatures are sent.</p>
+  <form id="pay-form">
+    <label>Account contract <small>(C..., soroban-examples ml_dsa_account)</small><input id="contract" required></label>
+    <label>Owner ML-DSA seed <small>(64 hex, from npm run keygen)</small><input id="seed" type="password" required></label>
+    <label>x402 URL<input id="url" required></label>
+    <label>Max amount <small>(smallest unit, 7 decimals: 1000000 = 0.1 USDC)</small><input id="max" value="1000000" required></label>
+    <fieldset>
+      <legend>Receipt <small>(optional)</small></legend>
+      <label>Receipt account secret <small>(S..., signs with Ed25519)</small><input id="agent" type="password"></label>
+      <label>Receipt ML-DSA seed <small>(registered on that account with npm run register-key)</small><input id="receipt-seed" type="password"></label>
+    </fieldset>
+    <button type="submit">Pay</button>
+  </form>
+  <pre id="log"></pre>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
