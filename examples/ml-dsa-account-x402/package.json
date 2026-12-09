@@ -8,16 +8,22 @@
     "test": "node --import tsx --test test/*.test.ts",
     "keygen": "node --import tsx src/keygen.ts",
     "pay": "node --import tsx src/pay.ts",
-    "check-tx": "node --import tsx src/check-tx.ts"
+    "check-tx": "node --import tsx src/check-tx.ts",
+    "direct": "node --import tsx src/direct.ts",
+    "register-key": "node --import tsx src/register-key.ts",
+    "verify-receipt": "node --import tsx src/verify-receipt.ts",
+    "web": "node --import tsx src/serve-web.ts"
   },
   "dependencies": {
     "@noble/post-quantum": "^0.7.1",
     "@stellar/stellar-sdk": "^17.5.0",
     "@x402/core": "^2.33.0",
-    "@x402/fetch": "^2.33.0"
+    "@x402/fetch": "^2.33.0",
+    "nirium": "^0.23.1"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",
+    "esbuild": "^0.25.12",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3"
   },

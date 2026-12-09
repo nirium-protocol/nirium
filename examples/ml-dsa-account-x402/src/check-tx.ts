@@ -4,25 +4,12 @@
 // signature over the signature_payload with ML-DSA-65.
 //
 //   npm run check-tx -- <tx hash> [testnet|mainnet]
-import { rpc, xdr, scValToNative, Networks } from '@stellar/stellar-sdk';
+import { rpc, xdr, scValToNative, Address, FeeBumpTransaction, TransactionBuilder } from '@stellar/stellar-sdk';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { contractAccountAuths, keyId, ML_DSA_65_PUBLIC_KEY_BYTES } from './ml-dsa-auth.js';
+import { NETWORKS, isNetwork, type NetworkName } from './networks.js';
 
-export const NETWORKS = {
-    testnet: {
-        passphrase: Networks.TESTNET,
-        rpcUrl: 'https://soroban-testnet.stellar.org',
-        horizonUrl: 'https://horizon-testnet.stellar.org',
-        x402: 'stellar:testnet',
-    },
-    mainnet: {
-        passphrase: Networks.PUBLIC,
-        rpcUrl: 'https://mainnet.sorobanrpc.com',
-        horizonUrl: 'https://horizon.stellar.org',
-        x402: 'stellar:pubnet',
-    },
-} as const;
-export type NetworkName = keyof typeof NETWORKS;
+export { NETWORKS, type NetworkName } from './networks.js';
 
 /** Envelope XDR from RPC; falls back to Horizon once the tx is past RPC's retention window. */
 export async function fetchEnvelope(txHash: string, net: NetworkName): Promise<{ envelope: string; ledger: number; source: string }> {
@@ -59,11 +46,41 @@ export async function ownerKey(contractId: string, net: NetworkName): Promise<Ui
     return Uint8Array.from(owner);
 }
 
+export interface Transfer {
+    /** The SEP-41 token contract that was called. */
+    asset: string;
+    from: string;
+    to: string;
+    /** Smallest units, as a string. */
+    amount: string;
+}
+
+/** Every SEP-41 `transfer(from, to, amount)` call in the envelope. */
+export function transfersIn(envelopeXdrBase64: string, networkPassphrase: string): Transfer[] {
+    const parsed = TransactionBuilder.fromXDR(envelopeXdrBase64, networkPassphrase);
+    const inner = parsed instanceof FeeBumpTransaction ? parsed.innerTransaction : parsed;
+    const out: Transfer[] = [];
+    for (const op of inner.operations) {
+        // stellar-sdk 17 exposes XDR union arms as properties.
+        const call = (op as unknown as { func?: { invokeContract?: { contractAddress: xdr.ScAddress; functionName: unknown; args: xdr.ScVal[] } } }).func?.invokeContract;
+        if (!call || String(call.functionName) !== 'transfer' || call.args.length !== 3) continue;
+        const [from, to, amount] = call.args.map((v) => scValToNative(v) as unknown);
+        out.push({
+            asset: Address.fromScAddress(call.contractAddress).toString(),
+            from: String(from),
+            to: String(to),
+            amount: String(amount),
+        });
+    }
+    return out;
+}
+
 export interface CheckResult {
     tx: string;
     network: NetworkName;
     ledger: number;
     envelopeFrom: string;
+    transfers: Transfer[];
     authorizations: Array<{
         account: string;
         credentialsType: string;
@@ -75,28 +92,42 @@ export interface CheckResult {
 
 export async function checkTransaction(txHash: string, net: NetworkName): Promise<CheckResult> {
     const { envelope, ledger, source } = await fetchEnvelope(txHash, net);
-    const auths = contractAccountAuths(envelope, NETWORKS[net].passphrase);
-    const authorizations = [];
-    for (const a of auths) {
-        const pk = await ownerKey(a.account, net);
-        authorizations.push({
+    const owners: Record<string, Uint8Array> = {};
+    for (const a of contractAccountAuths(envelope, NETWORKS[net].passphrase)) {
+        owners[a.account] ??= await ownerKey(a.account, net);
+    }
+    return {
+        tx: txHash,
+        network: net,
+        ledger,
+        envelopeFrom: source,
+        ...checkEnvelope(envelope, NETWORKS[net].passphrase, owners),
+    };
+}
+
+/** The offline part of checkTransaction: given the envelope and each account's owner key. */
+export function checkEnvelope(envelope: string, passphrase: string, owners: Record<string, Uint8Array>): Pick<CheckResult, 'transfers' | 'authorizations'> {
+    const authorizations = contractAccountAuths(envelope, passphrase).map((a) => {
+        const pk = owners[a.account];
+        if (!pk) throw new Error(`no owner key given for ${a.account}`);
+        return {
             account: a.account,
             credentialsType: a.credentialsType,
             signatureBytes: a.signature.length,
             ownerKeyId: keyId(pk),
             verifies: ml_dsa65.verify(a.signature, a.payload, pk),
-        });
-    }
-    return { tx: txHash, network: net, ledger, envelopeFrom: source, authorizations };
+        };
+    });
+    return { transfers: transfersIn(envelope, passphrase), authorizations };
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (typeof process !== 'undefined' && import.meta.url === `file://${process.argv[1]}`) {
     const [txHash, netArg = 'testnet'] = process.argv.slice(2);
-    if (!txHash || !(netArg in NETWORKS)) {
+    if (!txHash || !isNetwork(netArg)) {
         console.error('usage: npm run check-tx -- <tx hash> [testnet|mainnet]');
         process.exit(2);
     }
-    const result = await checkTransaction(txHash, netArg as NetworkName);
+    const result = await checkTransaction(txHash, netArg);
     console.log(JSON.stringify(result, null, 2));
     const ok = result.authorizations.length > 0 && result.authorizations.every((a) => a.verifies);
     if (!ok) {
