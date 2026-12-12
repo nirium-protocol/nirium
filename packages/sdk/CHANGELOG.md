@@ -2,6 +2,10 @@
 
 All notable changes to the `nirium` package are documented here.
 
+## 0.24.0 - 2026-12-12
+
+- New: private records. `sealRecord()` wraps a record with a random 256-bit nonce and returns it with its sha256, so you anchor `{ hash }` and keep the record: a bare hash of a low-entropy record (an amount, a date) can be guessed, a sealed one cannot. `sealRecord(body, { chain: true })` and `{ after }` chain records with `seq` + `prev`; `verifyRecordChain()` reports every broken link, and checks each record against its anchored hash when you pass them. `hmacRef()` replaces payment references and other ids with a per-scope HMAC only the key holder can match. `canonicalJson()` and `privateRecordSha256()` are exported for verifiers in other languages. Format `nirium-private-record-v1`; existing receipts are unchanged. Pattern from Shamba Records' Microvault (microvault#262), written independently.
+
 ## 0.23.1 - 2026-12-08
 
 - README only: the post-quantum section said the node stored `pq` only on testnet and that `nirium verify` would check it in a later CLI release. The node stores it on mainnet too (since 4 Dec 2026) and nirium-cli 4.1.0 checks it. No code change.

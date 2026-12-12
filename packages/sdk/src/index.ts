@@ -24,6 +24,7 @@ import {
 import { captureRequirements, toSpendCapError, type X402OfferedRequirement } from './x402-spend-cap';
 import { attestPq, type PqAttestation, type PqKeyPair } from './pq';
 export { receiptCid } from './receipt-cid';
+export * from './private-records';
 export * from './pq';
 
 export interface AgentConfig {
