@@ -112,6 +112,24 @@ Live check, 4 Dec 2026, testnet: a fresh account registered its key in [`32f0041
 
 Live check of `pqSigner` and the first-key rule, 4 Dec 2026, testnet: another fresh account registered key A ([`02fd706e…e020`](https://stellar.expert/explorer/testnet/tx/02fd706e94c26dc9830736fa941d60ffe413e8ee8d1d41800cd2fd95e80ee020)) and anchored [`QmWwdPH9…wJjNBG`](https://nirium.xyz/verify?cid=QmWwdPH98fbStnEDYXCGZKpAz8u2qKU7pcba1EgKwJjNBG) with `anchorAuditRecord({ signer, pqSigner })`. It then registered key B ([`ef588465…c86b`](https://stellar.expert/explorer/testnet/tx/ef58846543245ba08f52f40b06fc78c4b1748961a37df7da9c741c0085b6c86b)) and anchored [`QmPAWPW5…Gs6j`](https://nirium.xyz/verify?cid=QmPAWPW5XzJmJY99cMQKQhMi7ma7ryb59A48cxB585Gs6j) with it. `nirium verify --require-pq` passes the first and fails the second ("registered a different post-quantum key first"). A Nirium self-test.
 
+### Private records: anchor without publishing
+
+`anchorAuditRecord({ record })` pins the record itself, where anyone can read it. For anything private (a loan, a customer, an approval), keep the record and anchor only its hash. A bare hash of a record with few possible values can be guessed by trying them, so `sealRecord()` adds a random 256-bit nonce. Chain records to make a later edit show up in every record after it, and put references through `hmacRef()`.
+
+```typescript
+import { sealRecord, verifyRecordChain, hmacRef } from 'nirium';
+
+const refKey = process.env.RECORD_REF_KEY!; // 32+ bytes, stays with you
+const accepted = sealRecord({ step: 'accepted', loan: 'L-1', amount: 5000 }, { chain: true });
+const disbursed = sealRecord({ step: 'disbursed', loan: 'L-1', ref: hmacRef(refKey, 'L-1', 'MPESA-QX12') }, { after: accepted });
+
+await agent.anchorAuditRecord({ hash: disbursed.sha256, signer: keypair, tag: 'loan' });
+// Store accepted.record and disbursed.record yourself. Later, anyone you give them to can check:
+verifyRecordChain([accepted.record, disbursed.record], [accepted.sha256, disbursed.sha256]); // { ok: true, problems: [] }
+```
+
+Only the hash and your signature leave your process; the body and the nonce never do. The chained, nonce-salted shape follows the pattern Shamba Records' Microvault shipped in its own record pinning.
+
 ### Keep your own copy
 
 The receipt lives on IPFS only while someone pins it. `anchorAuditRecord()` returns the exact `document` that was pinned (nodes deployed after 21 Nov 2026); save it, and `receiptCid()` shows any time that your copy is the original. If IPFS ever loses it, add the same bytes again (`ipfs add --cid-version=0`) and you get the same CID.
