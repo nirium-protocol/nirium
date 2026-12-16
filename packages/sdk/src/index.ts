@@ -25,6 +25,12 @@ import { captureRequirements, toSpendCapError, type X402OfferedRequirement } fro
 import { attestPq, type PqAttestation, type PqKeyPair } from './pq';
 export { receiptCid } from './receipt-cid';
 export * from './private-records';
+export * from './receipt-extensions';
+export { checkPayToProof, evaluatePayToProofs, payToProofMessage, dohResolver } from './payto-proof';
+export type {
+    PayToOutcome, PayToProofResult, PayToProofOptions, PayToDnsAnswer, PayToFileAnswer,
+} from './payto-proof';
+export type { X402DecisionCode, X402DecisionEvidence } from './x402-policy';
 export * from './pq';
 
 export interface AgentConfig {

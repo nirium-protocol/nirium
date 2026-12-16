@@ -82,6 +82,8 @@ outputs:
     description: Ledger close time of the account's first post-quantum key registration, when found.
   pq_registration_tx:
     description: Transaction hash of the account's first post-quantum key registration, when found.
+  extensions:
+    description: "valid, invalid, or absent: the receipt extensions v1 of the record (attempt id, refusal code, seller and response digests). Only a record with ext nirium-receipt-extensions-v1 is checked; invalid fails the document. The seller's receipt and the response body are not given to this Action, so it checks the shape of those two digests only."
   error:
     description: Error detail when verification or fetch fails.
 

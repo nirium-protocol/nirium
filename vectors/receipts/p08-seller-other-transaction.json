@@ -1,0 +1,45 @@
+{
+  "id": "p08-seller-other-transaction",
+  "kind": "payment",
+  "expect": "invalid",
+  "description": "The digest matches, but the seller's receipt names another transaction.",
+  "inputs": {
+    "sellerReceipt": {
+      "format": "jws",
+      "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDp3ZWI6c2VsbGVyLmV4YW1wbGUja2V5LTEifQ.eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrIjoic3RlbGxhcjp0ZXN0bmV0IiwicmVzb3VyY2VVcmwiOiJodHRwczovL3NlbGxlci5leGFtcGxlL3YxL3JlcG9ydCIsInBheWVyIjoiR0JGQ1VUN05XQkVYSVhJQVpIUkdCV1pMRFEzQjdNVUNZQ0dNQktSWlYzVjZZTDZHVjNKUzdITU8iLCJpc3N1ZWRBdCI6MTc2NTg0MzIwMCwidHJhbnNhY3Rpb24iOiI1ZjVmNWY1ZjVmNWY1ZjVmNWY1ZjVmNWY1ZjVmNWY1ZjVmNWY1ZjVmNWY1ZjVmNWY1ZjVmNWY1ZjVmNWY1ZjVmIn0.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  },
+  "doc": {
+    "version": "1.1.0",
+    "node": "audit-external",
+    "content_sha256": "07ef1d91fa634e048a297a819d6ceb9c13b81ab86044b81f0beea821324a4ddf",
+    "record": {
+      "ext": "nirium-receipt-extensions-v1",
+      "payment": {
+        "amount": "100000",
+        "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "attempt": "a72988831b1a0c6d901c35358dc96a9a5ee60f7d1ae5c47eeca9dabaf4ac9c42",
+        "from": "GBFCUT7NWBEXIXIAZHRGBWZLDQ3B7MUCYCGMBKRZV3V6YL6GV3JS7HMO",
+        "network": "stellar:testnet",
+        "nonce": "6241874893041874211",
+        "resource": "https://seller.example/v1/report",
+        "to": "GA4NF5JJQNYKT5SBDZO5HIVQDKPRU6MKF2MOVLPM4RLEGDK2OET54NYC",
+        "tx": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+      },
+      "purpose": {
+        "ref": "order-42"
+      },
+      "seller": {
+        "format": "jws",
+        "sha256": "63814db9e53b19dfc0bfb7dd2199ef746f06d33f9f7f1c68d856774114464928"
+      }
+    },
+    "agent": {
+      "key": "GBFCUT7NWBEXIXIAZHRGBWZLDQ3B7MUCYCGMBKRZV3V6YL6GV3JS7HMO",
+      "alg": "ed25519",
+      "statement": "nirium-audit-v1:07ef1d91fa634e048a297a819d6ceb9c13b81ab86044b81f0beea821324a4ddf",
+      "signature": "LcqJpeRTmCgeWh5yPDIkJQfbdF1pQ4YcXDfAHTnrKic/OJeqKho8hNtsI3NEDTb/orl8p95ChVx9WhIN3JOjDg=="
+    },
+    "network": "stellar:testnet"
+  }
+}

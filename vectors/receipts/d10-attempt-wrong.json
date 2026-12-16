@@ -1,0 +1,43 @@
+{
+  "id": "d10-attempt-wrong",
+  "kind": "decision",
+  "expect": "invalid",
+  "description": "intent.attempt is not the attempt of this intent.",
+  "doc": {
+    "version": "1.1.0",
+    "node": "audit-external",
+    "content_sha256": "28a5f178572999828050b1ac15e60b176b186cb23b379238b8d5590a3c8b9b6a",
+    "record": {
+      "decision": {
+        "code": "AMOUNT_OVER_LIMIT",
+        "outcome": "DENY",
+        "policyVersion": "rules-v1",
+        "reason": "amount 100000 above limit 50000"
+      },
+      "ext": "nirium-receipt-extensions-v1",
+      "intent": {
+        "amount": "100000",
+        "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "attempt": "0000000000000000000000000000000000000000000000000000000000000000",
+        "contextHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "from": "GBFCUT7NWBEXIXIAZHRGBWZLDQ3B7MUCYCGMBKRZV3V6YL6GV3JS7HMO",
+        "method": "GET",
+        "network": "stellar:testnet",
+        "nonce": "6241874893041874211",
+        "payloadHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "resource": "https://seller.example/v1/report",
+        "to": "GA4NF5JJQNYKT5SBDZO5HIVQDKPRU6MKF2MOVLPM4RLEGDK2OET54NYC"
+      },
+      "purpose": {
+        "ref": "order-42"
+      }
+    },
+    "agent": {
+      "key": "GBFCUT7NWBEXIXIAZHRGBWZLDQ3B7MUCYCGMBKRZV3V6YL6GV3JS7HMO",
+      "alg": "ed25519",
+      "statement": "nirium-audit-v1:28a5f178572999828050b1ac15e60b176b186cb23b379238b8d5590a3c8b9b6a",
+      "signature": "ckxLbVE/akTngKk3uNBQq5ArTsnAMKP6D5KjyhWfX0rBHQKJEi+H+oXaD5Rf/HK+ge+mOU83gGflx38xpO/oAw=="
+    },
+    "network": "stellar:testnet"
+  }
+}

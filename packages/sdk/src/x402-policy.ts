@@ -51,6 +51,19 @@ export interface X402PolicyContext {
     contextHash: string;
 }
 
+/** Closed list of refusal codes (docs/receipt-extensions-v1.md, section 3). */
+export type X402DecisionCode =
+    | 'ASSET_NOT_ALLOWED' | 'PAYTO_NOT_ALLOWED' | 'PAYTO_MISMATCH' | 'FEE_PAYER_NOT_ALLOWED'
+    | 'AMOUNT_OVER_LIMIT' | 'NEEDS_APPROVAL' | 'OTHER';
+
+/** What a PAYTO_MISMATCH was based on: what was read, where and when. */
+export interface X402DecisionEvidence {
+    check: 'x402payto1';
+    fetchedAt: string;
+    host: string;
+    source: 'dns' | 'site';
+}
+
 export interface X402PolicyDecision {
     decision: X402PolicyVerdict;
     /** Required on ALLOW: binds the decision to this authorization and no other. */
@@ -64,6 +77,10 @@ export interface X402PolicyDecision {
     /** Epoch ms. If it has passed by signing time, nothing is signed. Equality counts as expired. */
     expiresAt?: number;
     decisionId?: string;
+    /** Why a DENY or WAIT was answered, as a code a program can read. Recorded in receipts, never enforced here. */
+    code?: X402DecisionCode;
+    /** Only with PAYTO_MISMATCH. */
+    evidence?: X402DecisionEvidence;
 }
 
 export type X402PolicyOutcome =
