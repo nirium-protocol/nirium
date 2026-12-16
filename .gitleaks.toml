@@ -44,3 +44,14 @@ condition = "AND"
 paths = ['''^actions/verify-audit-cid/dist/index\.js$''']
 regexTarget = "secret"
 regexes = ['''^hasV2Preconditions$''']
+
+[[allowlists]]
+# Seller receipts in the published conformance vectors. The value allowed is a
+# JWS whose header is exactly {"alg":"EdDSA","kid":"did:web:seller.example#key-1"}:
+# a signature over sample data by an invented seller, not a credential. Any
+# other token in vectors/ still fails the scan.
+description = "Sample seller JWS in vectors/receipts/"
+condition = "AND"
+paths = ['''^vectors/receipts/p[0-9]{2}-[a-z-]+\.json$''']
+regexTarget = "secret"
+regexes = ['''^eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDp3ZWI6c2VsbGVyLmV4YW1wbGUja2V5LTEifQ\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$''']
