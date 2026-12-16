@@ -2,6 +2,10 @@
 
 All notable changes to the `nirium-mcp` package are documented here.
 
+## 0.10.1 - 2026-12-16
+
+- README only, so the npm page shows the README updated in #620 (receipt extensions from nirium 0.25.0, current versions). No code change.
+
 ## 0.10.0 - 2026-12-08
 
 - `anchor_audit_record` takes `pq: true` (with `sign: true`): it also signs `nirium-audit-v1:<content_sha256>` with ML-DSA-65 (NIST FIPS 204) using the seed in the new `NIRIUM_PQ_SEED` variable, and returns an error if the node does not confirm `pqAttested`. Only the public key and the signature are sent. Register the key once with `nirium pq register` (nirium-cli 4.2.0). Adds `@noble/post-quantum`. Same 9 tools.
