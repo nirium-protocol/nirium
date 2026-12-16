@@ -1,0 +1,41 @@
+{
+  "id": "p11-response",
+  "kind": "payment",
+  "expect": "valid",
+  "description": "response.sha256 is the sha256 of the body bytes (UTF-8 text here).",
+  "inputs": {
+    "responseBody": "{\"report\":\"daily\",\"items\":3}"
+  },
+  "doc": {
+    "version": "1.1.0",
+    "node": "audit-external",
+    "content_sha256": "8446f4b3112c75c2132af7d5b1cc49016404ef871cdecef83b0426982838a0fc",
+    "record": {
+      "ext": "nirium-receipt-extensions-v1",
+      "payment": {
+        "amount": "100000",
+        "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "attempt": "a72988831b1a0c6d901c35358dc96a9a5ee60f7d1ae5c47eeca9dabaf4ac9c42",
+        "from": "GBFCUT7NWBEXIXIAZHRGBWZLDQ3B7MUCYCGMBKRZV3V6YL6GV3JS7HMO",
+        "network": "stellar:testnet",
+        "nonce": "6241874893041874211",
+        "resource": "https://seller.example/v1/report",
+        "to": "GA4NF5JJQNYKT5SBDZO5HIVQDKPRU6MKF2MOVLPM4RLEGDK2OET54NYC",
+        "tx": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+      },
+      "purpose": {
+        "ref": "order-42"
+      },
+      "response": {
+        "sha256": "5cc668544c246f2633f8c986550b3c297eff6d32d9e3475f915b26119452562e"
+      }
+    },
+    "agent": {
+      "key": "GBFCUT7NWBEXIXIAZHRGBWZLDQ3B7MUCYCGMBKRZV3V6YL6GV3JS7HMO",
+      "alg": "ed25519",
+      "statement": "nirium-audit-v1:8446f4b3112c75c2132af7d5b1cc49016404ef871cdecef83b0426982838a0fc",
+      "signature": "aOz6VQfp/0g4+AlSDHEvSCdW2qh/Goe4OAo27ZLLzpcjEKdcauvDsj3Mwc11JD46of4nNGVbiZaSGe5w52m0BA=="
+    },
+    "network": "stellar:testnet"
+  }
+}

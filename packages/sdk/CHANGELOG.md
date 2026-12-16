@@ -2,6 +2,13 @@
 
 All notable changes to the `nirium` package are documented here.
 
+## Unreleased
+
+- New: receipt extensions v1 ([docs](https://github.com/nirium-protocol/nirium/blob/main/docs/receipt-extensions-v1.md)). `x402DecisionRecord()` turns what `policy.onDecision` receives into a record to anchor, and `x402PaymentRecord()` does it for the settled payment; both carry the same `attempt` id, so "the policy allowed this" and "this paid it" can be matched. The payment record can bind the digest of the seller's own signed receipt (`sellerReceiptOf(response)`) and of the body you received. `checkReceiptExtensions()` checks all of it. Only records with `ext: "nirium-receipt-extensions-v1"` are checked.
+- New: `code` and `evidence` in `X402PolicyDecision`, a closed list of refusal codes for a DENY or WAIT (`X402_DECISION_CODES`). Optional: they are recorded, never enforced.
+- New, opt-in: `withPayToProof(policy)` refuses a payment whose payTo contradicts the addresses the seller publishes (the draft x402 Payout Proofs, DNS over HTTPS and a well-known file). A seller who publishes nothing is never blocked. The draft is not a standard yet.
+- `canonicalJson()` is now tested against the RFC 8785 vectors, and refuses three things it used to write wrong: array holes, lone surrogates and objects that are not plain (a `Date` became `{}`). The hash of any record it wrote right does not change.
+
 ## 0.24.0 - 2026-12-12
 
 - New: private records. `sealRecord()` wraps a record with a random 256-bit nonce and returns it with its sha256, so you anchor `{ hash }` and keep the record: a bare hash of a low-entropy record (an amount, a date) can be guessed, a sealed one cannot. `sealRecord(body, { chain: true })` and `{ after }` chain records with `seq` + `prev`; `verifyRecordChain()` reports every broken link, and checks each record against its anchored hash when you pass them. `hmacRef()` replaces payment references and other ids with a per-scope HMAC only the key holder can match. `canonicalJson()` and `privateRecordSha256()` are exported for verifiers in other languages. Format `nirium-private-record-v1`; existing receipts are unchanged. Pattern from Shamba Records' Microvault (microvault#262), written independently.

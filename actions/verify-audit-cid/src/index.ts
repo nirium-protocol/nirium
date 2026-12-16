@@ -51,6 +51,15 @@ function statusLabel(status: SignatureStatus): string {
   return 'absent';
 }
 
+function failedExtensions(result: VerifyResult): string {
+  return result.extensions.checks.filter((c) => !c.ok).map((c) => (c.detail ? `${c.name} (${c.detail})` : c.name)).join('; ');
+}
+
+function extensionsLabel(result: VerifyResult): string {
+  if (!result.extensions.present) return 'absent';
+  return result.extensions.ok ? 'valid' : 'invalid';
+}
+
 function verificationMessage(result: VerifyResult): string {
   if (result.error) return result.error;
   if (!result.hashMatch) {
@@ -62,6 +71,7 @@ function verificationMessage(result: VerifyResult): string {
   if (result.pqStatus === 'invalid') {
     return 'Invalid post-quantum signature (ML-DSA-65), or no valid agent signature next to it';
   }
+  if (!result.extensions.ok) return `Receipt extensions: ${failedExtensions(result)}`;
   return result.ok ? 'Verification passed' : 'Verification failed';
 }
 
@@ -114,6 +124,7 @@ async function setOutputs(result: VerifyResult): Promise<void> {
     setOutput('pq_registration', result.pqRegistration?.status || ''),
     setOutput('pq_registered_at', result.pqRegistration?.registeredAt || ''),
     setOutput('pq_registration_tx', result.pqRegistration?.txHash || ''),
+    setOutput('extensions', extensionsLabel(result)),
     setOutput('error', result.error || ''),
   ]);
 }
@@ -142,6 +153,8 @@ function renderSummary(result: VerifyResult): string {
     const keyLine = pqKeyMessage(result);
     if (keyLine) rows.push(['Post-quantum key', keyLine]);
   }
+
+  if (result.extensions.present) rows.push(['Receipt extensions', result.extensions.ok ? 'valid' : failedExtensions(result)]);
 
   return [
     '## Nirium Audit CID Verification',

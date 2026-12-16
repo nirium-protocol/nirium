@@ -297,6 +297,32 @@ runPolicyConformance({
 
 Your hook is used as-is, so a class instance works: its prototype methods (`currentVersion`, `onDecision`) are called on the instance. The timeout case runs the gate with `timeoutMs` 100 (change it with `runPolicyConformance(target, { timeoutMs })`); your engine still gets its own `timeoutMs` (default 5000 ms) to answer, so a slow remote engine does not fail that case.
 
+### Decision and payment records
+
+`onDecision` gives you what your policy answered, including refusals that signed nothing. Turn it into a record and anchor it:
+
+```ts
+import { Agent, x402DecisionRecord, x402PaymentRecord, sellerReceiptOf, withPayToProof } from 'nirium';
+
+let signed; // the context of the payment that was signed
+const policy = withPayToProof({          // optional: refuse a payTo the seller does not publish
+  evaluate: async (ctx) => BigInt(ctx.authorization.amount) > 500000n
+    ? { decision: 'DENY', code: 'AMOUNT_OVER_LIMIT', reason: 'above 0.05 USDC' }
+    : { decision: 'ALLOW', contextHash: ctx.contextHash },
+  onDecision: (r) => {
+    if (r.outcome === 'SIGNED') signed = r.context;
+    if (r.outcome === 'DENY') agent.anchorAuditRecord({ record: x402DecisionRecord(r), signer }).catch(console.error);
+  },
+});
+
+// after x402Fetch() returns `res`, with the settled transaction hash in `tx`:
+const body = new Uint8Array(await res.arrayBuffer());
+const record = x402PaymentRecord({ context: signed, tx, sellerReceipt: sellerReceiptOf(res), responseBody: body });
+await agent.anchorAuditRecord({ record, signer });
+```
+
+Both records carry the same `attempt` id. Keep the body and the seller's receipt: the record holds only their hashes, and `nirium verify <cid> --response-body body.bin` compares them. `sellerReceiptOf` does not check the seller's signature, and returns undefined when the seller sends no receipt. Format: [docs/receipt-extensions-v1.md](https://github.com/nirium-protocol/nirium/blob/main/docs/receipt-extensions-v1.md).
+
 Each case is a `node:test` test. To use another runner, `policyConformanceCases(target)` returns the cases as `{ name, run }`. [`examples/x402-policy-daily-budget`](../../examples/x402-policy-daily-budget) runs it in CI.
 
 ### MPP Charge (experimental)

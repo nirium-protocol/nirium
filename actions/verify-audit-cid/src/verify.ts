@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { StrKey } from '@stellar/stellar-base';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
+import { checkReceiptExtensions, type ReceiptExtensionResult } from './receipt-extensions.js';
 
 export type SignatureStatus = 'valid' | 'invalid' | 'absent';
 
@@ -75,6 +76,8 @@ export interface VerifyResult {
   // 'absent' when the document has no `pq` block. 'valid' needs a valid agent
   // signature next to it; a `pq` that is invalid, or has no valid agent, fails the document.
   pqStatus: SignatureStatus;
+  // Receipt extensions v1. `present` is false for every record without `ext`, which is not checked.
+  extensions: ReceiptExtensionResult;
   // Set by fetchAndVerifyCid when pqStatus is 'valid'.
   pqRegistration?: PqRegistration;
   error?: string;
@@ -220,6 +223,7 @@ export function verifyAuditDocument(doc: AuditDocument, cid?: string, opts: Veri
       computedHash: '',
       signatureStatus: 'absent',
       pqStatus: 'absent',
+      extensions: { present: false, ok: true, checks: [] },
       error: 'Invalid audit document format',
     };
   }
@@ -267,7 +271,8 @@ export function verifyAuditDocument(doc: AuditDocument, cid?: string, opts: Veri
   // In record mode the recomputed hash is a real check, so an unsigned
   // record still passes on integrity alone (signature_valid says absent).
   const hashChecked = !hashOnly && hashMatch;
-  const anyFailed = !hashMatch || signatureStatus === 'invalid' || pqStatus === 'invalid';
+  const extensions = checkReceiptExtensions(doc.record);
+  const anyFailed = !hashMatch || signatureStatus === 'invalid' || pqStatus === 'invalid' || !extensions.ok;
   const anyPassed = hashChecked || signatureStatus === 'valid';
   const requireSignature = opts.requireSignature !== false;
   const signatureMissing = requireSignature && signatureStatus === 'absent';
@@ -287,6 +292,7 @@ export function verifyAuditDocument(doc: AuditDocument, cid?: string, opts: Veri
     declaredStatement,
     agentId,
     pqStatus,
+    extensions,
     ...(nothingVerified
       ? { error: 'Nothing verified: hash-only document without an agent signature. Its content_sha256 cannot be checked here and no signature vouches for it.' }
       : signatureMissing
@@ -409,6 +415,7 @@ export async function fetchAndVerifyCid(
       computedHash: '',
       signatureStatus: 'absent',
       pqStatus: 'absent',
+      extensions: { present: false, ok: true, checks: [] },
       error: 'Only CIDv0 (Qm...) CIDs, as the Nirium node returns them, can be checked against the served bytes',
     };
   }
@@ -465,6 +472,7 @@ export async function fetchAndVerifyCid(
     computedHash: '',
     signatureStatus: 'absent',
     pqStatus: 'absent',
+    extensions: { present: false, ok: true, checks: [] },
     error: `Failed to fetch CID from gateway: ${lastError}`,
   };
 }
