@@ -13,7 +13,7 @@ This repository contains the TypeScript and Python SDKs, the MCP server, the CLI
 
 Software-only and non-custodial: independent partners execute settlement, the client signs every payment, and Nirium never holds client funds.
 
-The same receipts and pre-sign policy also run on other chains, each in its own repo: [nirium-solana](https://github.com/nirium-protocol/nirium-solana) and [nirium-avalanche](https://github.com/nirium-protocol/nirium-avalanche), with first versions on Base and Arbitrum. See [nirium.xyz/chains](https://nirium.xyz/chains).
+The same receipts and pre-sign policy also run on other chains, each in its own repo: [nirium-solana](https://github.com/nirium-protocol/nirium-solana), [nirium-avalanche](https://github.com/nirium-protocol/nirium-avalanche), [nirium-base](https://github.com/nirium-protocol/nirium-base) and [nirium-arbitrum](https://github.com/nirium-protocol/nirium-arbitrum), plus [nirium-thruput](https://github.com/nirium-protocol/nirium-thruput) on Project Thruput's Futurenet. What each one has been tested with, network by network: [nirium.xyz/chains](https://nirium.xyz/chains).
 
 **Reviewing Nirium?** [`docs/FOR-REVIEWERS.md`](docs/FOR-REVIEWERS.md) is a ten-minute path through things you can check yourself. Every piece of evidence, with its network and date, is in [`EVIDENCE.md`](EVIDENCE.md). Verify any receipt with no account at [nirium.xyz/verify](https://nirium.xyz/verify), and see live usage, each row labeled with its source, at [nirium.xyz/stats](https://nirium.xyz/stats).
 
@@ -65,12 +65,12 @@ If everything you want to prove is already in the transaction, link the transact
 
 | Package | Install | Version | Description |
 |---|---|---|---|
-| TypeScript SDK | `npm install nirium` | [![npm](https://img.shields.io/npm/v/nirium)](https://www.npmjs.com/package/nirium) | Client for the Nirium API, x402/MPP payments, signals, webhooks, plus `x402Serve()` to charge for your own API. |
+| TypeScript SDK | `npm install nirium` | [![npm](https://img.shields.io/npm/v/nirium)](https://www.npmjs.com/package/nirium) | Client for the Nirium API: x402 payments (MPP experimental), Audit Trail receipts with refusal codes, attempt ids and an optional post-quantum signature, and Reporting, plus `x402Serve()` to charge for your own API. |
 | Python SDK | `pip install nirium` · `pip install 'nirium[langchain]'` | [![PyPI](https://img.shields.io/pypi/v/nirium)](https://pypi.org/project/nirium/) | Async client with the same surface, plus `NiriumX402Tool` for LangChain agents. |
 | MCP server | `npx nirium-mcp` | [![npm](https://img.shields.io/npm/v/nirium-mcp)](https://www.npmjs.com/package/nirium-mcp) | Receipts, Reporting and x402 tools for Claude Desktop, Cursor, and any MCP-compatible IDE. Since 0.9.0 it loads 9 tools; the 7 treasury tools (reads and exits) are opt-in and testnet only. |
 | CLI | `npm install -g nirium-cli` | [![npm](https://img.shields.io/npm/v/nirium-cli)](https://www.npmjs.com/package/nirium-cli) | Scaffold and interact with Nirium from the terminal. Includes `nirium verify` to [independently verify Audit Trail CIDs](./docs/verify-audit-cid.md). |
 
-> The source in `packages/` matches what is published (the `overrides` in `packages/sdk` and `packages/cli` were added on 2026-10-23 for this repo's own dependency audit; npm ignores a dependency's `overrides`, so they don't change what you install). The two SDKs share full Treasury parity (12 methods, `proposeTreasuryRebalance()`/`propose_treasury_rebalance()` included). `x402Serve()` stays TypeScript-only - it's Express middleware, server-side Node, with no meaningful equivalent in an async Python client. Both SDKs include a resilient, auto-reconnecting WebSocket client (backoff, jitter, dedup; `ResilientSignalClient` in TypeScript), though the hosted stream at `/ws/signals` did not accept connections when checked on 18 Nov 2026. Python also ships a LangChain `BaseTool` (`pip install nirium[langchain]`) that TypeScript doesn't have.
+> The source in `packages/` matches what is published (the `overrides` in `packages/sdk` and `packages/cli` were added on 2026-10-23 for this repo's own dependency audit; npm ignores a dependency's `overrides`, so they don't change what you install). `x402Serve()` stays TypeScript-only - it's Express middleware, server-side Node, with no meaningful equivalent in an async Python client. Python also ships a LangChain `BaseTool` (`pip install nirium[langchain]`) that TypeScript doesn't have.
 
 Signing with a social-login wallet instead of a raw keypair? See [`nirium-pollar-adapter`](https://github.com/nirium-protocol/nirium-pollar-adapter), a separate package that adapts [Pollar](https://pollar.xyz)'s embedded-wallet SDK to sign x402 payments and audit records through this SDK.
 
@@ -147,11 +147,13 @@ Uptime of nirium.xyz and the public mainnet and testnet endpoints is checked on 
 
 | Product | Status |
 |---|---|
-| x402 | Live on mainnet ([last settled payment 24 Nov 2026, our own test](https://stellar.expert/explorer/public/account/GCLBBPON256CV7ATEHM5B54BOKNC7GX53MBINJ42MHVXGDMMZ3ZWKBHP)) |
-| Audit Trail | Live on mainnet (last anchor 24 Nov 2026) |
+| x402 | Live on mainnet ([market account on Stellar Expert](https://stellar.expert/explorer/public/account/GCLBBPON256CV7ATEHM5B54BOKNC7GX53MBINJ42MHVXGDMMZ3ZWKBHP); [nirium.xyz/stats](https://nirium.xyz/stats) says which payments are our own tests) |
+| Audit Trail | Live on mainnet (counts on [nirium.xyz/stats](https://nirium.xyz/stats)) |
 | Reporting | Live on mainnet |
 | Treasury and Payouts | Tested only with the team's own funds and discontinued on 30 Nov 2026 |
 | Policy hook (pre-sign `ALLOW`/`DENY`) | Experimental (TypeScript SDK; Python SDK since 0.12.9) |
+| Receipt extensions v1 (refusal codes, attempt ids, the seller's receipt) | TypeScript SDK since 0.25.0; tested on testnet with our own payments ([docs](./docs/receipt-extensions-v1.md)) |
+| Post-quantum signature (ML-DSA-65, optional) | Since 0.23.0; tested on testnet and mainnet with our own receipts |
 | MPP Charge | Testnet only (client: use `nirium@0.19.8` until `@stellar/mpp` supports stellar-sdk 17) |
 
 The tables below back each row with a transaction hash or a live endpoint - this one is just the summary.
@@ -204,7 +206,7 @@ Real bugs found in code we don't control, in other people's repos, confirmed by 
 
 ### Merged pull requests in other teams' repos
 
-Checked against the GitHub API on 22 Nov 2026. Each one was reviewed and merged by that repo's own maintainers (two by Stellar's triage bot).
+Checked against the GitHub API on 22 Nov 2026. Each one was reviewed and merged by that repo's own maintainers (two by Stellar's triage bot). Later merges, on every network, are counted on [nirium.xyz/stats](https://nirium.xyz/stats).
 
 | Pull request | What it does | Author | Merged by |
 |---|---|---|---|
@@ -251,17 +253,7 @@ Outside of any campaign, PRs are still welcome - examples, framework adapters, b
 
 Report vulnerabilities privately; see [SECURITY.md](./SECURITY.md).
 
-**Known transitive issue (checked 2026-10-04):** `@stellar/stellar-sdk` 16.x pins `axios` to exactly `1.18.0`, which has seven high-severity advisories fixed in `1.20.0`. `nirium` and `@x402/stellar` both depend on stellar-sdk 16, so a plain install pulls that axios. Until a 16.x patch ships, force the fixed version from your own `package.json`:
-
-**Update, 2026-10-23 (checked against the npm registry that day):** that patch shipped. `@stellar/stellar-sdk` 16.4.1 pins `axios` 1.20.0, and `nirium@0.16.1` depends on `^16.3.0`, so a fresh install now gets the fixed axios without any override. You still need the override below only if an existing lockfile keeps you on an older 16.x; `npm update @stellar/stellar-sdk` is the cleaner fix. The original note stays for that case:
-
-```json
-{
-  "overrides": { "axios": "^1.20.0" }
-}
-```
-
-With pnpm, put the same entry under `"pnpm": { "overrides": { ... } }`. We tested this on a clean install of `nirium@0.16.0`: axios resolves to 1.20.0, `npm audit` reports no high findings, and Horizon calls through the SDK still work.
+Dependency advisories are watched by Dependabot and the [Security Gate](./.github/workflows/security-gate.yml) workflow on every pull request.
 
 ## Disclaimer
 
