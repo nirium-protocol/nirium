@@ -2,6 +2,10 @@
 
 All notable changes to the `nirium-cli` package are documented here.
 
+## 4.3.1 - 2026-12-16
+
+README only, no code change: documents the receipt extensions check of 4.3.0 in `nirium verify` and its `--seller-receipt` and `--response-body` options.
+
 ## 4.3.0 - 2026-12-16
 
 `nirium verify` checks receipt extensions v1 ([docs](https://github.com/nirium-protocol/nirium/blob/main/docs/receipt-extensions-v1.md)) in records that declare them with `ext`: the attempt id, the refusal code and its evidence, and the digests of the seller's receipt and of the response. An extension that does not hold fails the receipt. New `--seller-receipt <file>` and `--response-body <file>` compare those two with what you kept; giving one to a record that does not bind it fails. `--json` adds `extensions`. Every other record is reported as before.
