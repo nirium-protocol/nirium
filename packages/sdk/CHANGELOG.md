@@ -2,7 +2,7 @@
 
 All notable changes to the `nirium` package are documented here.
 
-## Unreleased
+## 0.25.0 - 2026-12-16
 
 - New: receipt extensions v1 ([docs](https://github.com/nirium-protocol/nirium/blob/main/docs/receipt-extensions-v1.md)). `x402DecisionRecord()` turns what `policy.onDecision` receives into a record to anchor, and `x402PaymentRecord()` does it for the settled payment; both carry the same `attempt` id, so "the policy allowed this" and "this paid it" can be matched. The payment record can bind the digest of the seller's own signed receipt (`sellerReceiptOf(response)`) and of the body you received. `checkReceiptExtensions()` checks all of it. Only records with `ext: "nirium-receipt-extensions-v1"` are checked.
 - New: `code` and `evidence` in `X402PolicyDecision`, a closed list of refusal codes for a DENY or WAIT (`X402_DECISION_CODES`). Optional: they are recorded, never enforced.
