@@ -175,6 +175,8 @@ nirium verify <cid> --gateway https://gateway.pinata.cloud --gateway https://ipf
 | `--require-signature` | fail unless the document has a valid agent signature (the default since 4.0.0, kept for existing scripts) | on |
 | `--require-pq` | fail unless the document has a valid post-quantum signature whose key is the first one the signer registered, before the anchor | off |
 | `--horizon <url>` | Horizon used to look up the post-quantum key registration | from the document's `network` |
+| `--seller-receipt <file>` | the seller's signed x402 receipt (JSON), compared with the digest in the record | none |
+| `--response-body <file>` | the response body you received, compared with the digest in the record | none |
 
 If every gateway comes back 404 after exhausting retries, that's
 reported as **NOT YET AVAILABLE** (`availability: "not_yet_available"`
@@ -202,6 +204,21 @@ only reads a document whose bytes match it (`cidMatch` in `--json`), so a
 gateway cannot hand it a different document. A gateway that serves
 anything else is skipped; if none matches, it fails with
 `availability: "cid_mismatch"`.
+
+
+### Receipt extensions
+
+A record that declares `ext: "nirium-receipt-extensions-v1"` ([format](https://github.com/nirium-protocol/nirium/blob/main/docs/receipt-extensions-v1.md)) is also checked for what it adds: that it is in canonical form, that its `attempt` id matches its own fields (the same id joins a policy decision with the payment that followed), that a refusal code is on the list and matches the outcome, and the digests of the seller's receipt and of the response. `verify` prints one line per check:
+
+```
+✔ EXTENSIONS:  VALID (receipt extensions v1)
+```
+
+Give it what you kept and it compares that too: `--seller-receipt seller.json` (the seller's signed x402 receipt) and `--response-body body.bin` (the exact bytes you received). Giving one to a record that does not bind it fails. The seller's own signature on its receipt is not checked. `--json` adds `extensions`. A record without `ext` is reported exactly as before.
+
+```bash
+nirium verify <cid> --seller-receipt seller.json --response-body body.bin
+```
 
 ### Post-quantum signature (pq)
 

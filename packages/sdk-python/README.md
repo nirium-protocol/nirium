@@ -131,7 +131,7 @@ npx nirium-cli verify <cid> --hash <64-hex-sha256>
 
 The Python SDK includes a hardened, self-healing WebSocket signals client with exponential backoff, randomized jitter, configurable retry caps, automatic deduplication, and typed status/error channels.
 
-> The hosted stream (`wss://nirium-agent.fly.dev/ws/signals`) did not accept connections when checked on 21 Nov 2026. Point the client at an agent you run yourself to use it.
+> There is no hosted stream: the hosted signal feed closed on 1 Dec 2026 (`wss://nirium-agent.fly.dev/ws/signals` had not accepted connections since at least 21 Nov 2026). Point the client at an agent you run yourself to use it.
 
 ```python
 from nirium import Agent, WebSocketMaxRetriesExceeded, WebSocketStatus
