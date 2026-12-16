@@ -2,6 +2,10 @@
 
 All notable changes to the `nirium` (PyPI) package are documented here.
 
+## 0.15.1 - 2026-12-16
+
+- README only, so the PyPI page shows the README updated in #620. No code change.
+
 ## 0.15.0 - 2026-12-08
 
 - Post-quantum signature for Audit Trail receipts, parity with the TypeScript SDK (nirium 0.23): `pq_keygen()`, `attest_pq()`, `verify_pq()`, `pq_key_id()`, `pq_key_registration_operation()` (manage_data `nirium-pq-v1` on your own account), `find_first_pq_key_registration()` and `check_pq_key_registration()` (only the account's first key counts). ML-DSA-65 (NIST FIPS 204), pure, empty context, over the same `nirium-audit-v1:<content_sha256>` statement as the ed25519 signature; the same seed gives the same key as `nirium pq keygen` and `pqKeygen`. New optional extra: `pip install "nirium[pq]"` (cryptography 51+).
