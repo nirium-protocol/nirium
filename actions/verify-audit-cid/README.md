@@ -12,6 +12,9 @@ action checks it and looks up the key registration on Stellar's Horizon (see
 The action does not call a Nirium API. The network inputs are the CID, the
 gateway and, for documents with `pq`, Horizon.
 
+> **What a receipt proves**
+> A receipt proves the record has not changed since it was anchored and which key declared it. It does not prove the content is true. The time shown (`anchoredAt`) is the anchoring node's clock, not a ledger timestamp. A receipt is tamper-evident, not tamper-proof or immutable: anyone can check whether the data still matches its CID, but nothing prevents someone from changing a local copy.
+
 ## Usage
 
 ```yaml
