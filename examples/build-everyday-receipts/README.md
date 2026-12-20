@@ -22,7 +22,7 @@ npm test
 | `internal-approval` | An internal approval | Who allowed the discount | [1](https://nirium.xyz/verify?cid=QmPrDJedmYbgY8DV3MoQoYFcd4g4ka1q6MzKmfM2iDpQcN), [2](https://nirium.xyz/verify?cid=QmUw3symeoLVyRLJDtzFBsJSdqhq3fMrvM3LchSmJJKTWn) |
 | `rental-handover` | Rental handover and return | "It was already scratched" | [1](https://nirium.xyz/verify?cid=QmZj3piw2nZxBjLwxLfsqa5iBweStTsXU4yas9jx11fFnB), [2](https://nirium.xyz/verify?cid=QmXNFZWFTxZ8Jt2hnCwX4KmbUAGVjaXztiZZBDgxidHUDJ) |
 | `api-response` | The answer an API sent | "That is not what you sent me" | [1](https://nirium.xyz/verify?cid=QmT7AbFMyywZmjmsJYT22fMdT5Kd9hcEhSUgARy5XC7Jeu) |
-| `event-ticket` | An event ticket and its use | Who issued it, and that it was used | [1](https://nirium.xyz/verify?cid=QmcL7NSxVp2f4aLgUg4Xjm63bcef3faMg4NDVsxvTApQ9U), [2](https://nirium.xyz/verify?cid=QmboZDw1KuSAP1uNRnndUDEWMr8BcT8ML6PSfqduiqb3NE) |
+| `event-ticket` | An event ticket tied to the holder's key | A forged or copied ticket | [1](https://nirium.xyz/verify?cid=QmajYbs3qPemxM6CumD95pcThQboVx53rwVVx5v8WZMz6c), [2](https://nirium.xyz/verify?cid=Qmb7kmhGu7oEN3Ey5A5mznUueXft3K8K8twvWz9ssqsRJ3) |
 | `stay-booking` | A booking with its cancellation rule | The rule changed after booking | [1](https://nirium.xyz/verify?cid=QmdxdCQPbN6Z4kshRUiRHjhumGHvNbDsiP8FwjQhps7eZk), [2](https://nirium.xyz/verify?cid=QmRXV8hFgPLgExzh37yNky629gmzoE6UWJwZ9eriCiUqVX) |
 | `ride` | A ride: fare shown, accepted and charged | The charge differs from the fare shown | [1](https://nirium.xyz/verify?cid=QmQ1NaskBhULkB41ecJkVazxQQaZpbi4Ak5CKBc1sTBc2x), [2](https://nirium.xyz/verify?cid=Qmf1pwoWX6M2vQwb3vmdVaRrtRKJgDgBrDAt2JhWc5synH), [3](https://nirium.xyz/verify?cid=QmQH51mTchBmp3GzM8qcewmWUd2Jku6DkF4CkXAUtfzALQ) |
 
@@ -30,6 +30,6 @@ npm test
 
 - A receipt shows that a key signed a record and that the record has not changed. It does not show whose key it is: get the other party's key earlier, by a channel you trust. That is what `keys` in `records.json` stands for.
 - It does not show that what the record says is true, or that a photo was taken when it says.
-- It does not stop a ticket from being used twice. Your door system has to do that; the receipt records what it did.
+- A ticket carries the holder's public key. At the door the holder's phone signs a new code (`admit()` in `src/cases.ts`), so a screenshot or a forwarded receipt does not get in. Your door system still has to remember used tickets, and whoever hands over their phone or private key hands over the ticket.
 - It is not a contract, a tax invoice or an advanced electronic signature.
 - These records are public on IPFS because the data is made up. For real names, accounts or prices, anchor only a hash: see [a private receipt](../build-private-receipt).

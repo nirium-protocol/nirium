@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { Keypair } from '@stellar/stellar-sdk';
 
 /**
  * Everyday records between two parties that do not share a database. Each case is a short chain:
@@ -10,13 +11,42 @@ export type Network = 'stellar:testnet' | 'stellar:pubnet';
 /** An anchored record and what `nirium verify` said about it. */
 export interface Anchored<T> { cid: string; sha256: string; record: T; ok: boolean; signer: string | null }
 
-export interface Step { role: string; name: string; fields: Record<string, unknown> }
+export interface Step {
+    role: string;
+    name: string;
+    fields: Record<string, unknown>;
+    /** Fields that need keys or the step before, filled in when the step is anchored. */
+    live?: (key: (role: string) => Keypair, previousSha256: string) => Record<string, unknown>;
+}
 
 export interface Case {
     id: string;
     steps: Step[];
     /** What must hold beyond signatures and links. `files` are the bytes you were handed. */
     rule(records: Record<string, unknown>[], files: (name: string) => Uint8Array): string[];
+}
+
+/** What the holder's phone signs at the door: this ticket and a code the door has just made up. */
+export const entryMessage = (ticketSha256: string, code: string): Buffer => Buffer.from(`example.ticket-entry:${ticketSha256}:${code}`);
+
+export function holderSigned(holderKey: string, ticketSha256: string, code: string, signature: string): boolean {
+    try {
+        return Keypair.fromPublicKey(holderKey).verify(entryMessage(ticketSha256, code), Buffer.from(signature, 'base64'));
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * The door. A screenshot of the ticket has no private key, an old signature does not fit a new code,
+ * and `used` stops the holder from letting the same ticket in twice. Returns why not, or null.
+ * The caller must first check that the ticket verifies with the organizer's key.
+ */
+export function admit(used: Set<string>, ticket: { sha256: string; holderKey: string }, code: string, signature: string): string | null {
+    if (!holderSigned(ticket.holderKey, ticket.sha256, code, signature)) return 'This phone does not hold the key of the ticket.';
+    if (used.has(ticket.sha256)) return 'This ticket was already used.';
+    used.add(ticket.sha256);
+    return null;
 }
 
 export const sha256 = (bytes: Uint8Array | string): string => createHash('sha256').update(bytes).digest('hex');
@@ -78,10 +108,19 @@ export function cases(files: (name: string) => Uint8Array): Case[] {
         {
             id: 'event-ticket',
             steps: [
-                { role: 'organizer', name: 'ticket', fields: { event: 'Sample Fest', ticket: 'T-0087', zone: 'General', price: '450.00', currency: 'MXN', reason: 'Proof that the organizer issued this ticket.' } },
-                { role: 'organizer', name: 'check-in', fields: { ticket: 'T-0087', gate: 'North', reason: 'The ticket was used at the door.' } },
+                { role: 'organizer', name: 'ticket', fields: { event: 'Sample Fest', ticket: 'T-0087', zone: 'General', price: '450.00', currency: 'MXN', reason: 'Issued by the organizer to the holder of one key.' },
+                  live: (key) => ({ holderKey: key('holder').publicKey() }) },
+                { role: 'organizer', name: 'check-in', fields: { ticket: 'T-0087', gate: 'North', reason: 'The holder proved the key at the door.' },
+                  live: (key, ticketSha256) => {
+                      const doorCode = randomBytes(16).toString('hex');
+                      return { doorCode, holderSignature: Buffer.from(key('holder').sign(entryMessage(ticketSha256, doorCode))).toString('base64') };
+                  } },
             ],
-            rule: ([t, c]) => same(t!.ticket, c!.ticket, 'The ticket number'),
+            rule: ([t, c]) => [
+                ...same(t!.ticket, c!.ticket, 'The ticket number'),
+                ...(holderSigned(String(t!.holderKey), (c!.refers as { sha256: string }).sha256, String(c!.doorCode), String(c!.holderSignature))
+                    ? [] : ['Whoever came in did not prove the key of the ticket.']),
+            ],
         },
         {
             id: 'stay-booking',

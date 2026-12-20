@@ -14,10 +14,14 @@ if (command === 'demo') {
     for (const c of chosen) {
         // Testnet, a new key per role: nothing to fund, nothing to keep.
         const roles = Object.fromEntries([...new Set(c.steps.map((s) => s.role))].map((r) => [r, Keypair.random()]));
+        // Keys that sign something inside a record but anchor nothing, like the ticket holder.
+        const others: Record<string, Keypair> = {};
+        const key = (r: string): Keypair => roles[r] ?? (others[r] ??= Keypair.random());
         const receipts: string[] = [];
         let refers: { cid: string; sha256: string } | undefined;
         for (const step of c.steps) {
-            const record = { schema: schemaOf(c, step), network: 'stellar:testnet', ...step.fields, ...(refers ? { refers } : {}) };
+            const live = step.live?.(key, refers?.sha256 ?? '') ?? {};
+            const record = { schema: schemaOf(c, step), network: 'stellar:testnet', ...step.fields, ...live, ...(refers ? { refers } : {}) };
             const r = await anchorRecord(record, roles[step.role]!, 'stellar:testnet');
             refers = { cid: r.cid, sha256: r.sha256 };
             receipts.push(r.cid);
