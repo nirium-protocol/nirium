@@ -1,0 +1,88 @@
+{
+  "supplier-account": {
+    "keys": {
+      "supplier": "GC4PG2QXTIZIA5SFDTWFFKJ4375VN5KSPYJVIALKWVOHOVCOLCSSIF7E"
+    },
+    "receipts": [
+      "QmPeVNsRUYS7DqC3s3Z4tSF3BwVABk16c8RbaA16iivTBb"
+    ]
+  },
+  "accepted-quote": {
+    "keys": {
+      "seller": "GCW2ZCN44IYHJWUHQGFMYQXEUJMLU3KQGDYJ5HCALWATZLTNR3LIU4OP",
+      "buyer": "GD3RJTMA2YM45IGOUR35AOOHYDPC36D6KOAKT425KZQ4XCNVBUYY6I4F"
+    },
+    "receipts": [
+      "Qmb4wdGpdYAK4khFREyggtiv5BC5b8C1UunkstSKDAQNET",
+      "QmebcGKX87721FysfsTaUoxAYtbgHZEr1LXrieWQ6bMznH"
+    ]
+  },
+  "change-order": {
+    "keys": {
+      "seller": "GDAF2ADW5QKTUH625GS7VK6S7BVGBPMSNYFW3OIKRD3XZJBSSZG67GOB",
+      "buyer": "GDN74H77Z7NU4THMGB2DRC2VEKVCKQTZG5PVXCSTA4PKON64FCDKHFPS"
+    },
+    "receipts": [
+      "QmPPUsuXA4hcW3D3vmQLfoYtkX7j2ANXa5j1qEAUWpUXeA",
+      "QmSnpJoKAGCRz9iXShFMuzFoDfavg8seU3JbsPdrb8ESXD"
+    ]
+  },
+  "internal-approval": {
+    "keys": {
+      "requester": "GAMLZ5YOTTXAFGM43AV2ESSJYCIGTDMNWDS7K5JMFAQWGDB6JMLM26FK",
+      "approver": "GCK75TXB24G7JX4I2RP3CLVHWYC4AJ55MZN6V6PQLDPHFCNNE74W6WLR"
+    },
+    "receipts": [
+      "QmPrDJedmYbgY8DV3MoQoYFcd4g4ka1q6MzKmfM2iDpQcN",
+      "QmUw3symeoLVyRLJDtzFBsJSdqhq3fMrvM3LchSmJJKTWn"
+    ]
+  },
+  "rental-handover": {
+    "keys": {
+      "owner": "GCIZIU66KNBBEH22CWP3UAOFNBOQFKQVXNMJILMUDCIYEVNJIZGWRKWG",
+      "renter": "GBN5K2CQUWFWAACNN4YS2E7IPLSRTWXKBXBEIKHZ4OUE7UIITYX55DEG"
+    },
+    "receipts": [
+      "QmZj3piw2nZxBjLwxLfsqa5iBweStTsXU4yas9jx11fFnB",
+      "QmXNFZWFTxZ8Jt2hnCwX4KmbUAGVjaXztiZZBDgxidHUDJ"
+    ]
+  },
+  "api-response": {
+    "keys": {
+      "provider": "GDIPJ3LQNHRV4E4CE5BBAWO7TBOHF7UJCZ2VRWIALGBRMTXR6ISX2SAY"
+    },
+    "receipts": [
+      "QmT7AbFMyywZmjmsJYT22fMdT5Kd9hcEhSUgARy5XC7Jeu"
+    ]
+  },
+  "event-ticket": {
+    "keys": {
+      "organizer": "GBJ66FFX3FP6PFLK677JMZWS3CBHF7HJDQPZZEOZFO2ICEXLD5KM6766"
+    },
+    "receipts": [
+      "QmcL7NSxVp2f4aLgUg4Xjm63bcef3faMg4NDVsxvTApQ9U",
+      "QmboZDw1KuSAP1uNRnndUDEWMr8BcT8ML6PSfqduiqb3NE"
+    ]
+  },
+  "stay-booking": {
+    "keys": {
+      "host": "GBX3YWUESSZIZHMPZD47YOWBCTTTWR7QLCLPNQIRAFCBG5L4MW3XU4GP",
+      "guest": "GCYFEV3X2WWSM62CH5ELVFF4GN6NHKRCUM37L4MMTVZBXKNBC4JDE2D5"
+    },
+    "receipts": [
+      "QmdxdCQPbN6Z4kshRUiRHjhumGHvNbDsiP8FwjQhps7eZk",
+      "QmRXV8hFgPLgExzh37yNky629gmzoE6UWJwZ9eriCiUqVX"
+    ]
+  },
+  "ride": {
+    "keys": {
+      "platform": "GB6FKFGKPFOFKTDLH4UD67LAKQKHQSML7XGT34IFSYP7UTCKIVFBLS7K",
+      "rider": "GCGJ5U6STN6YIRRS3Y6GH62NXIDAUGLBPIQXE65TUX3VIA2RV3XHOE2X"
+    },
+    "receipts": [
+      "QmQ1NaskBhULkB41ecJkVazxQQaZpbi4Ak5CKBc1sTBc2x",
+      "Qmf1pwoWX6M2vQwb3vmdVaRrtRKJgDgBrDAt2JhWc5synH",
+      "QmQH51mTchBmp3GzM8qcewmWUd2Jku6DkF4CkXAUtfzALQ"
+    ]
+  }
+}
