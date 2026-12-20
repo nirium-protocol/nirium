@@ -1,5 +1,7 @@
 /** One invoice paid in several parts: what arrived comes from the ledger, never from what a receipt says. */
 
+export type Network = 'stellar:testnet' | 'stellar:pubnet';
+
 export interface Invoice {
     schema: 'example.invoice.v1';
     invoice: string;
@@ -7,6 +9,8 @@ export interface Invoice {
     asset: 'XLM';
     seller: string;
     buyer: string;
+    /** Missing means testnet. */
+    network?: Network;
 }
 
 export interface PartPayment {
@@ -15,7 +19,7 @@ export interface PartPayment {
     /** The exact invoice this payment is for, by CID and hash. */
     pays: { cid: string; sha256: string };
     part: number;
-    network: 'stellar:testnet';
+    network: Network;
     txHash: string;
     amount: string;
     asset: 'XLM';
@@ -66,6 +70,7 @@ export function settle(invoice: Anchored<Invoice>, receipts: Anchored<PartPaymen
         const p = r.record;
         const name = `Receipt ${r.cid}`;
         if (!r.ok || r.signer !== inv.buyer) errors.push(`${name} does not verify with the key of the payer.`);
+        else if (p.network !== (inv.network ?? 'stellar:testnet')) errors.push(`${name} is from another network.`);
         else if (p.pays.cid !== invoice.cid || p.pays.sha256 !== invoice.sha256) errors.push(`${name} is for another invoice.`);
         else if (byTx.has(p.txHash)) errors.push(`${name} repeats a payment that already has a receipt.`);
         else if (!mine.some((t) => t.txHash === p.txHash)) errors.push(`${name} names a payment the ledger does not show for this invoice.`);
