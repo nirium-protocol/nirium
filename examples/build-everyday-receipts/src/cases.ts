@@ -1,4 +1,5 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { Keypair } from '@stellar/stellar-sdk';
 
 /**
  * Everyday records between two parties that do not share a database. Each case is a short chain:
@@ -10,7 +11,13 @@ export type Network = 'stellar:testnet' | 'stellar:pubnet';
 /** An anchored record and what `nirium verify` said about it. */
 export interface Anchored<T> { cid: string; sha256: string; record: T; ok: boolean; signer: string | null }
 
-export interface Step { role: string; name: string; fields: Record<string, unknown> }
+export interface Step {
+    role: string;
+    name: string;
+    fields: Record<string, unknown>;
+    /** Fields that need keys or the step before, filled in when the step is anchored. */
+    live?: (key: (role: string) => Keypair, previousSha256: string) => Record<string, unknown>;
+}
 
 export interface Case {
     id: string;
@@ -18,6 +25,51 @@ export interface Case {
     /** What must hold beyond signatures and links. `files` are the bytes you were handed. */
     rule(records: Record<string, unknown>[], files: (name: string) => Uint8Array): string[];
 }
+
+/** What the holder's phone signs when collecting or entering: the receipt before this step and a code just made up. */
+export const holderMessage = (ref: string, code: string): Buffer => Buffer.from(`example.holder:${ref}:${code}`);
+
+export function holderSigned(holderKey: string, ref: string, code: string, signature: string): boolean {
+    try {
+        return Keypair.fromPublicKey(holderKey).verify(holderMessage(ref, code), Buffer.from(signature, 'base64'));
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * A door, a front desk or a counter. A screenshot has no private key, an old signature does not fit a new code,
+ * and `used` stops the same receipt from being redeemed twice. Returns why not, or null.
+ * The caller must first check that the receipt verifies with the issuer's key.
+ */
+export function admit(used: Set<string>, receipt: { sha256: string; holderKey: string }, code: string, signature: string): string | null {
+    if (!holderSigned(receipt.holderKey, receipt.sha256, code, signature)) return 'This phone does not hold the key on the receipt.';
+    if (used.has(receipt.sha256)) return 'This receipt was already used.';
+    used.add(receipt.sha256);
+    return null;
+}
+
+/**
+ * The register of whoever pays. A copy of an invoice, or the same number issued again with another file,
+ * is refused. The key is who issued it and its number, not the bytes of the file.
+ */
+export function payOnce(paid: Set<string>, supplierKey: string, invoice: string): string | null {
+    const id = `${supplierKey}:${invoice}`;
+    if (paid.has(id)) return `Invoice ${invoice} of this supplier was already paid.`;
+    paid.add(id);
+    return null;
+}
+
+/** The fields a step records when the holder shows up. */
+const proof = (role: string) => (key: (r: string) => Keypair, previousSha256: string): Record<string, unknown> => {
+    const code = randomBytes(16).toString('hex');
+    return { code, holderSignature: Buffer.from(key(role).sign(holderMessage(previousSha256, code))).toString('base64') };
+};
+
+/** `after` was made by the holder of the key in `before`. */
+const proved = (before: Record<string, unknown>, after: Record<string, unknown>, who: string): string[] =>
+    holderSigned(String(before.holderKey), (after.refers as { sha256: string }).sha256, String(after.code), String(after.holderSignature))
+        ? [] : [`Whoever ${who} did not prove the key on the receipt.`];
 
 export const sha256 = (bytes: Uint8Array | string): string => createHash('sha256').update(bytes).digest('hex');
 
@@ -65,10 +117,29 @@ export function cases(files: (name: string) => Uint8Array): Case[] {
         {
             id: 'rental-handover',
             steps: [
-                { role: 'owner', name: 'handover', fields: { rental: 'Scooter S-4', moment: 'handover', photoSha256: fileHash(files, 'handover-photo.txt'), reason: 'The state it was handed over in.' } },
-                { role: 'renter', name: 'return', fields: { rental: 'Scooter S-4', moment: 'return', photoSha256: fileHash(files, 'return-photo.txt'), reason: 'The state it came back in.' } },
+                { role: 'owner', name: 'rental', fields: { rental: 'Scooter S-4', reason: 'Who may collect it.' },
+                  live: (key) => ({ holderKey: key('renter').publicKey() }) },
+                { role: 'owner', name: 'handover', fields: { rental: 'Scooter S-4', photoSha256: fileHash(files, 'handover-photo.txt'), reason: 'Collected by the holder of the key, in this state.' }, live: proof('renter') },
+                { role: 'renter', name: 'return', fields: { rental: 'Scooter S-4', photoSha256: fileHash(files, 'return-photo.txt'), reason: 'The state it came back in.' } },
             ],
-            rule: ([a, b], f) => [...fileIs(f, 'handover-photo.txt', a!.photoSha256), ...fileIs(f, 'return-photo.txt', b!.photoSha256)],
+            rule: ([r, h, b], f) => [...proved(r!, h!, 'collected it'), ...fileIs(f, 'handover-photo.txt', h!.photoSha256), ...fileIs(f, 'return-photo.txt', b!.photoSha256)],
+        },
+        {
+            id: 'parcel-pickup',
+            steps: [
+                { role: 'store', name: 'parcel', fields: { parcel: 'P-5531', counter: 'Sample Store', reason: 'Who may collect this parcel.' },
+                  live: (key) => ({ holderKey: key('recipient').publicKey() }) },
+                { role: 'store', name: 'pickup', fields: { parcel: 'P-5531', reason: 'Collected by the holder of the key.' }, live: proof('recipient') },
+            ],
+            rule: ([p, u]) => [...same(p!.parcel, u!.parcel, 'The parcel number'), ...proved(p!, u!, 'collected it')],
+        },
+        {
+            id: 'invoice-once',
+            steps: [
+                { role: 'supplier', name: 'invoice', fields: { invoice: 'SP-204', total: '5400.00', currency: 'MXN', reason: 'What is owed.' } },
+                { role: 'payer', name: 'paid', fields: { invoice: 'SP-204', amount: '5400.00', currency: 'MXN', reason: 'Paid once; a second copy is refused.' } },
+            ],
+            rule: ([i, p]) => [...same(i!.invoice, p!.invoice, 'The invoice number'), ...same([i!.total, i!.currency], [p!.amount, p!.currency], 'The amount paid')],
         },
         {
             id: 'api-response',
@@ -78,18 +149,26 @@ export function cases(files: (name: string) => Uint8Array): Case[] {
         {
             id: 'event-ticket',
             steps: [
-                { role: 'organizer', name: 'ticket', fields: { event: 'Sample Fest', ticket: 'T-0087', zone: 'General', price: '450.00', currency: 'MXN', reason: 'Proof that the organizer issued this ticket.' } },
-                { role: 'organizer', name: 'check-in', fields: { ticket: 'T-0087', gate: 'North', reason: 'The ticket was used at the door.' } },
+                { role: 'organizer', name: 'ticket', fields: { event: 'Sample Fest', ticket: 'T-0087', zone: 'General', price: '450.00', currency: 'MXN', reason: 'Issued by the organizer to the holder of one key.' },
+                  live: (key) => ({ holderKey: key('holder').publicKey() }) },
+                { role: 'organizer', name: 'check-in', fields: { ticket: 'T-0087', gate: 'North', reason: 'The holder proved the key at the door.' },
+                  live: proof('holder') },
             ],
-            rule: ([t, c]) => same(t!.ticket, c!.ticket, 'The ticket number'),
+            rule: ([t, c]) => [...same(t!.ticket, c!.ticket, 'The ticket number'), ...proved(t!, c!, 'came in')],
         },
         {
             id: 'stay-booking',
             steps: [
-                { role: 'host', name: 'offer', fields: { booking: 'B-512', nights: 3, checkIn: '2027-01-10', total: '3600.00', currency: 'MXN', cancellation: 'Free until 3 days before', reason: 'Price and cancellation rule offered.' } },
+                { role: 'host', name: 'offer', fields: { booking: 'B-512', nights: 3, checkIn: '2027-01-10', total: '3600.00', currency: 'MXN', cancellation: 'Free until 3 days before', reason: 'Price and cancellation rule offered.' },
+                  live: (key) => ({ holderKey: key('guest').publicKey() }) },
                 { role: 'guest', name: 'acceptance', fields: { booking: 'B-512', total: '3600.00', currency: 'MXN', cancellation: 'Free until 3 days before', reason: 'The guest accepts them.' } },
+                { role: 'host', name: 'check-in', fields: { booking: 'B-512', reason: 'The holder of the key arrived.' }, live: proof('guest') },
             ],
-            rule: ([o, a]) => same([o!.total, o!.cancellation], [a!.total, a!.cancellation], 'The accepted price or cancellation rule'),
+            rule: ([o, a, c]) => [
+                ...same([o!.total, o!.cancellation], [a!.total, a!.cancellation], 'The accepted price or cancellation rule'),
+                // The acceptance sits in between: check the arrival against the key in the offer.
+                ...proved(o!, c!, 'checked in'),
+            ],
         },
         {
             id: 'ride',
