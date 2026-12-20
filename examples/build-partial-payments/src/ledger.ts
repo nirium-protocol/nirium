@@ -1,15 +1,20 @@
 import { Asset, BASE_FEE, Horizon, Keypair, Memo, Networks, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
-import type { Transfer } from './settle.js';
+import type { Network, Transfer } from './settle.js';
 
-const horizon = new Horizon.Server('https://horizon-testnet.stellar.org');
+const NETWORKS = {
+    'stellar:testnet': { horizon: 'https://horizon-testnet.stellar.org', passphrase: Networks.TESTNET },
+    'stellar:pubnet': { horizon: 'https://horizon.stellar.org', passphrase: Networks.PUBLIC },
+} as const;
+const server = (network: Network): Horizon.Server => new Horizon.Server(NETWORKS[network].horizon);
 
 export async function fund(key: Keypair): Promise<void> {
-    await horizon.friendbot(key.publicKey()).call();
+    await server('stellar:testnet').friendbot(key.publicKey()).call();
 }
 
 /** Sends one part. The memo is the invoice hash, so the ledger itself groups the parts. */
-export async function payPart(buyer: Keypair, seller: string, amount: string, invoiceSha256: string): Promise<string> {
-    const tx = new TransactionBuilder(await horizon.loadAccount(buyer.publicKey()), { fee: BASE_FEE, networkPassphrase: Networks.TESTNET })
+export async function payPart(buyer: Keypair, seller: string, amount: string, invoiceSha256: string, network: Network): Promise<string> {
+    const horizon = server(network);
+    const tx = new TransactionBuilder(await horizon.loadAccount(buyer.publicKey()), { fee: BASE_FEE, networkPassphrase: NETWORKS[network].passphrase })
         .addOperation(Operation.payment({ destination: seller, asset: Asset.native(), amount }))
         .addMemo(Memo.hash(invoiceSha256))
         .setTimeout(60)
@@ -30,7 +35,8 @@ interface PaymentRow {
 }
 
 /** Every successful XLM payment into the seller, oldest first, with or without a receipt. */
-export async function incoming(seller: string): Promise<Transfer[]> {
+export async function incoming(seller: string, network: Network): Promise<Transfer[]> {
+    const horizon = server(network);
     const out: Transfer[] = [];
     let page = await horizon.payments().forAccount(seller).join('transactions').order('asc').limit(200).call();
     while (page.records.length > 0) {

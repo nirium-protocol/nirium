@@ -3,21 +3,21 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import type { Keypair } from '@stellar/stellar-sdk';
 import { Agent, auditContentSha256 } from 'nirium';
-import type { Anchored } from './settle.js';
+import type { Anchored, Network } from './settle.js';
 
-export const TESTNET_NODE = 'https://nirium-agent.fly.dev';
+const NODES = { 'stellar:testnet': 'https://nirium-agent.fly.dev', 'stellar:pubnet': 'https://nirium-agent-mainnet.fly.dev' } as const;
 const GATEWAYS = ['https://gateway.pinata.cloud/ipfs/', 'https://ipfs.io/ipfs/'];
 
 /**
  * Anchors the record itself, signed with the caller's key. It becomes public on IPFS so the
  * verifier can show it: this example only holds made-up data. For a real invoice, anchor only a hash.
  */
-export async function anchorRecord(record: object, key: Keypair): Promise<{ cid: string; sha256: string }> {
-    const agent = new Agent({ apiKey: '', baseUrl: process.env.NIRIUM_AUDIT_URL ?? TESTNET_NODE });
+export async function anchorRecord(record: object, key: Keypair, network: Network): Promise<{ cid: string; sha256: string }> {
+    const agent = new Agent({ apiKey: '', baseUrl: process.env.NIRIUM_AUDIT_URL ?? NODES[network] });
     const res = await agent.anchorAuditRecord({
         record: record as Record<string, unknown>,
         tag: 'selftest-partial-payments',
-        network: 'stellar:testnet',
+        network,
         signer: key,
         signerId: 'partial-payments-example',
     });

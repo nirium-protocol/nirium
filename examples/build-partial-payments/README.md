@@ -1,6 +1,6 @@
 # One invoice, paid in parts
 
-An invoice for 100 XLM is paid as 40, 35 and 25. How much arrived, and how much is still pending? The seller anchors the invoice, the payer anchors one receipt per payment, and a check adds up what the ledger shows. Testnet, with Nirium Audit Trail.
+An invoice for 100 XLM is paid as 40, 35 and 25. How much arrived, and how much is still pending? The seller anchors the invoice, the payer anchors one receipt per payment, and a check adds up what the ledger shows. Run on testnet and once on mainnet, with Nirium Audit Trail.
 
 This is a demo by the Nirium team with a made-up invoice and throwaway keys. It is our own test, not usage.
 
@@ -21,6 +21,7 @@ npm test                   # no network
 npm run check              # checks the invoice below, from IPFS and Horizon
 npm run demo               # your own: new testnet accounts, funded by Friendbot
 npm run demo -- 60 40      # any number of parts
+npm run check -- --mainnet # checks the mainnet run below
 ```
 
 ## Evidence (testnet, 20 Dec 2026, our own keys)
@@ -36,6 +37,17 @@ npm run demo -- 60 40      # any number of parts
 $ npm run check
 Invoice F-142: total 100.00, paid 100.00, pending 0.00 XLM
 ```
+
+Mainnet moves real XLM. `demo --mainnet 0.004 0.0035 0.0025` needs `SELLER_SECRET` and `BUYER_SECRET` in the environment and creates no accounts.
+
+## Evidence (mainnet, 20 Dec 2026, our own accounts, 0.01 XLM: a self-test, not usage)
+
+| Record | Open it | Pending after it |
+|---|---|---|
+| Invoice F-142, 0.01 XLM | [`QmZn36Bo…UTTU`](https://nirium.xyz/verify?cid=QmZn36Bo99JnzfRGcuTtSbVbcE1WTj7egDdLWtM75eUTTU) | 0.01 |
+| Part 1, 0.004 XLM ([tx](https://stellar.expert/explorer/public/tx/27746a731fd567ff19aa0aba846d2ecdb34920cbb138b1807494b03ac072204f)) | [`QmSSQTH2…AT3u`](https://nirium.xyz/verify?cid=QmSSQTH2oimA7obFqQNyuzSireATDDdbXRtiAQ2dBDAT3u) | 0.006 |
+| Part 2, 0.0035 XLM ([tx](https://stellar.expert/explorer/public/tx/34fa24a447c3f6f9a822a3a58927bca38d9f2b4b5dd9a4763b0163b8091c4980)) | [`QmSbzdYo…1Vm7`](https://nirium.xyz/verify?cid=QmSbzdYoGkffQWbquWe1dn5RYhY9HWcP4gbBPLAcou1Vm7) | 0.0025 |
+| Part 3, 0.0025 XLM ([tx](https://stellar.expert/explorer/public/tx/1c70ff206533d4fc88e25b3662b85d5a5d3a27651fbd8c7ab050bc497541db1a)) | [`QmSXJrZZ…vKWP`](https://nirium.xyz/verify?cid=QmSXJrZZ2yDsKEk1R7ZNPZmQsX4StQ5A9xTjvHWt5UvKWP) | 0 |
 
 ## What it proves, and what it doesn't
 
