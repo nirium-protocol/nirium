@@ -1,8 +1,10 @@
 name: pq-receipt-check attested build
 
-# Rebuilds the pq-receipt-check wasm with the Stellar Registry release workflow and
-# checks it is the contract already on mainnet. On pull requests and by default it is a
-# dry run: it builds and uploads the wasm as an artifact, nothing is released or signed.
+# Rebuilds pq-receipt-check with the Stellar Registry release workflow. The registry adds
+# three meta entries (source_repo, binver, name), so this wasm is 117 bytes larger than the
+# contract deployed on 7 Dec (sha-256 a16a6225...4e51) and has a different hash: the code is
+# the same, but the deployed contract cannot carry the label. On pull requests and by default
+# it is a dry run: it builds and uploads the wasm as an artifact, nothing is released or signed.
 # Run it by hand with dry_run off to publish the release, its build provenance
 # attestation and the hash for stellar.expert contract validation.
 
@@ -36,18 +38,3 @@ jobs:
       dry_run: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run }}
     secrets:
       release_token: ${{ secrets.GITHUB_TOKEN }}
-
-  check-hash:
-    needs: build
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: wasm
-      - name: Same sha-256 as the deployed contract
-        run: |
-          expected=a16a622521e7bd75963a29f22e0004567bf74603fabd802b849a4bc86c884e51
-          file=$(find wasm -name '*.wasm' | head -1)
-          echo "built: $(sha256sum "$file")"
-          echo "$expected  $file" | sha256sum -c -
