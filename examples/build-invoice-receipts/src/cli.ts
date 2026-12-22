@@ -24,13 +24,16 @@ function issuerKey(): Keypair {
 }
 
 function newKey(): void {
-    const current = existsSync(ENV) ? /^ISSUER_SECRET=(S[A-Z2-7]{55})\s*$/m.exec(readFileSync(ENV, 'utf8')) : null;
+    const existing = existsSync(ENV) ? readFileSync(ENV, 'utf8') : '';
+    const current = /^ISSUER_SECRET=(S[A-Z2-7]{55})\s*$/m.exec(existing);
     if (current) {
         console.log(`.env already has a key; keeping it.\n  public ${Keypair.fromSecret(current[1]!).publicKey()}`);
         return;
     }
     const key = Keypair.random();
-    appendFileSync(ENV, `ISSUER_SECRET=${key.secret()}\n`, { mode: 0o600 });
+    // Without this, a file that does not end in a newline would glue the key onto its last line.
+    const separator = existing && !existing.endsWith('\n') ? '\n' : '';
+    appendFileSync(ENV, `${separator}ISSUER_SECRET=${key.secret()}\n`, { mode: 0o600 });
     chmodSync(ENV, 0o600);
     console.log(`New testnet key saved in .env (mode 600).\n  public ${key.publicKey()}`);
 }

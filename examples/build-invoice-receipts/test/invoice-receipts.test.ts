@@ -1,4 +1,9 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { Keypair } from '@stellar/stellar-sdk';
 import { escapePdfText, parseInvoice, renderInvoicePdf, type Invoice } from '../src/pdf.js';
@@ -133,6 +138,35 @@ test('when the transaction fails, the row stays with txHash null and issuing aga
     assert.equal(state.anchors, 1);
     assert.equal(state.txs, 2);
     assert.deepEqual(row, { invoiceNumber: 'INV-2026-001', cid: 'QmAnchor1', sha256: RECEIPT_SHA, txHash: TX });
+});
+
+// new-key makes no network call, so it runs as a real command in a scratch folder.
+const newKey = (cwd: string) => spawnSync(process.execPath, ['--import', import.meta.resolve('tsx'), fileURLToPath(new URL('../src/cli.ts', import.meta.url)), 'new-key'], { cwd, encoding: 'utf8' });
+
+test('new-key appends to a file without a final newline, keeps other lines, prints only the public key and never overwrites', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'invoice-key-'));
+    try {
+        const env = join(dir, '.env');
+        writeFileSync(env, 'FOO=bar\nBAR=baz', { mode: 0o644 });
+        const first = newKey(dir);
+        assert.equal(first.status, 0, first.stderr);
+        assert.equal(first.stderr, '');
+        assert.doesNotMatch(first.stdout, /S[A-Z2-7]{55}/);
+        const lines = readFileSync(env, 'utf8').split('\n');
+        assert.deepEqual(lines.slice(0, 2), ['FOO=bar', 'BAR=baz']);
+        const secret = /^ISSUER_SECRET=(S[A-Z2-7]{55})$/.exec(lines[2] ?? '')?.[1];
+        assert.ok(secret, 'ISSUER_SECRET is on its own line');
+        assert.ok(first.stdout.includes(Keypair.fromSecret(secret).publicKey()));
+        assert.equal(statSync(env).mode & 0o777, 0o600);
+
+        const before = readFileSync(env, 'utf8');
+        const second = newKey(dir);
+        assert.equal(second.status, 0, second.stderr);
+        assert.match(second.stdout, /already has a key; keeping it/);
+        assert.equal(readFileSync(env, 'utf8'), before);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
 });
 
 test('resuming refuses an invoice that changed since it was anchored', async () => {
