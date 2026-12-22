@@ -271,7 +271,7 @@ Fill two values in the generated `.env`:
 | Variable | Where it comes from |
 |---|---|
 | `STELLAR_PAY_TO` | the Stellar account that receives payments (`G...`) |
-| `X402_FACILITATOR_API_KEY` | free at [channels.openzeppelin.com/gen](https://channels.openzeppelin.com/gen) |
+| `X402_FACILITATOR_API_KEY` | free, one per network: [testnet](https://channels.openzeppelin.com/testnet/gen) (what the template uses) or [mainnet](https://channels.openzeppelin.com/gen) |
 
 The API key is not optional. The facilitator rejects unauthenticated servers
 on testnet as well as mainnet, so without it your routes never get as far as
@@ -281,12 +281,12 @@ offering a 402.
 npm run dev
 ```
 
-Everything under `/premium` now bills before it answers. A caller without
+`GET /premium/report` now charges before it answers. A caller without
 payment gets a 402 carrying the terms; one that pays gets the data, and the
 transfer settles on Stellar before your handler returns. No subscription, no
 card, no invoice, no human in the middle.
 
-The generated server is about ten lines, because `x402Serve()` from the
+The generated server is one short file, because `x402Serve()` from the
 [`nirium`](https://www.npmjs.com/package/nirium) SDK carries the facilitator
 client, the scheme registration and the route shape.
 
