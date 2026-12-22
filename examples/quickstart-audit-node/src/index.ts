@@ -1,36 +1,31 @@
-import { createHash } from "crypto";
-import { readFileSync } from "fs";
 import { Keypair } from "@stellar/stellar-sdk";
 import { config } from "dotenv";
+import { DEFAULT_NODE, anchorFile, niriumAnchorer } from "./anchor.js";
 
 config();
 
-const FILE_PATH = "sample.txt";
-
 async function main() {
-  const secretKey = process.env.STELLAR_SECRET_KEY;
-  if (!secretKey) {
-    throw new Error("STELLAR_SECRET_KEY required in .env");
-  }
+  const secret = process.env.STELLAR_SECRET_KEY;
+  if (!secret) throw new Error("STELLAR_SECRET_KEY is required (see .env.example)");
 
-  const keypair = Keypair.fromSecret(secretKey);
-  
-  // 1. Hash the file
-  const fileContent = readFileSync(FILE_PATH);
-  const hash = createHash("sha256").update(fileContent).digest("hex");
-  
-  console.log(`File hash: ${hash}`);
-  console.log(`Signer: ${keypair.publicKey()}`);
-  
-  // 2. Mock anchor (actual SDK integration would go here)
-  const mockCID = `bafy${hash.slice(0, 50)}`;
-  console.log(`Anchored with CID: ${mockCID}`);
-  
-  // 3. Verify
-  const verifyHash = createHash("sha256").update(fileContent).digest("hex");
-  const verified = hash === verifyHash;
-  
-  console.log(`Verification: ${verified ? "PASSED" : "FAILED"}`);
+  const file = process.argv[2] ?? "sample.txt";
+  const signer = Keypair.fromSecret(secret);
+  const anchorer = niriumAnchorer(
+    process.env.NIRIUM_API_URL ?? DEFAULT_NODE,
+    process.env.NIRIUM_API_KEY ?? "",
+  );
+
+  const receipt = await anchorFile(file, signer, anchorer);
+
+  console.log(`File:      ${file}`);
+  console.log(`SHA-256:   ${receipt.hash}`);
+  console.log(`Signer:    ${signer.publicKey()}`);
+  console.log(`CID:       ${receipt.cid}`);
+  console.log(`Anchored:  ${receipt.anchoredAt}`);
+  console.log(`\nVerify it:\n  npm run verify -- ${receipt.cid} ${file}`);
 }
 
-main().catch(console.error);
+main().catch((err) => {
+  console.error(err instanceof Error ? err.message : err);
+  process.exit(1);
+});
