@@ -47,7 +47,7 @@ nirium/
 ├── packages/mcp/           → MCP server (npm: nirium-mcp)
 ├── packages/cli/           → CLI (npm: nirium-cli)
 ├── actions/verify-audit-cid/ → GitHub Action that verifies an Audit Trail CID in CI
-├── skills/                 → Agent skill (nirium-agentic-payments)
+├── skills/                 → Agent skills (receipts, post-quantum receipts, x402 payments)
 ├── community/              → Contributor programs (Niriumtober badges)
 ├── docs/                   → Quickstarts and guides
 └── examples/               → 24 runnable integrations (TypeScript, Python, Go, Rust, Unity, policy hooks)
