@@ -1,6 +1,6 @@
 # A signed receipt for every invoice issued
 
-An invoice is a PDF that leaves your hands. Later, someone may show a copy with a different amount, or swear they never got that version. This example makes every issued invoice tamper-evident: when the invoice is issued, the issuer anchors a **signed receipt with the SHA-256 of the PDF, the invoice number and the issue date**, and records that receipt's hash on the Stellar ledger with a `manageData` transaction. Change one byte of the PDF and the check fails.
+An invoice is a PDF that leaves your hands. Later, someone may show a copy with a different amount. This example makes every issued invoice tamper-evident: when the invoice is issued, the issuer anchors a **signed receipt with the SHA-256 of the PDF, the invoice number and the issue date**, and records that receipt's hash on the Stellar ledger with a `manageData` transaction. Change one byte of the PDF and the check fails.
 
 ## How it works
 
