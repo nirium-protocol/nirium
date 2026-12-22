@@ -1,0 +1,34 @@
+{
+  "id": "p03-attempt-without-resource",
+  "kind": "payment",
+  "expect": "invalid",
+  "description": "A payment that does not name its paid URL has no attempt.",
+  "doc": {
+    "version": "1.1.0",
+    "node": "audit-external",
+    "content_sha256": "51094388293e5ef1ee5de0be5852fae2ac745eb191863892e993b5595108c49b",
+    "record": {
+      "ext": "nirium-receipt-extensions-v1",
+      "payment": {
+        "amount": "100000",
+        "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "attempt": "a72988831b1a0c6d901c35358dc96a9a5ee60f7d1ae5c47eeca9dabaf4ac9c42",
+        "from": "GBFCUT7NWBEXIXIAZHRGBWZLDQ3B7MUCYCGMBKRZV3V6YL6GV3JS7HMO",
+        "network": "stellar:testnet",
+        "nonce": "6241874893041874211",
+        "to": "GA4NF5JJQNYKT5SBDZO5HIVQDKPRU6MKF2MOVLPM4RLEGDK2OET54NYC",
+        "tx": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+      },
+      "purpose": {
+        "ref": "order-42"
+      }
+    },
+    "agent": {
+      "key": "GBFCUT7NWBEXIXIAZHRGBWZLDQ3B7MUCYCGMBKRZV3V6YL6GV3JS7HMO",
+      "alg": "ed25519",
+      "statement": "nirium-audit-v1:51094388293e5ef1ee5de0be5852fae2ac745eb191863892e993b5595108c49b",
+      "signature": "PFmQjWK/cxHoQfmYtiK+BwssL8ZXWMBucSL5p7rP3ciiMOpFjjGD8VF/AKymCCiRXYA3klAylbkBEbOpZ7sFDw=="
+    },
+    "network": "stellar:testnet"
+  }
+}

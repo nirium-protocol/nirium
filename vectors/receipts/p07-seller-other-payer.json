@@ -1,0 +1,45 @@
+{
+  "id": "p07-seller-other-payer",
+  "kind": "payment",
+  "expect": "invalid",
+  "description": "The digest matches, but the seller's receipt names another payer.",
+  "inputs": {
+    "sellerReceipt": {
+      "format": "jws",
+      "signature": "eyJhbGciOiJFZERTQSIsImtpZCI6ImRpZDp3ZWI6c2VsbGVyLmV4YW1wbGUja2V5LTEifQ.eyJ2ZXJzaW9uIjoxLCJuZXR3b3JrIjoic3RlbGxhcjp0ZXN0bmV0IiwicmVzb3VyY2VVcmwiOiJodHRwczovL3NlbGxlci5leGFtcGxlL3YxL3JlcG9ydCIsInBheWVyIjoiR0I3WjdITktZNVVWVkRNWUpXTkk0MlVWR0JJM1ZQWFA2WFBMV041WVFVN1dVTjRaVVJNV0FJWkMiLCJpc3N1ZWRBdCI6MTc2NTg0MzIwMCwidHJhbnNhY3Rpb24iOiI1ZTVlNWU1ZTVlNWU1ZTVlNWU1ZTVlNWU1ZTVlNWU1ZTVlNWU1ZTVlNWU1ZTVlNWU1ZTVlNWU1ZTVlNWU1ZTVlIn0.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    }
+  },
+  "doc": {
+    "version": "1.1.0",
+    "node": "audit-external",
+    "content_sha256": "268d5a54da030eebf29e940e4f7227a16ec5501f69284551f796050057e60813",
+    "record": {
+      "ext": "nirium-receipt-extensions-v1",
+      "payment": {
+        "amount": "100000",
+        "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "attempt": "a72988831b1a0c6d901c35358dc96a9a5ee60f7d1ae5c47eeca9dabaf4ac9c42",
+        "from": "GBFCUT7NWBEXIXIAZHRGBWZLDQ3B7MUCYCGMBKRZV3V6YL6GV3JS7HMO",
+        "network": "stellar:testnet",
+        "nonce": "6241874893041874211",
+        "resource": "https://seller.example/v1/report",
+        "to": "GA4NF5JJQNYKT5SBDZO5HIVQDKPRU6MKF2MOVLPM4RLEGDK2OET54NYC",
+        "tx": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e"
+      },
+      "purpose": {
+        "ref": "order-42"
+      },
+      "seller": {
+        "format": "jws",
+        "sha256": "721e63ef63345bc57af20496403ec943be11aa5993479647718866741a6becb3"
+      }
+    },
+    "agent": {
+      "key": "GBFCUT7NWBEXIXIAZHRGBWZLDQ3B7MUCYCGMBKRZV3V6YL6GV3JS7HMO",
+      "alg": "ed25519",
+      "statement": "nirium-audit-v1:268d5a54da030eebf29e940e4f7227a16ec5501f69284551f796050057e60813",
+      "signature": "OIJ6klvMlu2BmG6VR9ihVdKA59gECLHqwVS5cQVaVaFgYAHrz8J+p400cAmZqxcwGzNNWG+Y5EIGyejKQ+wQCA=="
+    },
+    "network": "stellar:testnet"
+  }
+}

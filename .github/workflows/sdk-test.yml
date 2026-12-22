@@ -8,12 +8,14 @@ on:
   pull_request:
     paths:
       - packages/sdk/**
+      - vectors/**
       - .github/workflows/sdk-test.yml
   push:
     branches:
       - main
     paths:
       - packages/sdk/**
+      - vectors/**
       - .github/workflows/sdk-test.yml
 jobs:
   test:

@@ -1,0 +1,42 @@
+{
+  "id": "d07-mismatch-without-evidence",
+  "kind": "decision",
+  "expect": "invalid",
+  "description": "PAYTO_MISMATCH needs decision.evidence.",
+  "doc": {
+    "version": "1.1.0",
+    "node": "audit-external",
+    "content_sha256": "a4b270208d1730d866934bb41383a6b8edc02b205300992b8973821ed3957e77",
+    "record": {
+      "decision": {
+        "code": "PAYTO_MISMATCH",
+        "outcome": "DENY",
+        "policyVersion": "rules-v1"
+      },
+      "ext": "nirium-receipt-extensions-v1",
+      "intent": {
+        "amount": "100000",
+        "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "attempt": "a72988831b1a0c6d901c35358dc96a9a5ee60f7d1ae5c47eeca9dabaf4ac9c42",
+        "contextHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "from": "GBFCUT7NWBEXIXIAZHRGBWZLDQ3B7MUCYCGMBKRZV3V6YL6GV3JS7HMO",
+        "method": "GET",
+        "network": "stellar:testnet",
+        "nonce": "6241874893041874211",
+        "payloadHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "resource": "https://seller.example/v1/report",
+        "to": "GA4NF5JJQNYKT5SBDZO5HIVQDKPRU6MKF2MOVLPM4RLEGDK2OET54NYC"
+      },
+      "purpose": {
+        "ref": "order-42"
+      }
+    },
+    "agent": {
+      "key": "GBFCUT7NWBEXIXIAZHRGBWZLDQ3B7MUCYCGMBKRZV3V6YL6GV3JS7HMO",
+      "alg": "ed25519",
+      "statement": "nirium-audit-v1:a4b270208d1730d866934bb41383a6b8edc02b205300992b8973821ed3957e77",
+      "signature": "yFxnFyuZ/eFhhj+0CO+ITE8MlwKOqDOz1qBhGlcW/aP8Hs+gCVXfSzD2F/VA0L2+T1btWZ/AUfFh4zR5yGHJCQ=="
+    },
+    "network": "stellar:testnet"
+  }
+}

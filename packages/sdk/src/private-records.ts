@@ -51,28 +51,35 @@ export interface SealOptions {
 }
 
 const HEX64 = /^[0-9a-f]{64}$/;
+const LONE_SURROGATE = /\p{Cs}/u;
 
 /**
  * Deterministic JSON: object keys sorted, no whitespace. Refuses values JSON cannot
- * carry exactly (undefined, functions, bigint, NaN, Infinity), so the same record
- * always gives the same bytes.
+ * carry exactly (undefined, functions, bigint, NaN, Infinity, lone surrogates, objects
+ * that are not plain, like a Date), so the same record always gives the same bytes.
+ * The output is RFC 8785 (JCS), tested against its published vectors (vectors/jcs).
  */
 export function canonicalJson(value: unknown): string {
     if (value === null) return 'null';
     switch (typeof value) {
         case 'string':
+            if (LONE_SURROGATE.test(value)) throw new Error('canonicalJson: string has a lone surrogate');
+            return JSON.stringify(value);
         case 'boolean':
             return JSON.stringify(value);
         case 'number':
             if (!Number.isFinite(value)) throw new Error('canonicalJson: numbers must be finite');
             return JSON.stringify(value);
         case 'object': {
-            if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+            // Array.from, not map: map skips holes and would write `[,1]`.
+            if (Array.isArray(value)) return `[${Array.from(value, (v) => canonicalJson(v)).join(',')}]`;
+            const proto = Object.getPrototypeOf(value);
+            if (proto !== null && Object.getPrototypeOf(proto) !== null) throw new Error('canonicalJson: only plain objects and arrays');
             const obj = value as Record<string, unknown>;
             const keys = Object.keys(obj).sort();
             return `{${keys.map((k) => {
                 if (obj[k] === undefined) throw new Error(`canonicalJson: "${k}" is undefined`);
-                return `${JSON.stringify(k)}:${canonicalJson(obj[k])}`;
+                return `${canonicalJson(k)}:${canonicalJson(obj[k])}`;
             }).join(',')}}`;
         }
         default:

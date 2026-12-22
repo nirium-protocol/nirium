@@ -4,12 +4,14 @@ on:
   pull_request:
     paths:
       - actions/verify-audit-cid/**
+      - vectors/**
       - .github/workflows/test-verify-audit-cid.yml
   push:
     branches:
       - main
     paths:
       - actions/verify-audit-cid/**
+      - vectors/**
       - .github/workflows/test-verify-audit-cid.yml
 
 jobs:

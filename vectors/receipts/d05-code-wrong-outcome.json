@@ -1,0 +1,43 @@
+{
+  "id": "d05-code-wrong-outcome",
+  "kind": "decision",
+  "expect": "invalid",
+  "description": "NEEDS_APPROVAL goes only with WAIT.",
+  "doc": {
+    "version": "1.1.0",
+    "node": "audit-external",
+    "content_sha256": "cf6b4e949e4be0e8814b32cc22813e40126b052ca80682e95703cc019a13019f",
+    "record": {
+      "decision": {
+        "code": "NEEDS_APPROVAL",
+        "outcome": "DENY",
+        "policyVersion": "rules-v1",
+        "reason": "amount 100000 above limit 50000"
+      },
+      "ext": "nirium-receipt-extensions-v1",
+      "intent": {
+        "amount": "100000",
+        "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "attempt": "a72988831b1a0c6d901c35358dc96a9a5ee60f7d1ae5c47eeca9dabaf4ac9c42",
+        "contextHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "from": "GBFCUT7NWBEXIXIAZHRGBWZLDQ3B7MUCYCGMBKRZV3V6YL6GV3JS7HMO",
+        "method": "GET",
+        "network": "stellar:testnet",
+        "nonce": "6241874893041874211",
+        "payloadHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "resource": "https://seller.example/v1/report",
+        "to": "GA4NF5JJQNYKT5SBDZO5HIVQDKPRU6MKF2MOVLPM4RLEGDK2OET54NYC"
+      },
+      "purpose": {
+        "ref": "order-42"
+      }
+    },
+    "agent": {
+      "key": "GBFCUT7NWBEXIXIAZHRGBWZLDQ3B7MUCYCGMBKRZV3V6YL6GV3JS7HMO",
+      "alg": "ed25519",
+      "statement": "nirium-audit-v1:cf6b4e949e4be0e8814b32cc22813e40126b052ca80682e95703cc019a13019f",
+      "signature": "KS09K4qRnrtIfM8wbUXks1a+g5MviIYxTjkgmkWCfmJalZJvIA3u19Di6HagAHKL05BQS+t3xnJktwQEnRsiAw=="
+    },
+    "network": "stellar:testnet"
+  }
+}

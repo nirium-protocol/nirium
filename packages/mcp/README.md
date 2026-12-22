@@ -50,6 +50,7 @@ No install needed - run directly with `npx`, or add to your MCP client config. A
 
 **Paid via MPP - requires a funded `STELLAR_SECRET_KEY`**
 - `get_mpp_market` - $0.05 USDC - same as `get_premium_market`, MPP-settled
+
 Since 0.9.0 the tools for closed node routes are gone: `start_loop`, `execute_demo`, `get_premium_signals`, `execute_paid_strategy` and `get_mpp_signals`. Older versions still list them and they answer `410` without charging.
 
 - Known issue since 0.6.13 (still open in this version): the MPP tools go through `@stellar/mpp` 0.7.1, which does not support `@stellar/stellar-sdk` 17 yet, so they are expected to fail. Use `nirium-mcp@0.6.12` for MPP until a fixed `@stellar/mpp` is published. The x402 tools are not affected.

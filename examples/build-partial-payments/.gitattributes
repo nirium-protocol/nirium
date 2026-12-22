@@ -1,0 +1,2 @@
+# Hashed or compared byte for byte: same line endings on every system.
+records/* text eol=lf

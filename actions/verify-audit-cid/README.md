@@ -63,6 +63,7 @@ verification even for a perfectly healthy CID.
 | `pq_registration` | When `pq_signature` is `valid`: `before-anchor`, `after-anchor`, `not-first`, `not-found` or `unknown`. Empty otherwise. |
 | `pq_registered_at` | Ledger time of the account's first post-quantum key registration, when found. |
 | `pq_registration_tx` | Transaction hash of that registration, when found. |
+| `extensions` | `valid`, `invalid` or `absent`: the [receipt extensions v1](../../docs/receipt-extensions-v1.md) of the record. `invalid` fails the document |
 | `error` | Error detail when fetch or verification fails. |
 
 ## Verification model

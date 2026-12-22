@@ -238,6 +238,7 @@ is exactly what was pinned; any reformatting changes the CID.
 
 ## Next Steps
 
+- Records with `ext: "nirium-receipt-extensions-v1"` carry an attempt id, refusal codes and digests that `nirium verify` also checks: [receipt-extensions-v1.md](receipt-extensions-v1.md)
 - Automate verification in CI with the [verify-audit-cid GitHub Action](../actions/verify-audit-cid)
 - See [`actions/verify-audit-cid/src/verify.ts`](../actions/verify-audit-cid/src/verify.ts) for the reference implementation
 - Use `anchorAuditRecord()` in the SDK to create your own audit anchors: [`packages/sdk/README.md`](../packages/sdk/README.md)

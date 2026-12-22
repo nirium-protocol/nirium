@@ -1,0 +1,25 @@
+{
+  "id": "p17-free-form-record",
+  "kind": "payment",
+  "expect": "valid",
+  "description": "A record without `ext` is free-form: its own `seller` and `response` fields mean what its author says, and are not checked.",
+  "doc": {
+    "version": "1.1.0",
+    "node": "audit-external",
+    "content_sha256": "dd144779f1b5fa746d8f7f324fccecf6610be9dd19b4e362693c2bbbad43e3f9",
+    "record": {
+      "seller": "Acme",
+      "response": 200,
+      "payment": {
+        "attempt": 2
+      }
+    },
+    "agent": {
+      "key": "GBFCUT7NWBEXIXIAZHRGBWZLDQ3B7MUCYCGMBKRZV3V6YL6GV3JS7HMO",
+      "alg": "ed25519",
+      "statement": "nirium-audit-v1:dd144779f1b5fa746d8f7f324fccecf6610be9dd19b4e362693c2bbbad43e3f9",
+      "signature": "FkeuHKMe30cjXRmAMvM8uhFiy6IsfS03UZml9DxH0nJdipJYT5osmvkfUz268damYsA9mUxTGfnZ76NpLF/DDg=="
+    },
+    "network": "stellar:testnet"
+  }
+}

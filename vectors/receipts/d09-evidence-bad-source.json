@@ -1,0 +1,48 @@
+{
+  "id": "d09-evidence-bad-source",
+  "kind": "decision",
+  "expect": "invalid",
+  "description": "evidence.source is dns or site.",
+  "doc": {
+    "version": "1.1.0",
+    "node": "audit-external",
+    "content_sha256": "fab222f1804527f8597a2b015246257f21a03cae4d7b5c2ca9971467c0f26262",
+    "record": {
+      "decision": {
+        "code": "PAYTO_MISMATCH",
+        "evidence": {
+          "check": "x402payto1",
+          "fetchedAt": "2026-12-16T18:00:00.000Z",
+          "host": "seller.example",
+          "source": "cache"
+        },
+        "outcome": "DENY",
+        "policyVersion": "rules-v1"
+      },
+      "ext": "nirium-receipt-extensions-v1",
+      "intent": {
+        "amount": "100000",
+        "asset": "CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA",
+        "attempt": "a72988831b1a0c6d901c35358dc96a9a5ee60f7d1ae5c47eeca9dabaf4ac9c42",
+        "contextHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "from": "GBFCUT7NWBEXIXIAZHRGBWZLDQ3B7MUCYCGMBKRZV3V6YL6GV3JS7HMO",
+        "method": "GET",
+        "network": "stellar:testnet",
+        "nonce": "6241874893041874211",
+        "payloadHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "resource": "https://seller.example/v1/report",
+        "to": "GA4NF5JJQNYKT5SBDZO5HIVQDKPRU6MKF2MOVLPM4RLEGDK2OET54NYC"
+      },
+      "purpose": {
+        "ref": "order-42"
+      }
+    },
+    "agent": {
+      "key": "GBFCUT7NWBEXIXIAZHRGBWZLDQ3B7MUCYCGMBKRZV3V6YL6GV3JS7HMO",
+      "alg": "ed25519",
+      "statement": "nirium-audit-v1:fab222f1804527f8597a2b015246257f21a03cae4d7b5c2ca9971467c0f26262",
+      "signature": "70XTjS+JXdKyLmj1n4wv1vxVQNl2ODvIArwsm49u3dnLO2d4qhfpbRuiyFfQRcBY3Xa9zm5u3rBb3NP6xenyDA=="
+    },
+    "network": "stellar:testnet"
+  }
+}
