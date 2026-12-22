@@ -392,9 +392,8 @@ reportCommand
         await executeReportExportCommand(type, options);
     });
 
-// Un servidor que COBRA, no uno que escucha. Es el camino corto de
-// "instalé algo" a "me pagaron": levantas esto, le pegas con un cliente
-// x402 y el pago se liquida on-chain antes de que salga la respuesta.
+// A server that charges: start it, call it with any x402 client, and the USDC
+// settles on Stellar before the response leaves.
 function scaffoldX402(dir, name) {
     const pkgJson = {
         name,
@@ -403,7 +402,7 @@ function scaffoldX402(dir, name) {
         type: 'module',
         scripts: { dev: 'tsx watch src/server.ts', build: 'tsc' },
         dependencies: {
-            nirium: '^0.19.0',
+            nirium: '^0.25.1',
             express: '^5.1.0',
             '@x402/express': '^2.17.0',
             '@x402/core': '^2.17.0',
@@ -423,32 +422,48 @@ import { x402Serve } from 'nirium';
 import 'dotenv/config';
 
 const app = express();
+const port = Number(process.env.PORT || 3000);
 
-// Todo lo que va debajo de /premium cobra antes de responder.
-// El pago se liquida on-chain: si no pagaron, tu handler nunca corre.
+// Behind a proxy that ends TLS (Fly, Railway, Render, nginx), this makes the 402 say https.
+app.set('trust proxy', 1);
+
+// Only needed if a browser will pay: without these headers it cannot read the 402 or send the payment.
+app.use((req, res, next) => {
+  res.set({
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type, PAYMENT-SIGNATURE',
+    'Access-Control-Expose-Headers': 'PAYMENT-REQUIRED, PAYMENT-RESPONSE',
+  });
+  if (req.method === 'OPTIONS') return void res.sendStatus(204);
+  next();
+});
+
+// Everything listed in \`routes\` charges before it answers. No payment, and your handler never runs.
 app.use('/premium', x402Serve({
-  payTo: process.env.STELLAR_PAY_TO!,            // tu cuenta G...
+  payTo: process.env.STELLAR_PAY_TO!,            // your G... account
   facilitatorApiKey: process.env.X402_FACILITATOR_API_KEY!,
   network: (process.env.STELLAR_NETWORK === 'mainnet' ? 'stellar:pubnet' : 'stellar:testnet'),
   routes: {
-    'GET /signals': '$0.02',
+    'GET /report': { price: '$0.02', description: 'Example report' },
   },
 }));
 
-app.get('/premium/signals', (_req, res) => {
-  res.json({ signals: [{ pair: 'USDC/CETES', edge: '0.42%' }] });
+// Replace this with what you sell.
+app.get('/premium/report', (_req, res) => {
+  res.json({ title: 'Example report', rows: [{ item: 'A', count: 3 }, { item: 'B', count: 5 }] });
 });
 
-app.listen(3000, () => console.log('💸 cobrando en http://localhost:3000/premium/signals'));
+app.listen(port, () => console.log(\`Charging at http://localhost:\${port}/premium/report\`));
 `.trimStart());
 
     fs.writeFileSync(path.join(dir, '.env'),
         'STELLAR_PAY_TO=\n'
-        + '# Llave GRATIS y POR RED — una de mainnet da 401 contra testnet:\n'
+        + '# Free, and one per network. A mainnet key returns 401 on testnet:\n'
         + '#   testnet  https://channels.openzeppelin.com/testnet/gen\n'
         + '#   mainnet  https://channels.openzeppelin.com/gen\n'
         + 'X402_FACILITATOR_API_KEY=\n'
         + 'STELLAR_NETWORK=testnet\n');
+    fs.writeFileSync(path.join(dir, '.gitignore'), 'node_modules\ndist\n.env\n');
 
     fs.writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({
         compilerOptions: {
@@ -469,7 +484,7 @@ function scaffoldTS(dir, name) {
             "build": "tsc"
         },
         dependencies: {
-            "nirium": "^0.19.0",
+            "nirium": "^0.25.1",
             "tsx": "^4.19.0",
             "typescript": "^5.7.0",
             "dotenv": "^16.4.5"
