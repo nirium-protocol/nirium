@@ -53,7 +53,7 @@ signer. Registering is a transaction, so that account must exist and pay the fee
 npx nirium-cli@latest pq keygen      # once: creates the key, never prints the seed
 npx nirium-cli@latest pq register --network stellar:testnet --key-env AGENT_SECRET   # once
 npx nirium-cli@latest anchor --file invoice.json --sign --key-env AGENT_SECRET --pq
-npx nirium-cli@latest verify <cid> --require-pq --evidence invoice.json
+npx nirium-cli@latest verify <cid> --require-pq --horizon https://horizon-testnet.stellar.org --evidence invoice.json
 ```
 
 `pq keygen` stores the seed in `~/.niriumrc.json` (mode 600). Have the user back up that
@@ -65,6 +65,11 @@ A receipt that passes shows both lines:
 ✔ PQ SIGNATURE: VALID (ML-DSA-65, NIST FIPS 204, same statement)
 ✔ PQ KEY:      REGISTERED by G... on <date>, before the anchor (tx ...)
 ```
+
+**Always pass `--horizon` for the network you expect.** Without it, `verify` looks up the key on the
+network named in the receipt, and that field is not signed. A forger who breaks ed25519 could
+register a key on testnet and label the receipt testnet. For mainnet:
+`--horizon https://horizon.stellar.org`.
 
 **Mainnet:** ask the user first. Register with `--network stellar:pubnet --yes-mainnet`
 and anchor with `--url https://nirium-agent-mainnet.fly.dev`. The entry locks one base
@@ -135,6 +140,7 @@ It has no storage, admin or upgrade path, and no external audit. Mainnet:
 | "registered a different post-quantum key first" | Another key was registered on that account before | Sign with the first key |
 | "No post-quantum signature (pq) in this receipt" | It was anchored without `--pq` | Anchor a new receipt. An existing one cannot be changed |
 | The node rejects `pq` | It needs an ed25519 signature next to it | Add `--sign`, or `signer` in code |
+| `NOT REGISTERED` with a valid signature | The key is not registered on the network `--horizon` points to | Check that it is the network you expect. If it is, do not accept the receipt |
 | `checkPqKeyRegistration` throws | The history is too long to read, or Horizon failed | Treat it as unknown, never as valid |
 
 ## What to tell the user
@@ -143,6 +149,6 @@ It has no storage, admin or upgrade path, and no external audit. Mainnet:
   account is quantum-safe.
 - The first-key rule relies on reading the account's full history from Horizon.
 - Published runs are Nirium self-tests. Try one:
-  `npx nirium-cli@latest verify QmS3gaAiADPXit864n38qy2sBQpW1NmSuARxQvg6X4jEtf --require-pq`
+  `npx nirium-cli@latest verify QmS3gaAiADPXit864n38qy2sBQpW1NmSuARxQvg6X4jEtf --require-pq --horizon https://horizon.stellar.org`
 
 More: [how it works](https://nirium.xyz/blog/post-quantum-receipts-stellar).
