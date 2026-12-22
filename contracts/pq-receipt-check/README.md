@@ -47,7 +47,7 @@ Cost of one check (tx `dac60c9b…`): fee charged 14,150 stroops, declared instr
 3,426,538. Testnet resets wipe contracts and accounts; the hashes above are a record of the run,
 not something to call later.
 
-Not deployed on mainnet.
+Also deployed on mainnet as `CCQQ2G3Q4SAJ5QSC3Z754HGGGQ72F6T5T27IILN3VES3WTATN2HRTFVX`, with the same wasm (see "Rebuild the deployed wasm").
 
 ## Build and test
 
