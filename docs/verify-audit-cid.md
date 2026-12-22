@@ -162,7 +162,7 @@ npm install -g nirium-cli
 nirium verify QmSSZdtt3dQ8BqUm62zrKQ85E4BUHYiVfvDgZmHfJsqU1U --json
 ```
 
-**Output** (`nirium-cli` 3.2.4, `attempts` trimmed):
+**Output** (`nirium-cli` 4.3.1, run on 21 Dec 2026, `attempts` trimmed):
 
 ```json
 {
@@ -174,12 +174,20 @@ nirium verify QmSSZdtt3dQ8BqUm62zrKQ85E4BUHYiVfvDgZmHfJsqU1U --json
   "hashStatus": "match",
   "expectedHash": "ab44f8883af819f7496f2cef29eaea0651f6d97af78aa8088fd8ef4dc4b753c9",
   "computedHash": "ab44f8883af819f7496f2cef29eaea0651f6d97af78aa8088fd8ef4dc4b753c9",
+  "providedHash": "",
   "signatureStatus": "valid",
   "signatureScheme": "ed25519",
   "signerKey": "GD5AFNPTKVZPNWZWKLOULOE7BN4E7ZC73WV5YMBCULYQXWFCGDESUNOZ",
   "statement": "nirium-audit-v1:ab44f8883af819f7496f2cef29eaea0651f6d97af78aa8088fd8ef4dc4b753c9",
   "declaredStatement": "nirium-audit-v1:ab44f8883af819f7496f2cef29eaea0651f6d97af78aa8088fd8ef4dc4b753c9",
   "agentId": "arcusx-dispute-resolver",
+  "pqStatus": "absent",
+  "extensions": {
+    "present": false,
+    "ok": true,
+    "checks": []
+  },
+  "cidMatch": true,
   "gateway": "https://nirium.myfilebase.com"
 }
 ```

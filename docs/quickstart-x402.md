@@ -120,7 +120,7 @@ npx tsx charge-agent.ts
 | --- | --- | --- | --- |
 | `/api/v1/premium/market` | GET | 0.05 USDC | Testnet and mainnet |
 
-Prices read from each endpoint's live `402` challenge on 22 Nov 2026. `/premium/signals` and `/premium/execute` were closed on 1 Dec 2026 and answer `410` without charging.
+Prices read from each endpoint's live `402` challenge on 21 Dec 2026 (testnet and mainnet both ask 0.05 USDC). `/premium/signals` and `/premium/execute` were archived on 30 Nov 2026 and answer `410` without charging.
 
 ## Python / LangChain
 
