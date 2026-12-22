@@ -2,6 +2,10 @@
 
 All notable changes to the `nirium` package are documented here.
 
+## Unreleased
+
+- New, opt-in: `withExpectedAssetCheck(policy, expected)` refuses a payment, before signing, in an asset contract or network that is not on your list. DENY, with a reason that starts with `asset.unexpected` (code `ASSET_NOT_ALLOWED`) or `network.unexpected`. The default list is USDC on testnet and on mainnet; pass `[USDC_TESTNET]` or `[USDC_PUBNET]` to keep an agent on one network. `findUnexpectedAsset({ network, asset }, expected)` is the check on its own.
+
 ## 0.25.1 - 2026-12-16
 
 README only, no code change: documents what 0.25.0 added and was missing from the README (refusal codes, `checkReceiptExtensions`, `x402AttemptId`, payout proofs with `withPayToProof` and `checkPayToProof`), lists the receipt, private-record and post-quantum functions in API Coverage, says the MPP known issue applies from 0.20.0 on (not only 0.20.0 and 0.21.0), and moves a paragraph of the policy conformance section back to its place.

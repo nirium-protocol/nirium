@@ -12,6 +12,7 @@ from .client import (  # type: ignore
     X402PolicyContext,
     X402PolicyDecision,
 )
+from .expected_asset import USDC_PUBNET, USDC_TESTNET, find_unexpected_asset, with_expected_asset_check
 from .receipts import receipt_cid
 from .audit import audit_content_sha256, attest_audit_record
 from .pq import (
@@ -39,6 +40,10 @@ __all__ = [
     "X402PolicyError",
     "X402PolicyContext",
     "X402PolicyDecision",
+    "USDC_PUBNET",
+    "USDC_TESTNET",
+    "find_unexpected_asset",
+    "with_expected_asset_check",
     "receipt_cid",
     "audit_content_sha256",
     "attest_audit_record",
