@@ -17,6 +17,9 @@ The same receipts and pre-sign policy also run on other chains, each in its own 
 
 **Reviewing Nirium?** [`docs/FOR-REVIEWERS.md`](docs/FOR-REVIEWERS.md) is a ten-minute path through things you can check yourself. Every piece of evidence, with its network and date, is in [`EVIDENCE.md`](EVIDENCE.md). Verify any receipt with no account at [nirium.xyz/verify](https://nirium.xyz/verify), and see live usage, each row labeled with its source, at [nirium.xyz/stats](https://nirium.xyz/stats).
 
+> **What a receipt proves**
+> A receipt proves the record has not changed since it was anchored and which key declared it. It does not prove the content is true. The time shown (`anchoredAt`) is the anchoring node's clock, not a ledger timestamp. A receipt is tamper-evident, not tamper-proof or immutable: anyone can check whether the data still matches its CID, but nothing prevents someone from changing a local copy.
+
 Design questions and limits, including what a receipt does and doesn't prove: [`docs/DESIGN-FAQ.md`](docs/DESIGN-FAQ.md).
 
 ## How a payment works

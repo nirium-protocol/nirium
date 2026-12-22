@@ -7,6 +7,9 @@ Verifiable receipts and agentic payments (x402) for **Nirium Protocol** on Stell
 
 **Status:** x402 and Audit Trail run on Stellar mainnet; MPP Charge does not work in this version; Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026. Every claim, with its network, date and transaction hash: [EVIDENCE.md](https://github.com/nirium-protocol/nirium/blob/main/EVIDENCE.md).
 
+> **What a receipt proves**
+> A receipt proves the record has not changed since it was anchored and which key declared it. It does not prove the content is true. The time shown (`anchoredAt`) is the anchoring node's clock, not a ledger timestamp. A receipt is tamper-evident, not tamper-proof or immutable: anyone can check whether the data still matches its CID, but nothing prevents someone from changing a local copy.
+
 ## Install
 
 ```bash
