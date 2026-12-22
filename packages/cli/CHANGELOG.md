@@ -2,6 +2,10 @@
 
 All notable changes to the `nirium-cli` package are documented here.
 
+## 4.3.2 - 2026-12-22
+
+`nirium create x402` and `nirium create bot` install the current `nirium` (`^0.25.1`; they were pinned to `^0.19.0`, which does not reach later versions). The x402 template now sends the CORS headers a browser needs to pay, says `https` in the 402 behind a proxy, reads `PORT`, ignores `.env` in git, and is in English. Its example route is `/premium/report`. Projects you already created do not change: run `npm install nirium@latest` in them.
+
 ## 4.3.1 - 2026-12-16
 
 README only, no code change: documents the receipt extensions check of 4.3.0 in `nirium verify` and its `--seller-receipt` and `--response-body` options.
