@@ -87,10 +87,11 @@ a dedicated Filebase gateway and falls back to Pinata, ipfs.io and dweb.link.
 What would stop is new anchoring through our API.
 
 One limit: a document stays on IPFS only while someone pins it. Today we pin
-every receipt on Pinata. A second copy on Filebase is built and deployed, but
-it is not active: Filebase's pinning API needs a paid plan, and that account
-is still on the free one (checked 21 Nov 2026). `GET /api/audit/info` reports
-which copies are live.
+every receipt on Pinata and send a second copy to Filebase. On 21 Nov 2026 that
+second copy was not yet active, because Filebase's pinning API needs a paid plan
+and the account was on the free one. On 21 Dec 2026, `GET /api/audit/info` on the
+mainnet node showed the Filebase copy active, with the last copy accepted that
+day. The same endpoint always reports which copies are live.
 
 So keep your own copy. The anchor response includes the exact `document` that
 was pinned; `nirium anchor --save receipt.json` writes it for you. The CID is

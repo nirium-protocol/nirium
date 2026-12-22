@@ -69,17 +69,19 @@ The /verify page recomputes the CID and the hash in your browser from the
 gateway bytes, but checks the signature on our server; the CLI checks
 everything on your machine. An outside reviewer, [holistis](https://github.com/holistis),
 checked two receipts with their own code and no Nirium tools on 19 Nov 2026,
-and their 21 test cases now run in our CI (details in EVIDENCE, section 1).
+and their 21 test cases now run in our CI (details in EVIDENCE, section 3).
 
 ## 3. Payments that settle
 
 - **Mainnet:** the x402 payment account,
   [`GCLBBPON…ZWKBHP`](https://stellar.expert/explorer/public/account/GCLBBPON256CV7ATEHM5B54BOKNC7GX53MBINJ42MHVXGDMMZ3ZWKBHP),
-  has 40 settled payments. The last one, on 24 Nov 2026, is our own test of
-  `nirium` 0.20.0. The three before it settled on 18 Nov 2026, in a
-  mainnet test of the pre-sign policy hook by AgentLedger, whose founder works
-  with Nirium part-time. None of them came from an external payer; they are
-  our own and our integrators' tests.
+  has 43 settled payments (counted on Horizon on 21 Dec 2026; the last one is
+  from 9 Dec 2026). The last three, on 9 Dec 2026, are our own self-tests from a
+  contract account whose only key is ML-DSA-65. Before them, the last of the
+  first 40 was on 24 Nov 2026, our own test of `nirium` 0.20.0, and three on
+  18 Nov 2026 were a mainnet test of the pre-sign policy hook by AgentLedger,
+  whose founder works with Nirium part-time. None of them came from an external
+  payer; they are our own and our integrators' tests.
 - **Testnet:** the server snippet on nirium.xyz, run as published with
   `nirium` 0.20.0 on 25 Nov 2026, settled 0.05 USDC between our own test accounts as
   [`0ab43362…6025e24`](https://stellar.expert/explorer/testnet/tx/0ab43362e90d5d123ade51ea906fa760c7d042dfd4d01c5ca8815aa6e6025e24),
@@ -185,4 +187,7 @@ Approvals between the two maintainers (@Eras256 and @M0nsxx) are often AI-assist
 (Horizon, GitHub's API, the running API itself, `nirium-cli verify`) before
 being written down - not copied from an internal doc or an earlier draft.
 Last verified: 22 Nov 2026 (sections 2 to 4 and the Stellar Wave
-counts in section 7 were updated on 25 Nov 2026).*
+counts in section 7 were updated on 25 Nov 2026). Re-checked on 21 Dec 2026:
+the payment count and dates in section 3, the node list in section 1 (`/api/nodes`),
+the Stellar Wave counts in section 7, and the links on this page. Not re-read
+line by line that day: sections 5 and 6 beyond their links.*
