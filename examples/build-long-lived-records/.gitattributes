@@ -1,0 +1,2 @@
+# Hashed record files: keep bytes identical across platforms.
+records/* text eol=lf
