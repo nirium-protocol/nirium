@@ -135,6 +135,7 @@ answer `410` without charging. Don't offer them to a user.
 
 ## Reference
 
+- Record what a payment was for, and verify it: the [`nirium-receipts`](https://github.com/nirium-protocol/nirium/blob/main/skills/nirium-receipts/SKILL.md) skill
 - SDK + CLI + MCP source, examples: [github.com/nirium-protocol/nirium](https://github.com/nirium-protocol/nirium)
 - CLI: [npmjs.com/package/nirium-cli](https://www.npmjs.com/package/nirium-cli)
 - MCP server: [npmjs.com/package/nirium-mcp](https://www.npmjs.com/package/nirium-mcp)
