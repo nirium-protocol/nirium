@@ -12,20 +12,24 @@
         "testnet-proof": "tsx scripts/testnet-proof.ts"
     },
     "dependencies": {
-        "@stellar/stellar-sdk": "^14.5.0",
-        "@x402/core": "^2.17.0",
-        "@x402/express": "^2.17.0",
-        "@x402/stellar": "^2.17.0",
+        "@stellar/stellar-sdk": "^17.5.0",
+        "@x402/core": "^2.35.0",
+        "@x402/express": "^2.35.0",
+        "@x402/stellar": "^2.35.0",
         "ajv": "^8.17.1",
         "ajv-formats": "^3.0.1",
         "dotenv": "^17.2.3",
         "express": "^4.19.2",
-        "nirium": "^0.19.3"
+        "nirium": "^0.25.1"
     },
     "devDependencies": {
         "@types/express": "^4.17.21",
         "@types/node": "^22.10.0",
         "tsx": "^4.21.0",
         "typescript": "^5.7.0"
+    },
+    "overrides": {
+        "axios": "^1.21.0",
+        "ws": "^8.23.0"
     }
 }

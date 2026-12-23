@@ -15,7 +15,8 @@ never bumped alongside the additions, so there is no newer tag to install -
 Since the issue's acceptance criteria are written against the GitHub
 source, this directory vendors exactly the files needed from it -
 copied **verbatim, unmodified** - rather than reimplementing RouteDock's
-signing/validation logic. Nothing under `src/` here has been edited.
+signing/validation logic. The only edits under `src/` are listed in "Patches on
+top of the verbatim copy" below.
 
 - **Source:** <https://github.com/winsznx/routedock>
 - **Commit:** `0fe7bb7f930eeae1fe059670e0f0db29201c644d`
@@ -54,8 +55,10 @@ at that point `src/manifest.ts` and `src/server.ts` only need their
 
 ## Patches on top of the verbatim copy
 
-Everything above is unmodified. `src/client/x402Client.ts` has one real,
-confirmed patch (search it for `PATCHED`):
+Everything above is unmodified except two files. `src/client/NulthVault.ts`
+wraps one `hash()` result in `Buffer.from(...)`, because `@stellar/stellar-sdk`
+17 returns a `Uint8Array` there (the bytes are the same). `src/client/x402Client.ts`
+has one real, confirmed patch (search it for `PATCHED`):
 
 RouteDock's `pay()` reads the 402 challenge from an `X-Payment-Requirements`
 header and the settlement receipt from `X-Payment-Response`. The real
