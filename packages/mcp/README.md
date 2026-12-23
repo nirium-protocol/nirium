@@ -105,7 +105,7 @@ Reading a vault is free. The exits need the key and only build an unsigned XDR o
 - The day's budget counts what was signed, which can be more than what settled. It resets at 00:00 UTC and is kept in `~/.nirium/`, one file per account and network, shared by every copy of this server on the same computer.
 - Nirium does not review sellers. A payment on the ledger cannot be reversed.
 
-The payment goes from your wallet to the seller. Nirium never receives the money or your key.
+This runs on your computer and signs with your key, which never leaves it. The payment goes from your wallet to the seller you call, and no Nirium server is in between. Nirium receives money only when the seller is Nirium, as in the live check below, and takes no fee on any other payment. With receipts on, the receipt is sent to the node in `AGENT_API_URL` after the fact.
 
 Live check, 22 Dec 2026, testnet: with limits of 0.05 USDC per payment and per day, one payment settled ([`d32a020f…5645`](https://stellar.expert/explorer/testnet/tx/d32a020f5f974e3c0d3906575d2f1af802526b5efacef70836cf439ff84f5645), [receipt](https://nirium.xyz/verify?cid=QmXvinw3TjoBEQMgqPAahLyUrAyQjnr7bXEqGN1ZwMZw3J)) and, after a restart, the next one was refused for the daily limit ([receipt](https://nirium.xyz/verify?cid=QmNm7m499yQVk5uo1avJ5tDEEio5J1d93wBmy326gLDfwV)). A Nirium self-test, not third-party use.
 
