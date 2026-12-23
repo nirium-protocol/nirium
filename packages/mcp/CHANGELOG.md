@@ -2,6 +2,11 @@
 
 All notable changes to the `nirium-mcp` package are documented here.
 
+## 0.11.1 - Unreleased
+
+- `zod` 3 to 4, clears [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) (memory use when validating very long lists). No tool of this server takes a list, so it was not exposed through them. Same 11 tools, names and arguments.
+- Still reported by `npm audit`: `mppx` 0.6 (GHSA-vc9j-9wph-qghj, GHSA-727h-3vm5-qwq6), for servers on Tempo that pay network fees for their clients. This server does not do that. The fixed 0.8.2 is outside the range `@stellar/mpp` 0.7.1 accepts.
+
 ## 0.11.0 - 2026-12-23
 
 - New `pay_x402_url`: pays any x402 seller on Stellar (`exact`, USDC), not only Nirium's route. Off until the person who runs the server sets `NIRIUM_PAY_MAX_PER_PAYMENT` and `NIRIUM_PAY_MAX_PER_DAY`. No tool can change them. On mainnet `NIRIUM_PAY_ALLOWED_HOSTS` is required too.
