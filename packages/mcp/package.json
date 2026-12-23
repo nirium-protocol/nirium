@@ -1,6 +1,6 @@
 {
   "name": "nirium-mcp",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "MCP server that lets an AI assistant (Claude, Cursor, VS Code Copilot) use Nirium on Stellar: receipts anyone can verify, Reporting summaries, and payments to any x402 seller in USDC within limits you set. MPP tools are experimental.",
   "mcpName": "io.github.nirium-protocol/nirium-mcp",
   "main": "dist/index.js",

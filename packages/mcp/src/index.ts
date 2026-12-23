@@ -403,7 +403,7 @@ export function createNiriumMcpServer(options: NiriumMcpOptions = {}): McpServer
         + 'Anchor hashes rather than raw personal data — nobody can guarantee that something is deleted from IPFS. Free during open beta.',
         {
             hash: z.string().optional().describe('sha-256 hex (64 chars), optionally prefixed "sha-256:"'),
-            record: z.record(z.string(), z.unknown()).optional().describe('Small JSON object to anchor verbatim (max 8KB). Put the context of the payment or action here, not in txHash or tag'),
+            record: z.looseObject({}).optional().describe('Small JSON object to anchor verbatim (max 8KB). Put the context of the payment or action here, not in txHash or tag'),
             txHash: z.string().optional().describe('Related Stellar transaction hash, if any. Node metadata: not covered by the signature'),
             network: z.string().optional().describe('Network label to store with the anchor, e.g. mainnet'),
             tag: z.string().optional().describe('Free-form label to group anchors. Node metadata: not covered by the signature'),
