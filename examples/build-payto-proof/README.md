@@ -75,7 +75,25 @@ Host: `2f41c189cdce03.app.lhr.life` (localhost.run)
 | Paid `/report` | [`QmSSs9MLxXN3qfiTrgLLpXs6zpiPPDTBKzzhyPG69NsMDN`](https://nirium.xyz/verify?cid=QmSSs9MLxXN3qfiTrgLLpXs6zpiPPDTBKzzhyPG69NsMDN) | [`91ae87dd…440a6afc`](https://stellar.expert/explorer/testnet/tx/91ae87ddff6ab2922490cb0aa41e9dacc75e8fd87236e3630511b828440a6afc) |
 | Refused `/report-swapped` | [`QmXjMi3TiRkZBanRiTFHVnGKMESvtus6hu9dj4nMUztm7m`](https://nirium.xyz/verify?cid=QmXjMi3TiRkZBanRiTFHVnGKMESvtus6hu9dj4nMUztm7m) | none: nothing was signed |
 
-Payment transaction: `91ae87ddff6ab2922490cb0aa41e9dacc75e8fd87236e3630511b828440a6afc`. Horizon reports it successful, moving 0.0100000 USDC from the buyer to the seller. After both runs the decoy holds 0 USDC and the buyer's USDC went down once. Both receipts carry the tag `wave12-payto-proof`. The same data is in [`records/evidence.json`](records/evidence.json).
+Payment transaction: `91ae87ddff6ab2922490cb0aa41e9dacc75e8fd87236e3630511b828440a6afc`. Horizon reports it successful, moving 0.0100000 USDC from the buyer to the seller. After these two runs the decoy holds 0 USDC and the buyer's USDC went down once. Both receipts carry the tag `wave12-payto-proof`. The same data is in [`records/evidence.json`](records/evidence.json).
+
+### Demo recording run
+
+The demo video in the pull request is a second run on the same accounts, behind a new localhost.run host (`104d8048b089bd.app.lhr.life`).
+
+| Outcome | Receipt CID | Transaction |
+|---|---|---|
+| Paid `/report` | [`QmZrofiRLSPJ9hBobLW1LUDWJKRcJ3xa8yVByxH8ADTqMc`](https://nirium.xyz/verify?cid=QmZrofiRLSPJ9hBobLW1LUDWJKRcJ3xa8yVByxH8ADTqMc) | [`02e51494…c6fb1653`](https://stellar.expert/explorer/testnet/tx/02e51494b0959beb65dc7845b0148bcf7d826b136247aa67469c9b4ec6fb1653) |
+| Refused `/report-swapped` | [`QmQccZjNGNDPnS8DtrwSYdMdAQ5sZQqdedEWRfiU7hXTqN`](https://nirium.xyz/verify?cid=QmQccZjNGNDPnS8DtrwSYdMdAQ5sZQqdedEWRfiU7hXTqN) | none: nothing was signed |
+
+### Setup transactions
+
+| Signed by | What | Transaction |
+|---|---|---|
+| Seller | USDC trustline | [`f8a1261b…14152edf`](https://stellar.expert/explorer/testnet/tx/f8a1261bfed3c809f8555be15e642a46c12a03991e6939d3a7089c2314152edf) |
+| Buyer | USDC trustline | [`9735a796…e01462b9`](https://stellar.expert/explorer/testnet/tx/9735a7969030a224554aa38d164b2c7f78ba071592cb81bd03101aece01462b9) |
+| Buyer | 20 XLM sold for USDC | [`1c6e25c4…d19d4b23`](https://stellar.expert/explorer/testnet/tx/1c6e25c488b3dd3254d92904852bff80d938393415241757d8bc2163d19d4b23) |
+| Decoy | USDC trustline | [`5f4e779a…23879460`](https://stellar.expert/explorer/testnet/tx/5f4e779a1f2b2b64859aef370dda493230a40952e5d16957969fd70123879460) |
 
 ### Output
 
