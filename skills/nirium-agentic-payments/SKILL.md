@@ -4,11 +4,11 @@ description: >-
   Charge for an API per request on Stellar with x402, and pay for other
   x402 APIs with a spending limit. Scaffold a seller with nirium-cli,
   price each route with x402Serve() on your own server, check it with
-  nirium doctor, and pay it from the terminal, from TypeScript or from an
-  MCP client. Use when the user wants to sell an API, a dataset or a tool
-  per call in USDC on Stellar, needs an app or an AI agent to pay an x402
-  endpoint with a hard cap, gets an error from an x402 seller or buyer, or
-  asks for Nirium's MCP server. Starts on testnet.
+  nirium doctor, and pay it from the terminal or from TypeScript. Use when
+  the user wants to sell an API, a dataset or a tool per call in USDC on
+  Stellar, needs an app or an AI agent to pay an x402 endpoint with a hard
+  cap, gets an error from an x402 seller or buyer, or asks for Nirium's MCP
+  server. Starts on testnet.
 license: Apache-2.0
 metadata:
   homepage: https://nirium.xyz
@@ -148,7 +148,7 @@ For rules beyond a fixed limit (who can be paid, a daily budget, a human approva
 [docs](https://github.com/nirium-protocol/nirium/tree/main/packages/sdk#pre-sign-policy-hook-experimental),
 [example with a daily budget](https://github.com/nirium-protocol/nirium/tree/main/examples/x402-policy-daily-budget).
 
-## Use it from an MCP client
+## Nirium's MCP server
 
 ```json
 {
