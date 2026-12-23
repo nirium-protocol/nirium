@@ -77,9 +77,17 @@ company's name in the record and sign it: the signature is valid and the record
 is still false. `agent.id` is only a label. The signature doesn't cover it and
 nobody checks it.
 
-Nirium doesn't tell you who a key belongs to. If that matters, get the key from
-the issuer through a channel you already trust, such as their own site, and
-compare it with the one on the receipt.
+If it matters whose key it is, open the receipt on
+[nirium.xyz/verify](https://nirium.xyz/verify) and type the company's website.
+The page looks for the key in that site's `stellar.toml`
+([SEP-1](https://github.com/stellar/stellar-protocol/blob/master/ecosystem/sep-0001.md)).
+You type the site because a forger would put their own in the receipt. A match
+means the site claims the key, not that the record is true, so make sure it's
+the company's real site.
+
+If the company doesn't publish its keys, ask for the key through a channel you
+already trust and compare it with the one on the receipt. The CLI doesn't do
+this lookup.
 
 ## What if a receipt was wrong?
 
