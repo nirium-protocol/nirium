@@ -1,0 +1,18 @@
+{
+  "network": "stellar:testnet",
+  "issuer": "GCJOM2TPINJ6HTTSVXG5X7M3CTXFGVZSP6PKTU52TAZICPFGAN3AR3QT",
+  "receipts": [
+    {
+      "invoiceNumber": "INV-2026-001",
+      "cid": "QmWxxVhQ2Lq9e5isYkk2Zbt15vdTASTb4m83XyVnk1YfBi",
+      "sha256": "12021dba7371425b470b307a4600aeca85fc36a86a190d206360203b851f362c",
+      "txHash": "986b03d107326cf83c6ff039a2e5f03c843e2596e2ede1ab5d1bc65869e54db8"
+    },
+    {
+      "invoiceNumber": "INV-2026-002",
+      "cid": "QmPqukcSrVQZysDAk2uP7mYLxtcSE9iLrGXbLLLeGaXmgZ",
+      "sha256": "2ba60430c5274b6df7ede5779d43871a2f9cbb6698212b08bded6ed7f1940a99",
+      "txHash": "e0b2d577ee164cb185d7ae763ae6642ea42fa6940c5aebadadb1f3d5cba07d8a"
+    }
+  ]
+}
