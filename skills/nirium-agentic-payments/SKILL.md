@@ -4,11 +4,11 @@ description: >-
   Charge for an API per request on Stellar with x402, and pay for other
   x402 APIs with a spending limit. Scaffold a seller with nirium-cli,
   price each route with x402Serve() on your own server, check it with
-  nirium doctor, and pay it from the terminal or from TypeScript. Use when
-  the user wants to sell an API, a dataset or a tool per call in USDC on
-  Stellar, needs an app or an AI agent to pay an x402 endpoint with a hard
-  cap, gets an error from an x402 seller or buyer, or asks for Nirium's MCP
-  server. Starts on testnet.
+  nirium doctor, and pay it from the terminal, from TypeScript or from an
+  MCP client. Use when the user wants to sell an API, a dataset or a tool
+  per call in USDC on Stellar, needs an app or an AI agent to pay an x402
+  endpoint with a hard cap, gets an error from an x402 seller or buyer, or
+  asks for Nirium's MCP server. Starts on testnet.
 license: Apache-2.0
 metadata:
   homepage: https://nirium.xyz
@@ -170,9 +170,17 @@ For rules beyond a fixed limit (who can be paid, a daily budget, a human approva
 | `get_reporting_summary` | x402 receipts and anchors for a period | Nothing |
 | `anchor_audit_record` | Anchors a hash or a small record, and can sign it | A key only to sign |
 | `get_premium_market` | A paid request, to try x402 for real | $0.05 in USDC and `STELLAR_SECRET_KEY` |
+| `check_x402_price` | Asks any x402 seller for its price, without paying | Nothing |
+| `pay_x402_url` | Pays any x402 seller and returns the answer | `STELLAR_SECRET_KEY` and the limits below |
 
-This server pays Nirium's own route. To pay any other API use `nirium pay` or
-`x402Fetch()`. `get_mpp_market` (MPP) is experimental and can fail: use x402.
+`check_x402_price` and `pay_x402_url` came in 0.11.0. Paying other sellers is off until the
+user adds both limits, in USDC, to `env`: `NIRIUM_PAY_MAX_PER_PAYMENT` and
+`NIRIUM_PAY_MAX_PER_DAY`. On mainnet `NIRIUM_PAY_ALLOWED_HOSTS` is required too. Ask the user
+for these values, never choose or raise them yourself. If a payment is refused, tell the
+user. If the result is `paid: "unknown"`, check the account before paying again.
+[Details and what the limits do not cover](https://github.com/nirium-protocol/nirium/tree/main/packages/mcp#paying-any-x402-seller).
+
+`get_mpp_market` (MPP) is experimental and can fail: use x402.
 `anchor_audit_record` publishes to IPFS, so never pass it personal data.
 
 ## When something fails

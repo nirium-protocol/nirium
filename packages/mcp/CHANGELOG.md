@@ -2,7 +2,7 @@
 
 All notable changes to the `nirium-mcp` package are documented here.
 
-## 0.11.0 - Unreleased
+## 0.11.0 - 2026-12-23
 
 - New `pay_x402_url`: pays any x402 seller on Stellar (`exact`, USDC), not only Nirium's route. Off until the person who runs the server sets `NIRIUM_PAY_MAX_PER_PAYMENT` and `NIRIUM_PAY_MAX_PER_DAY`. No tool can change them. On mainnet `NIRIUM_PAY_ALLOWED_HOSTS` is required too.
 - New `check_x402_price`: asks a seller for the price without paying, and says whether the limits allow it.
