@@ -2,6 +2,10 @@
 
 All notable changes to the `nirium-cli` package are documented here.
 
+## 4.3.3 - Unreleased
+
+Dependency updates only, no new commands. The CLI now installs the current `nirium` (`^0.25.1`; it was `^0.20.0`, which does not reach later versions), `@noble/post-quantum` 0.8, `@stellar/stellar-sdk` 17.5, `axios` 1.21 or later and `@x402/express` 2.34. Post-quantum signatures made with earlier versions still verify, and the reverse.
+
 ## 4.3.2 - 2026-12-22
 
 `nirium create x402` and `nirium create bot` install the current `nirium` (`^0.25.1`; they were pinned to `^0.19.0`, which does not reach later versions). The x402 template now sends the CORS headers a browser needs to pay, says `https` in the 402 behind a proxy, reads `PORT`, ignores `.env` in git, and is in English. Its example route is `/premium/report`. Projects you already created do not change: run `npm install nirium@latest` in them.
