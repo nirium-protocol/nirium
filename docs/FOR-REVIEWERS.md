@@ -175,7 +175,7 @@ omit it - caught 2026-09-28 re-verifying this page.
 
 ### Stellar Wave on Drips (from 18 Nov 2026)
 
-Since Wave 11 we also publish issues on [Stellar Wave](https://www.drips.network/wave): 81 so far, labeled [`Stellar Wave`](https://github.com/nirium-protocol/nirium/issues?q=label%3A%22Stellar+Wave%22). Contributors apply with a plan and we assign by merit. Only merged work counts: 25 PRs had merged when Wave 11 closed on 25 Nov 2026, each listed in EVIDENCE; 45 of the 70 issues then published were still open; on 22 Dec 2026, 51 of the 81 are open. A PR merged after that date is listed as post-Wave (for example #635, merged 22 Dec 2026). Same rule as GrantFox: contributors earn Wave points, so this is people building on the code, not product demand. The running list is in [EVIDENCE.md](../EVIDENCE.md), section 14, and on [nirium.xyz/stats](https://nirium.xyz/stats).
+Since Wave 11 we also publish issues on [Stellar Wave](https://www.drips.network/wave): 81 so far, labeled [`Stellar Wave`](https://github.com/nirium-protocol/nirium/issues?q=label%3A%22Stellar+Wave%22). Contributors apply with a plan and we assign by merit. Only merged work counts: 25 PRs had merged when Wave 11 closed on 25 Nov 2026, each listed in EVIDENCE; 45 of the 70 issues then published were still open; on 23 Dec 2026, 46 of the 81 are open. A PR merged after that date is listed separately: #635, merged 22 Dec 2026, and three in Wave 12, merged 23 Dec 2026 (#633, #664 and #665). Same rule as GrantFox: contributors earn Wave points, so this is people building on the code, not product demand. The running list is in [EVIDENCE.md](../EVIDENCE.md), section 14, and on [nirium.xyz/stats](https://nirium.xyz/stats).
 
 ## 8. How we review each other's pull requests
 
