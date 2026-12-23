@@ -35,7 +35,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.27.1",
-    "@noble/post-quantum": "^0.7.1",
+    "@noble/post-quantum": "^0.8.0",
     "@stellar/mpp": "^0.7.1",
     "@stellar/stellar-sdk": "^17.4.0",
     "@x402/core": "^2.32.0",
@@ -43,7 +43,7 @@
     "@x402/stellar": "^2.32.0",
     "mppx": "^0.6.31",
     "viem": "^2.57.16",
-    "zod": "^3.25.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^25.9.9",
