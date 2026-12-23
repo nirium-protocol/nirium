@@ -2,6 +2,12 @@
 
 All notable changes to the `nirium` (PyPI) package are documented here.
 
+## Unreleased
+
+- `audit_content_sha256()`, and so `attest_audit_record()` and `anchor_audit_record(signer=...)`, refuse an integer beyond 2^53 - 1 in a `record`. JavaScript rounds those, so the hash signed here was not the node's and the node answered 400. Pass them as strings.
+- Tests with no network check the Python hash and signature against the signed receipts the CLI and the TypeScript SDK test with (`packages/cli/test/fixtures/verify`, `vectors/receipts`) (#525).
+- README: the full signed flow (sign, anchor, verify), and what the signature proves and does not prove.
+
 ## 0.15.1 - 2026-12-16
 
 - README only, so the PyPI page shows the README updated in #620. No code change.
