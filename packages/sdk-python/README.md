@@ -2,7 +2,7 @@
 
 Verifiable receipts and agentic payments (x402) for **Nirium Protocol** on Stellar/Soroban - Python client.
 
-- **Audit Trail:** anchor a SHA-256 of any event to IPFS and get back a CID that anyone can re-check, optionally signed with your agent's own Stellar key so it also proves *who* declared it, and optionally with a post-quantum (ML-DSA-65) signature too. See [Audit Trail](#audit-trail).
+- **Audit Trail:** anchor a SHA-256 of any event to IPFS and get back a CID that anyone can re-check, optionally signed with your agent's own Stellar key so it also proves *which key* declared it, and optionally with a post-quantum (ML-DSA-65) signature too. See [Audit Trail](#audit-trail).
 - **x402 payments:** pay for x402 APIs with `init_x402()` / `x402_fetch()`, or from any LangChain agent with `NiriumX402Tool`.
 
 **Status:** x402 and Audit Trail run on Stellar mainnet; MPP Charge does not work in this version; Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026. Every claim, with its network, date and transaction hash: [EVIDENCE.md](https://github.com/nirium-protocol/nirium/blob/main/EVIDENCE.md).
@@ -56,9 +56,9 @@ print(anchor["cid"])
 
 Anchor a **hash** rather than the data itself: nobody can guarantee that something is deleted from IPFS (anyone with the CID may have kept a copy), so raw personal data could outlive any erasure request.
 
-### Signed receipts: prove who declared it
+### Signed receipts: prove which key declared it
 
-The CID proves the fact was not altered. Add `agent` and it also proves which key declared it: your agent signs `nirium-audit-v1:<sha256>` with its own Stellar key, locally. Only the signature and the public key are sent; an invalid signature is rejected with `400` and nothing is anchored.
+The CID proves the fact was not altered. Add `agent` and it also proves which key declared it, not who that key belongs to: your agent signs `nirium-audit-v1:<sha256>` with its own Stellar key, locally. Only the signature and the public key are sent; an invalid signature is rejected with `400` and nothing is anchored.
 
 ```python
 import base64, hashlib, os

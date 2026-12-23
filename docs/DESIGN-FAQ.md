@@ -67,8 +67,19 @@ guarantee that something is deleted from IPFS (anyone with the CID may have kept
 a copy), so raw personal data could outlive any erasure request.
 
 A receipt is an integrity seal: it shows the record hasn't changed since it
-was anchored and, if signed, who declared it. It does not prove the record is
-true, and it is not notarization or legal proof.
+was anchored and, if signed, which key declared it. It does not prove the
+record is true, and it is not notarization or legal proof.
+
+## Does a signature prove who signed?
+
+No. It proves which key signed. Anyone can create a key, write another
+company's name in the record and sign it: the signature is valid and the record
+is still false. `agent.id` is only a label. The signature doesn't cover it and
+nobody checks it.
+
+Nirium doesn't tell you who a key belongs to. If that matters, get the key from
+the issuer through a channel you already trust, such as their own site, and
+compare it with the one on the receipt.
 
 ## What if a receipt was wrong?
 
