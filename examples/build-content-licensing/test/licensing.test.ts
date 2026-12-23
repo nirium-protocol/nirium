@@ -21,7 +21,7 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 
-import { licenseAsset, readChallenge, readSettlementTx } from "../src/client.js";
+import { licenseAsset, payOnly, readChallenge, readSettlementTx } from "../src/client.js";
 import { createCreatorApp, issueLicenseForRequest, licensePath, payerFromPaymentHeader } from "../src/creator.js";
 import { CREATOR_A, CREATOR_B } from "../src/creators.js";
 import { canonicalize, issueLicense, licenseDigest, parseLicenseToken, verifyLicense } from "../src/license.js";
@@ -297,6 +297,22 @@ test("the client refuses to pay an account that is not the creator", async (t) =
     }),
     /Refusing to pay an account that is not the creator/,
   );
+});
+
+test("the pre-sign policy allows the creator and denies any other recipient", async () => {
+  const creator = Keypair.random().publicKey();
+  const policy = payOnly(creator);
+  // Only the fields the policy reads: the SDK decodes `to` from the bytes to be signed.
+  const context = (to: string) =>
+    ({ authorization: { to }, contextHash: "abc" }) as unknown as Parameters<typeof policy.evaluate>[0];
+  const opts = { signal: new AbortController().signal };
+
+  assert.deepEqual(await policy.evaluate(context(creator), opts), { decision: "ALLOW", contextHash: "abc" });
+
+  const denied = await policy.evaluate(context(OTHER.publicKey()), opts);
+  assert.equal(denied.decision, "DENY");
+  assert.equal(denied.code, "PAYTO_NOT_ALLOWED");
+  assert.match(denied.reason ?? "", /not the creator/);
 });
 
 test("the client accepts a token signed by the creator it paid, and reads the settlement", async (t) => {

@@ -7,7 +7,7 @@ import { pathToFileURL } from "node:url";
 import { Keypair, StrKey } from "@stellar/stellar-sdk";
 import { Agent } from "nirium";
 
-import { explorerTx, licenseAsset, readChallenge, type Challenge, type LicenseRun } from "./client.js";
+import { explorerTx, licenseAsset, payOnly, readChallenge, type Challenge, type LicenseRun } from "./client.js";
 import { createCreatorApp, licensePath } from "./creator.js";
 import { CREATORS, CREATOR_A, CREATOR_B, type CreatorListing } from "./creators.js";
 import { buyUsdcWithXlm, ensureUsdcTrustline, fundWithFriendbot, usdcBalance } from "./setup.js";
@@ -101,12 +101,17 @@ async function license(): Promise<void> {
     [CREATOR_A, needPublicKey("CREATOR_A_PUBLIC")],
     [CREATOR_B, needPublicKey("CREATOR_B_PUBLIC")],
   ];
-  const agent = new Agent({ apiKey: "unused-x402-only" });
-  agent.initX402({ secretKey: need("BUYER_SECRET"), network: "stellar:testnet", maxAmountPerPayment: "$0.10" });
   console.log(`buyer: ${buyer.publicKey()}`);
 
   let failed = false;
   for (const [listing, creatorPublicKey] of expected) {
+    const agent = new Agent({ apiKey: "unused-x402-only" });
+    agent.initX402({
+      secretKey: need("BUYER_SECRET"),
+      network: "stellar:testnet",
+      maxAmountPerPayment: "$0.10",
+      policy: payOnly(creatorPublicKey),
+    });
     const run = await licenseAsset({
       url: creatorUrl(listing),
       assetId: listing.asset.id,
