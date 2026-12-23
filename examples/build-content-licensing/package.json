@@ -1,0 +1,39 @@
+{
+  "name": "nirium-build-content-licensing-example",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Two creators sell per-call licenses for their own content over x402 on stellar:testnet, each paid straight to its own address.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "keys": "node --import tsx src/cli.ts keys",
+    "setup": "node --import tsx src/cli.ts setup",
+    "serve": "node --import tsx src/cli.ts serve",
+    "unpaid": "node --import tsx src/cli.ts unpaid",
+    "license": "node --import tsx src/cli.ts license",
+    "verify": "node --import tsx src/cli.ts verify",
+    "demo": "node --import tsx src/cli.ts demo"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^16.3.0",
+    "@x402/core": "^2.28.0",
+    "@x402/express": "^2.28.0",
+    "@x402/extensions": "^2.28.0",
+    "@x402/fetch": "^2.28.0",
+    "@x402/stellar": "^2.28.0",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "nirium": "^0.25.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.19.30",
+    "tsx": "^4.23.12",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "license": "Apache-2.0"
+}
