@@ -79,9 +79,9 @@ export function issueLicense(options: IssueLicenseOptions): LicenseToken {
     price: options.price,
     issuedAt: (options.issuedAt ?? new Date()).toISOString(),
   };
-  const signature = options.issuer
-    .sign(Buffer.from(canonicalize(unsigned), "utf8"))
-    .toString("base64");
+  const signature = Buffer.from(
+    options.issuer.sign(Buffer.from(canonicalize(unsigned), "utf8")),
+  ).toString("base64");
   return { ...unsigned, signature };
 }
 

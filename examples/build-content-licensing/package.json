@@ -16,12 +16,12 @@
     "demo": "node --import tsx src/cli.ts demo"
   },
   "dependencies": {
-    "@stellar/stellar-sdk": "^16.3.0",
-    "@x402/core": "^2.28.0",
-    "@x402/express": "^2.28.0",
-    "@x402/extensions": "^2.28.0",
-    "@x402/fetch": "^2.28.0",
-    "@x402/stellar": "^2.28.0",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "@x402/core": "^2.35.0",
+    "@x402/express": "^2.35.0",
+    "@x402/extensions": "^2.35.0",
+    "@x402/fetch": "^2.35.0",
+    "@x402/stellar": "^2.35.0",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "nirium": "^0.25.1"
@@ -35,5 +35,8 @@
   "engines": {
     "node": ">=22.12.0"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "overrides": {
+    "axios": "^1.21.0"
+  }
 }

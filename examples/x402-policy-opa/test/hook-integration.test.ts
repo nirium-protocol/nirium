@@ -95,7 +95,7 @@ async function pay(hook: X402PolicyHook, amount = '5000000') {
         signAuthEntry: async (preimageXdr: string) => {
             baseCalls++;
             const pre = xdr.HashIdPreimage.fromXDR(preimageXdr, 'base64');
-            return { signedAuthEntry: payer.sign(hash(pre.toXDR())).toString('base64'), signerAddress: payer.publicKey() };
+            return { signedAuthEntry: Buffer.from(payer.sign(hash(pre.toXDR()))).toString('base64'), signerAddress: payer.publicKey() };
         },
     };
     const gated = createPolicyGatedSigner(
