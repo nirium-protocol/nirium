@@ -1,3 +1,5 @@
+import type { X402PolicyHook } from "nirium";
+
 import {
   parseLicenseToken,
   verifyLicense,
@@ -89,20 +91,43 @@ export async function readChallenge(
   };
 }
 
+/**
+ * Pre-sign policy: signs a transfer to `creatorPublicKey` and nothing else.
+ *
+ * `licenseAsset` reads one 402 to show the price, but `x402Fetch` then gets its
+ * own 402, and a server could name another account in that second one. This check
+ * looks at the recipient inside the authorization that is about to be signed, so
+ * a swapped `payTo` stops here: nothing is signed and nothing is paid.
+ */
+export function payOnly(creatorPublicKey: string): X402PolicyHook {
+  return {
+    evaluate: async ({ authorization, contextHash }) =>
+      authorization.to === creatorPublicKey
+        ? { decision: "ALLOW", contextHash }
+        : {
+          decision: "DENY",
+          code: "PAYTO_NOT_ALLOWED",
+          reason: `payment goes to ${authorization.to}, not the creator ${creatorPublicKey}`,
+        },
+  };
+}
+
 export interface LicenseOptions {
   url: string;
   assetId: string;
-  /** The creator's public key: the only account this client will pay. */
+  /** The creator's public key: the first 402 must name it, and the token must be signed by it. */
   creatorPublicKey: string;
   /** The payer's public key; the license must be issued to it. */
   licensee: string;
+  /** Must refuse other recipients before signing: use an agent set up with `payOnly`. */
   paidFetch: PaidFetch;
   fetchImpl?: typeof fetch;
 }
 
 /**
- * Reads the challenge, refuses to pay anyone but the creator, pays, then checks
- * that the token is signed by the account that was actually paid.
+ * Reads the challenge, stops early if it does not name the creator, pays, then
+ * checks that the creator signed the token. This first check is only the early
+ * one: the guarantee that nobody else is paid is `payOnly`, inside `paidFetch`.
  */
 export async function licenseAsset(options: LicenseOptions): Promise<LicenseRun> {
   const challenge = await readChallenge(options.url, options.fetchImpl ?? fetch);

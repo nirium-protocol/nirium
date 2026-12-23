@@ -30,8 +30,11 @@ buyer ──same flow against creator-b, payTo B, 300000───▶ creator-b (
 - Each paid call returns one license token for one asset. An unpaid call gets
   `402` and no token.
 - The buyer refuses to pay any address other than the creator it means to
-  license from (`src/client.ts`), and checks the token it gets back is signed by
-  that creator and licensed to itself.
+  license from. The check runs in the `policy` of `initX402()` (`payOnly` in
+  `src/client.ts`), on the recipient inside the authorization about to be signed,
+  so a server that changes `payTo` between two `402` answers gets no signature.
+- The buyer also checks that the token it gets back is signed by that creator and
+  licensed to itself.
 
 ## Quick start
 
@@ -98,6 +101,9 @@ Every other transaction this run signed with those keys, for completeness:
 | [27fd28e7…d33d30b](https://stellar.expert/explorer/testnet/tx/27fd28e746b8f0d93fd8258672a42fdbe594a0242b8c1c28e8174cc6d33d30b0) | buyer | USDC trustline |
 | [d2d5e51a…2c294e10](https://stellar.expert/explorer/testnet/tx/d2d5e51a59a7ad3f513f7bfb00b53f205f914434624008f38ce83bba2c294e10) | buyer | buys 214.91 testnet USDC with 100 XLM on the testnet order book |
 
+That run was made before the check moved into the pre-sign policy on 2026-12-23; the
+payment path is otherwise the same.
+
 The PR links a screen recording of this run: setup, the `402` responses, both
 paid calls, and `npm run verify` reading the payments back from Horizon.
 
@@ -109,7 +115,7 @@ the signature. `verifyLicense` checks the signature first, then that the issuer
 is the creator that was paid, that the asset is the one asked for, and that the
 licensee is the buyer's own key. See `src/license.ts`.
 
-The issuer of the token is read from the payment, not from the request body: the
+The licensee of the token is read from the payment, not from the request body: the
 x402 client signs a Soroban authorisation with a placeholder transaction source
 (the facilitator pays the fee), so the payer is taken from that auth entry
 (`payerFromPaymentHeader` in `src/creator.ts`).
@@ -124,7 +130,7 @@ npm run typecheck
 The suite covers the license signature and tampering, the payer extraction from a
 real-shaped payment header, the `402` challenge from both creators (separate
 `payTo`, separate price, no token), the client refusing an address that is not
-the creator, and a token licensed to somebody else being reported rather than
+the creator, the pre-sign policy denying any other recipient, and a token licensed to somebody else being reported rather than
 accepted. The paid round trip itself is the testnet run above.
 
 ## Files
@@ -134,7 +140,7 @@ accepted. The paid round trip itself is the testnet run above.
 | `src/creators.ts` | the two creators, their assets and prices |
 | `src/creator.ts` | `x402Serve` app, route, and the paid handler that issues a license |
 | `src/license.ts` | token shape, signing, verification, canonical JSON |
-| `src/client.ts` | reads the challenge, refuses a wrong `payTo`, pays, verifies the token |
+| `src/client.ts` | reads the challenge, the pre-sign policy that refuses a wrong recipient, pays, verifies the token |
 | `src/setup.ts` | Friendbot, USDC trustline, XLM→USDC on the testnet order book |
 | `src/verify.ts` | Horizon effects: who paid each creator |
 | `src/cli.ts` | `keys`, `setup`, `serve`, `unpaid`, `license`, `verify`, `demo` |
