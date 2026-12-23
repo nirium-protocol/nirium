@@ -2,7 +2,7 @@
 
 All notable changes to the `nirium-cli` package are documented here.
 
-## 4.3.3 - Unreleased
+## 4.3.3 - 2026-12-23
 
 Dependency updates only, no new commands. The CLI now installs the current `nirium` (`^0.25.1`; it was `^0.20.0`, which does not reach later versions), `@noble/post-quantum` 0.8, `@stellar/stellar-sdk` 17.5, `axios` 1.21 or later and `@x402/express` 2.34. Post-quantum signatures made with earlier versions still verify, and the reverse.
 
