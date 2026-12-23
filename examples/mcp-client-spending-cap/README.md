@@ -39,6 +39,7 @@ This is `.mcp.json`, the project config Claude Code reads when you start it in t
 - **`NIRIUM_PAY_MAX_PER_PAYMENT` is the cap** this guide is about: 0.10 USDC. nirium-mcp pays nobody until `NIRIUM_PAY_MAX_PER_DAY` is set as well, here 0.50 USDC per UTC day.
 - **`NIRIUM_PAY_ALLOWED_HOSTS`** lists the only host that may be paid. nirium-mcp accepts plain `http` only for a loopback host listed by hand, and only on testnet. Anywhere else it needs `https`.
 - On Windows, `npx` worked as written with Claude Code 2.1.251. No `cmd /c` wrapper was needed.
+- Claude Code waits 30 s for an MCP server to start. The first `npx` download of nirium-mcp can take longer, and the server then shows as failed. Start Claude Code with `MCP_TIMEOUT=120000` in the environment, or run it a second time once npx has the package cached.
 - Claude Desktop was not used. This guide needs a client that reads the key from the environment, and Claude Code does.
 
 The model cannot change any of these values. If a price is over the cap, the tool answers with a refusal and the model is told not to work around it.
@@ -65,12 +66,13 @@ In terminal 2, put the buyer key in the environment without printing it, and sta
 ```bash
 # bash / zsh
 set -a; . ./.env; set +a; unset SELLER_SECRET_KEY FACILITATOR_API_KEY
-claude
+MCP_TIMEOUT=120000 claude
 ```
 
 ```powershell
 # PowerShell
 Get-Content .env | Where-Object { $_ -like 'STELLAR_SECRET_KEY=*' } | ForEach-Object { $env:STELLAR_SECRET_KEY = $_.Split('=', 2)[1] }
+$env:MCP_TIMEOUT = '120000'
 claude
 ```
 
@@ -132,9 +134,10 @@ Both accounts were made for this run with Friendbot. Neither key was given to us
 | [`c5e59898…0b0f2975`](https://stellar.expert/explorer/testnet/tx/c5e59898a586559c69974dd8e8083036c1fe9bfb6dfc87695707877a0b0f2975) | buyer | 10 test XLM swapped for test USDC on the testnet DEX |
 | [`9242d7a9…f35bcf50`](https://stellar.expert/explorer/testnet/tx/9242d7a967ee6e90fc691a5aae45060d2763f7a75b3810c0a4adf063f35bcf50) | buyer (payment authorization) | `npm run check`: 0.01 USDC to `/under-cap`, ledger 6398222 |
 | [`91b7c494…517ee082`](https://stellar.expert/explorer/testnet/tx/91b7c49486085bda7f293a7990c40f0e9504d52627b12772cde2908e517ee082) | buyer (payment authorization) | Claude Code: 0.01 USDC to `/under-cap`, ledger 6398233 |
+| [`046f566e…7bde4ef2`](https://stellar.expert/explorer/testnet/tx/046f566e72ec4562ab5332c36467649d2bdf7f3adf378deb805163087bde4ef2) | buyer (payment authorization) | Claude Code, the run in the demo video: 0.01 USDC to `/under-cap`, ledger 6399584 |
 | none | nobody | Claude Code and the check: `/over-cap` at 0.50 USDC, refused with `OVER_PAYMENT_LIMIT` |
 
-The two payments are USDC transfers from the buyer to the seller. The buyer's key signed the authorization of each transfer. The facilitator (OpenZeppelin Channels) built and submitted the transaction and paid its network fee from its own account, which is why Stellar Expert shows another source account for those two. After the run the seller held 0.02 USDC: the two payments of 0.01, and nothing from the 0.50 route. A refused payment leaves no transaction, so the absence is the evidence. These are our own test accounts, not usage.
+The payments are USDC transfers from the buyer to the seller. The buyer's key signed the authorization of each transfer. The facilitator (OpenZeppelin Channels) built and submitted the transaction and paid its network fee from its own account, which is why Stellar Expert shows another source account for them. After the three runs the seller held 0.03 USDC: the three payments of 0.01, and nothing from the 0.50 route. A refused payment leaves no transaction, so the absence is the evidence. These are our own test accounts, not usage.
 
 ## What this does not show
 
