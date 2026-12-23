@@ -57,6 +57,17 @@ def test_floats_are_refused_because_javascript_writes_some_differently():
         audit_content_sha256(record={"amount": 1.0})
 
 
+@pytest.mark.parametrize("n", [2**53, -(2**53), 12345678901234567890, 10**21])
+def test_integers_javascript_would_round_are_refused(n):
+    with pytest.raises(ValueError, match=r"record\.items\[0\]\.n holds the integer"):
+        audit_content_sha256(record={"items": [{"n": n}]})
+
+
+def test_the_largest_safe_integers_are_accepted():
+    # sha-256 of {"max":9007199254740991,"min":-9007199254740991}, from Node's JSON.stringify
+    assert audit_content_sha256(record={"max": 2**53 - 1, "min": -(2**53 - 1)}) == "63546eb60913dcb1cdd5118f7bf4885beed344af930c8a9d5f38fad243fd4819"
+
+
 # --- ed25519 attestation ------------------------------------------------------------------------
 
 def test_attest_audit_record_signs_the_statement_the_node_checks():

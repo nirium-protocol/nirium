@@ -76,13 +76,33 @@ anchor = await agent.anchor_audit_record(
 print(anchor["cid"], anchor["attestedBy"])
 ```
 
-Or let the SDK sign: `signer=kp` does the same and raises if the node does not confirm the key in `attestedBy`.
+Or let the SDK sign: `signer=kp` does the same and raises if the node does not confirm the key in `attestedBy`. The full flow, sign, anchor and verify:
 
 ```python
-anchor = await agent.anchor_audit_record(record={"order": "A-12", "amount": "0.05"}, signer=kp, signer_id="my-agent")
+import asyncio, os
+from nirium import Agent
+from stellar_sdk import Keypair
+
+async def main():
+    kp = Keypair.from_secret(os.environ["AGENT_SECRET"])   # signs here, never sent
+    agent = Agent(api_url="https://nirium-agent.fly.dev")   # testnet, no API key needed
+    anchor = await agent.anchor_audit_record(
+        record={"order": "A-12", "amount": "0.05"}, signer=kp, signer_id="my-agent",
+    )
+    print(anchor["cid"], anchor["attestedBy"])
+
+asyncio.run(main())
 ```
 
-Put amounts in a `record` as strings (`"0.05"`), not floats: the node hashes the record the way JavaScript writes it, and JavaScript writes some floats differently, so the SDK refuses them.
+```bash
+npx nirium-cli verify <cid> --require-signature --json   # "ok": true, "signatureStatus": "valid"
+```
+
+To sign in one place and anchor in another, `attest_audit_record(kp, record=...)` returns the `agent` block and `audit_content_sha256(record=...)` the hash it covers.
+
+The signature proves that the holder of that key declared this exact content. It does not prove that the content is true, who is behind the key, or when it was signed; `signer_id` is a label the signature does not cover.
+
+Put amounts in a `record` as strings (`"0.05"`), not floats, and the same for integers beyond 2^53 - 1: the node hashes the record the way JavaScript writes it, and JavaScript writes those differently, so the SDK refuses them.
 
 ### Post-quantum signature
 
