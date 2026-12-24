@@ -96,7 +96,7 @@ function dayBucketFromLedger(ledgerSequence: number): number {
 }
 
 function authDigestFromEntry(authEntryBase64: string): string {
-  const entryHash = hash(Buffer.from(authEntryBase64, 'base64'))
+  const entryHash = Buffer.from(hash(Buffer.from(authEntryBase64, 'base64')))
   return sha256Hex(entryHash)
 }
 

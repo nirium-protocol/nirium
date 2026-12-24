@@ -2,7 +2,7 @@
 
 Verifiable receipts and agentic payments (x402) for **Nirium Protocol** on Stellar/Soroban.
 
-- **Audit Trail:** anchor a SHA-256 of any event to IPFS and get back a CID that anyone can re-check, optionally signed with your agent's own Stellar key so it also proves *who* declared it. See [Audit Trail](#audit-trail).
+- **Audit Trail:** anchor a SHA-256 of any event to IPFS and get back a CID that anyone can re-check, optionally signed with your agent's own Stellar key so it also proves *which key* declared it. See [Audit Trail](#audit-trail).
 - **x402 payments, both directions:** pay for other APIs with `initX402()` and charge for your own with `x402Serve()`. An MPP Charge client is included, experimental.
 
 **Status:** x402 and Audit Trail run on Stellar mainnet; MPP Charge is verified on testnet and untested on mainnet, and its client fails from 0.20.0 on until `@stellar/mpp` supports stellar-sdk 17 (use 0.19.8 for MPP, see [MPP Charge](#mpp-charge-experimental)); Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026. Every claim, with its network, date and transaction hash: [EVIDENCE.md](https://github.com/nirium-protocol/nirium/blob/main/EVIDENCE.md).
@@ -51,9 +51,9 @@ console.log(anchor.cid);
 
 Anchor a **hash** rather than the data itself: nobody can guarantee that something is deleted from IPFS (anyone with the CID may have kept a copy), so raw personal data could outlive any erasure request.
 
-### Signed receipts: prove who declared it
+### Signed receipts: prove which key declared it
 
-The CID proves the fact was not altered. Sign it and it also proves which key declared it: `nirium-audit-v1:<content_sha256>`, signed locally with your own Stellar key. Only the signature and the public key are sent; an invalid signature is rejected with `400` and nothing is anchored.
+The CID proves the fact was not altered. Sign it and it also proves which key declared it, not who that key belongs to: `nirium-audit-v1:<content_sha256>`, signed locally with your own Stellar key. Only the signature and the public key are sent; an invalid signature is rejected with `400` and nothing is anchored.
 
 Pass `signer` and the SDK does the signing, and throws if the node does not confirm the same key in `attestedBy`:
 

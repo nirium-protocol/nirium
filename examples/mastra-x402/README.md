@@ -33,17 +33,19 @@ No payment is made in the recording.
 
 ## Versions tested
 
-Pinned in `package.json`. Tested on Node.js 24.22.2 (the SDK requires >= 22.12).
+Pinned in `package.json`. The SDK requires Node.js >= 22.12.
+
+Dependencies updated on 22 Dec 2026 to clear security alerts, and run again by Nirium on testnet with Node.js 22.24.0 ([0.02 USDC payment](https://stellar.expert/explorer/testnet/tx/bb7abcf64f8f9399bf864ed943f704844ab6f3695a0fb81997802273657aab07)). The [Evidence](#evidence) below is the author's original run, on Node.js 24.22.2 with `stellar-sdk` 16.3.0, `@x402/*` 2.28.0 and `nirium` 0.19.8.
 
 | Package | Version |
 |---|---|
 | `@mastra/core` | 1.85.0 |
-| `nirium` | 0.19.8 (`file:../../packages/sdk`) |
-| `@stellar/stellar-sdk` | 16.3.0 |
-| `@x402/core`, `@x402/express`, `@x402/stellar`, `@x402/extensions` | 2.28.0 |
+| `nirium` | 0.25.1 (`file:../../packages/sdk`) |
+| `@stellar/stellar-sdk` | 17.5.0 |
+| `@x402/core`, `@x402/express`, `@x402/stellar`, `@x402/extensions` | 2.35.0 |
 | `zod` | 4.6.7 |
-| `express` | 5.2.1 |
-| `tsx` | 4.21.0 |
+| `express` | 5.3.0 |
+| `tsx` | 4.23.16 |
 | `typescript` | 5.9.3 |
 
 ## Setup

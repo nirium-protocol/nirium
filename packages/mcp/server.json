@@ -9,12 +9,12 @@
     "source": "github",
     "subfolder": "packages/mcp"
   },
-  "version": "0.10.1",
+  "version": "0.11.1",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "nirium-mcp",
-      "version": "0.10.1",
+      "version": "0.11.1",
       "transport": {
         "type": "stdio"
       },
@@ -51,6 +51,26 @@
         {
           "name": "SOROBAN_RPC_URL",
           "description": "Soroban RPC endpoint; required for paid tools on mainnet",
+          "isRequired": false
+        },
+        {
+          "name": "NIRIUM_PAY_MAX_PER_PAYMENT",
+          "description": "Most USDC one payment to another x402 seller may cost, e.g. 0.10. Off without it",
+          "isRequired": false
+        },
+        {
+          "name": "NIRIUM_PAY_MAX_PER_DAY",
+          "description": "Most USDC to pay other x402 sellers per UTC day, e.g. 1. Off without it",
+          "isRequired": false
+        },
+        {
+          "name": "NIRIUM_PAY_ALLOWED_HOSTS",
+          "description": "Hosts that may be paid, separated by commas. Required on mainnet",
+          "isRequired": false
+        },
+        {
+          "name": "NIRIUM_PAY_RECEIPTS",
+          "description": "1 anchors a signed, public receipt of every payment and every refused price",
           "isRequired": false
         }
       ]
