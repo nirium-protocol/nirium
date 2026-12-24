@@ -4,6 +4,10 @@ The node signs and checks the statement ``nirium-audit-v1:<content_sha256>``, wh
 ``content_sha256`` is the ``hash`` you anchor (``sha-256:`` prefix optional, lowercased) or, for a
 ``record``, sha-256 of the record as JavaScript's ``JSON.stringify`` writes it. Same rules as the
 TypeScript SDK's ``auditContentSha256()`` and ``attestAuditRecord()``.
+
+What the signature proves: whoever holds that Stellar key declared this exact content.
+What it does not prove: that the content is true, who the person or company behind the key is, or
+when it was signed. It is not notarization.
 """
 
 from __future__ import annotations
@@ -15,15 +19,24 @@ import re
 from typing import Any, Dict, Optional
 
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_JS_MAX_SAFE_INTEGER = 2**53 - 1
 
 
 def _check_json_like_js(value: Any, path: str = "record") -> None:
     """Python and JavaScript write some floats differently (1.0 vs 1, 1e-05 vs 0.00001).
 
     A hash that differs from the node's means a signature the node rejects, so floats are refused:
-    put amounts in the record as strings ("0.05"), as the examples do.
+    put amounts in the record as strings ("0.05"), as the examples do. Integers beyond 2**53 - 1 are
+    refused for the same reason: the node reads 9007199254740993 as 9007199254740992.
     """
-    if isinstance(value, bool) or value is None or isinstance(value, (str, int)):
+    if isinstance(value, bool) or value is None or isinstance(value, str):
+        return
+    if isinstance(value, int):
+        if abs(value) > _JS_MAX_SAFE_INTEGER:
+            raise ValueError(
+                f"{path} holds the integer {value}, beyond 2**53 - 1: write it as a string, "
+                "so the hash here matches the node's (JavaScript rounds integers that large)"
+            )
         return
     if isinstance(value, float):
         raise ValueError(
@@ -60,7 +73,12 @@ def _js_key_order(value: Any) -> Any:
 
 
 def audit_content_sha256(hash: Optional[str] = None, record: Optional[Dict[str, Any]] = None) -> str:
-    """The ``content_sha256`` the node computes for this anchor (hex, 64 chars)."""
+    """The ``content_sha256`` the node computes for this anchor (hex, 64 chars).
+
+    With ``hash``, that hash without its ``sha-256:`` prefix, lowercased. With ``record``, sha-256 of
+    the record as ``JSON.stringify`` writes it. Raises ``ValueError`` for a number JavaScript would
+    write differently (any float, or an integer beyond 2**53 - 1): pass it as a string.
+    """
     if isinstance(hash, str):
         h = re.sub(r"^sha-?256:", "", hash, flags=re.IGNORECASE).lower()
         if not _HEX64.match(h):
@@ -89,6 +107,10 @@ def attest_audit_record(
 
     Returns the ``agent`` block for ``anchor_audit_record``. Only the public key and the signature
     leave this process.
+
+    The signature proves that the holder of this key declared this exact content: change one byte and
+    it no longer verifies. It does not prove that the content is true, who is behind the key, or when
+    it was signed, and ``agent_id`` is a label outside the signed statement, so nothing vouches for it.
     """
     statement = audit_statement(audit_content_sha256(hash=hash, record=record))
     signature = base64.b64encode(bytes(signer.sign(statement.encode("utf-8")))).decode("ascii")

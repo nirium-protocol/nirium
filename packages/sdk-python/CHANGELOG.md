@@ -4,6 +4,10 @@ All notable changes to the `nirium` (PyPI) package are documented here.
 
 ## Unreleased
 
+- New, opt-in: `with_payee_lookalike_check(policy, known_payees)` refuses a payment, before signing, to an address that has the same first and last 4 characters as a known payee but is not that payee (address poisoning). DENY, with a reason that starts with `payee.lookalike` and names the address it imitates. `find_lookalike_payee(pay_to, known_payees, chars=4)` is the check on its own, to call inside any policy. Same rules as the TypeScript SDK.
+- `audit_content_sha256()`, and so `attest_audit_record()` and `anchor_audit_record(signer=...)`, refuse an integer beyond 2^53 - 1 in a `record`. JavaScript rounds those, so the hash signed here was not the node's and the node answered 400. Pass them as strings.
+- Tests with no network check the Python hash and signature against the signed receipts the CLI and the TypeScript SDK test with (`packages/cli/test/fixtures/verify`, `vectors/receipts`) (#525).
+- README: the full signed flow (sign, anchor, verify), and what the signature proves and does not prove.
 - New, opt-in: `with_expected_asset_check(policy, expected)` refuses a payment, before signing, in an asset contract or network that is not on your list. DENY, with a reason that starts with `asset.unexpected` or `network.unexpected`. The default list is USDC on testnet and on mainnet; pass `[USDC_TESTNET]` or `[USDC_PUBNET]` to keep an agent on one network. `find_unexpected_asset(network, asset, expected)` is the check on its own. Same rules as the TypeScript SDK.
 
 ## 0.15.1 - 2026-12-16

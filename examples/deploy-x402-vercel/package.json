@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "next": "^15.1.0",
-    "nirium": "^0.19.3",
+    "nirium": "^0.25.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
@@ -21,5 +21,9 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "typescript": "^5.7.0"
+  },
+  "overrides": {
+    "axios": "^1.21.0",
+    "postcss": "^8.5.23"
   }
 }

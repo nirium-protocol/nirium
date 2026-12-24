@@ -24,16 +24,18 @@ test/settlement.test.ts       7 offline tests (no network)
 
 ## Package versions tested
 
-Pinned in `package.json` and `package-lock.json`. The testnet evidence below was produced with these
-exact versions on Node.js 24.22.1 (the SDK requires Node.js >= 22.12.0).
+Pinned in `package.json` and `package-lock.json` (Node.js >= 22.12.0). The testnet evidence below was
+produced with `nirium` 0.19.8 and `@x402/*` 2.32.0 on Node.js 24.22.1. The versions in this table were
+updated on 22 Dec 2026, and the full demo was run again on testnet by the Nirium team as a self-test
+([`ae325f6c...`](https://stellar.expert/explorer/testnet/tx/ae325f6c8039ab3952a127ea96a26ff97f299587401942b8fa0b003cf25c352c)).
 
 | Package | Version |
 |---|---|
-| `nirium` | `0.19.8` |
-| `@x402/core` | `2.32.0` |
-| `@x402/express` | `2.32.0` |
-| `@x402/extensions` | `2.32.0` |
-| `@x402/stellar` | `2.32.0` |
+| `nirium` | `0.25.1` |
+| `@x402/core` | `2.35.0` |
+| `@x402/express` | `2.35.0` |
+| `@x402/extensions` | `2.35.0` |
+| `@x402/stellar` | `2.35.0` |
 | `express` | `5.3.0` |
 
 No SDK changes. The example depends on the published `nirium` package.

@@ -7,7 +7,7 @@ Open-source verifiable receipts (Audit Trail), agentic payments (x402/MPP) and R
 
 This repository contains the TypeScript and Python SDKs, the MCP server, the CLI, examples and quickstarts that let any developer:
 
-- **Anchor tamper-evident audit trails**: SHA-256 content hash pinned to IPFS, optionally carrying an ed25519 signature that proves *who* declared the fact, not just that it is unaltered. Records are pinned with Pinata. To read them back, `nirium verify` and the `verify-audit-cid` Action try a dedicated Filebase gateway first and fall back to shared public gateways, which often answer `429` under load.
+- **Anchor tamper-evident audit trails**: SHA-256 content hash pinned to IPFS, optionally carrying an ed25519 signature that proves *which key* declared the fact, not just that it is unaltered. It doesn't prove who that key belongs to. Records are pinned with Pinata. To read them back, `nirium verify` and the `verify-audit-cid` Action try a dedicated Filebase gateway first and fall back to shared public gateways, which often answer `429` under load.
 - **Get paid by AI agents**: put your own API behind an x402 pay-gate in one call with `x402Serve()`, or pay for someone else's with `initX402()`.
 - **Cap what your own agent can spend**: both SDKs refuse a payment above $1 of USDC by default unless you raise the cap (TypeScript through `@x402/core`, Python since 0.12.0, which also refuses a 402 offered on another network). On top of that, an experimental pre-sign policy hook (`initX402({ policy })`, shipped in 0.16.0) asks your own ALLOW/DENY policy before any payment is signed - see [`packages/sdk/README.md#pre-sign-policy-hook-experimental`](./packages/sdk/README.md#pre-sign-policy-hook-experimental) for its real scope and what it does not cover.
 
@@ -59,7 +59,7 @@ A Stellar payment is already public and can't be changed: anyone can check the p
 - **What a policy decided**, including payments it refused and never signed (no transaction exists for those) or held until a person approved them.
 - **What a payment was for**: the resource, request or delivery it paid for.
 - **Documents and events that never touch the chain**: quotes, accepted terms, approvals, proof of delivery, [an invoice paid in parts](./examples/build-partial-payments), [a refund](./examples/build-refund-receipt), [a record you keep private](./examples/build-private-receipt), [everyday cases](./examples/build-everyday-receipts) such as quotes, bookings and tickets, and [a later correction](./examples/build-correction-receipt) that keeps the original.
-- **Who declared it**, through the optional ed25519 signature.
+- **Which key declared it**, through the optional ed25519 signature. Whose key it is has to be checked [another way](./docs/DESIGN-FAQ.md#does-a-signature-prove-who-signed).
 
 If everything you want to prove is already in the transaction, link the transaction.
 
@@ -70,7 +70,7 @@ If everything you want to prove is already in the transaction, link the transact
 |---|---|---|---|
 | TypeScript SDK | `npm install nirium` | [![npm](https://img.shields.io/npm/v/nirium)](https://www.npmjs.com/package/nirium) | Client for the Nirium API: x402 payments (MPP experimental), Audit Trail receipts with refusal codes, attempt ids and an optional post-quantum signature, and Reporting, plus `x402Serve()` to charge for your own API. |
 | Python SDK | `pip install nirium` · `pip install 'nirium[langchain]'` | [![PyPI](https://img.shields.io/pypi/v/nirium)](https://pypi.org/project/nirium/) | Async client with the same surface, plus `NiriumX402Tool` for LangChain agents. |
-| MCP server | `npx nirium-mcp` | [![npm](https://img.shields.io/npm/v/nirium-mcp)](https://www.npmjs.com/package/nirium-mcp) | Receipts, Reporting and x402 tools for Claude Desktop, Cursor, and any MCP-compatible IDE. Since 0.9.0 it loads 9 tools; the 7 treasury tools (reads and exits) are opt-in and testnet only. |
+| MCP server | `npx nirium-mcp` | [![npm](https://img.shields.io/npm/v/nirium-mcp)](https://www.npmjs.com/package/nirium-mcp) | Receipts, Reporting and x402 tools for Claude Desktop, Cursor, and any MCP-compatible IDE. Since 0.11.0 it can pay any x402 seller within limits you set (off by default). It loads 11 tools; the 7 treasury tools (reads and exits) are opt-in and testnet only. |
 | CLI | `npm install -g nirium-cli` | [![npm](https://img.shields.io/npm/v/nirium-cli)](https://www.npmjs.com/package/nirium-cli) | Scaffold and interact with Nirium from the terminal. Includes `nirium verify` to [independently verify Audit Trail CIDs](./docs/verify-audit-cid.md). |
 
 > The source in `packages/` matches what is published (the `overrides` in `packages/sdk` and `packages/cli` were added on 2026-10-23 for this repo's own dependency audit; npm ignores a dependency's `overrides`, so they don't change what you install). `x402Serve()` stays TypeScript-only - it's Express middleware, server-side Node, with no meaningful equivalent in an async Python client. Python also ships a LangChain `BaseTool` (`pip install nirium[langchain]`) that TypeScript doesn't have.

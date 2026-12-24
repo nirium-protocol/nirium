@@ -1,6 +1,6 @@
 # nirium-mcp
 
-Model Context Protocol server for [Nirium](https://nirium.xyz) - lets any MCP-compatible AI (Claude, GPT, Cursor, VS Code Copilot, and others) anchor verifiable receipts to IPFS with Audit Trail, pay x402 endpoints (MPP tools are experimental), read Reporting summaries and market data. Treasury tools for DeFindex vaults stay off by default; Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026 (see below).
+Model Context Protocol server for [Nirium](https://nirium.xyz) - lets any MCP-compatible AI (Claude, GPT, Cursor, VS Code Copilot, and others) anchor verifiable receipts to IPFS with Audit Trail, pay any x402 seller in USDC within limits you set (MPP tools are experimental), read Reporting summaries and market data. Treasury tools for DeFindex vaults stay off by default; Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026 (see below).
 
 Every receipt the `anchor_audit_record` tool returns can be re-checked by anyone with `npx nirium-cli verify <cid>` or at [nirium.xyz/verify](https://nirium.xyz/verify). Since 21 Nov 2026 the result also includes `document`, the exact JSON that was pinned: keep it, and `npx nirium-cli cid` shows a saved copy is the original.
 
@@ -44,12 +44,14 @@ No install needed - run directly with `npx`, or add to your MCP client config. A
 - `get_nodes` - list the execution nodes with live status, custody model and network
 - `anchor_audit_record` - anchor a hash (or a small JSON record) to IPFS, get back a CID
 - `get_reporting_summary` - x402 receipts and anchors for a period
+- `check_x402_price` - ask any x402 seller for its price without paying, and whether your limits allow it
 
 **Authenticated - requires `NIRIUM_API_KEY`**
 - `stop_loop` - stop the autonomous scanning loop (starting it was closed with Treasury)
 
 **Paid via x402 - requires a funded `STELLAR_SECRET_KEY`**
 - `get_premium_market` - $0.05 USDC - market state with reference rates attributed to their source, fee pressure and network conditions. Factual data, no advice.
+- `pay_x402_url` - pays any x402 seller on Stellar and returns the answer. Off until you set limits: see [Paying any x402 seller](#paying-any-x402-seller)
 
 **Paid via MPP - requires a funded `STELLAR_SECRET_KEY`**
 - `get_mpp_market` - $0.05 USDC - same as `get_premium_market`, MPP-settled
@@ -62,7 +64,7 @@ Since 0.9.0 the tools for closed node routes are gone: `start_loop`, `execute_de
 
 Treasury was tested only with the team's own funds and discontinued on 30 Nov 2026. Since 0.9.0 the deploy, deposit and rebalance tools are gone (the node answers `410`). What stays are the reads and the exits: withdrawing from your own vault, handing the role back and broadcasting a transaction you signed.
 
-These seven tools load only when `NIRIUM_MCP_TREASURY=1` is set, and never with `STELLAR_NETWORK=mainnet`. Without the variable the server lists 9 tools; with it, 16.
+These seven tools load only when `NIRIUM_MCP_TREASURY=1` is set, and never with `STELLAR_NETWORK=mainnet`. Without the variable the server lists 11 tools; with it, 18.
 
 Reading a vault is free. The exits need the key and only build an unsigned XDR or broadcast one you signed; Nirium never holds a key that can move your funds.
 
@@ -75,6 +77,38 @@ Reading a vault is free. The exits need the key and only build an unsigned XDR o
 - `submit_treasury_tx` - Broadcast a treasury XDR you already signed (withdraw or set-rebalance-manager) and wait for confirmation
 
 
+## Paying any x402 seller
+
+`pay_x402_url` lets your assistant pay an API that charges with x402 on Stellar (`exact` scheme, USDC). The assistant chooses the URL. You choose the limits, in the server config, and no tool can change them.
+
+```json
+"env": {
+  "STELLAR_SECRET_KEY": "S...",
+  "NIRIUM_PAY_MAX_PER_PAYMENT": "0.10",
+  "NIRIUM_PAY_MAX_PER_DAY": "1",
+  "NIRIUM_PAY_ALLOWED_HOSTS": "api.example.com"
+}
+```
+
+- **Off by default.** Without both limits it pays nobody and says what is missing.
+- **Testnet by default.** Mainnet also needs `STELLAR_NETWORK=mainnet`, `SOROBAN_RPC_URL` and the list of allowed hosts. Hosts are exact: no wildcards, and a subdomain is a different host.
+- **Checked before signing:** the price, today's spend, the network, that the asset is USDC, and that the signed payment expires within 10 minutes. If a check fails, nothing is signed.
+- **Only public `https` URLs.** Addresses on your computer or your network are refused and redirects are not followed. For development, a loopback host you list by hand (`localhost:3000`) works over `http`, on testnet only.
+- **`paid: "unknown"`** means the signed payment was sent and the seller did not confirm it. It may still settle, so it stays counted. Check the account before paying again.
+
+**Receipts.** With `NIRIUM_PAY_RECEIPTS=1` each payment leaves a receipt signed with your key, and so does each price that was refused, with the reason. A refused payment leaves nothing on the ledger, so that receipt is the record of it. Receipts are public: they carry the URL without its query string, the price, who was going to be paid, your limits and the `purpose` the assistant wrote. Leave this off if your URLs or purposes contain personal data.
+
+**What the limits do not cover**
+
+- They apply to `pay_x402_url` only. `get_premium_market` and `get_mpp_market` have a fixed price and are not counted.
+- They are enforced by this server, not by the ledger. A program that can read your key, or edit this config or the spend file, can go around them. An assistant that can also run commands on your computer is such a program. Use a wallet that holds only what you are willing to spend.
+- The day's budget counts what was signed, which can be more than what settled. It resets at 00:00 UTC and is kept in `~/.nirium/`, one file per account and network, shared by every copy of this server on the same computer.
+- Nirium does not review sellers. A payment on the ledger cannot be reversed.
+
+This runs on your computer and signs with your key, which never leaves it. The payment goes from your wallet to the seller you call, and no Nirium server is in between. Nirium receives money only when the seller is Nirium, as in the live check below, and takes no fee on any other payment. With receipts on, the receipt is sent to the node in `AGENT_API_URL` after the fact.
+
+Live check, 22 Dec 2026, testnet: with limits of 0.05 USDC per payment and per day, one payment settled ([`d32a020f…5645`](https://stellar.expert/explorer/testnet/tx/d32a020f5f974e3c0d3906575d2f1af802526b5efacef70836cf439ff84f5645), [receipt](https://nirium.xyz/verify?cid=QmXvinw3TjoBEQMgqPAahLyUrAyQjnr7bXEqGN1ZwMZw3J)) and, after a restart, the next one was refused for the daily limit ([receipt](https://nirium.xyz/verify?cid=QmNm7m499yQVk5uo1avJ5tDEEio5J1d93wBmy326gLDfwV)). A Nirium self-test, not third-party use.
+
 ## Environment variables
 
 | Variable | Required | Purpose |
@@ -85,6 +119,11 @@ Reading a vault is free. The exits need the key and only build an unsigned XDR o
 | `STELLAR_NETWORK` | No (defaults to `testnet`) | `testnet` or `mainnet` |
 | `NIRIUM_MCP_TREASURY` | No (off by default) | `1` loads the seven treasury tools, on testnet only |
 | `NIRIUM_PQ_SEED` | For `pq: true` | ML-DSA-65 seed (64 hex chars) for post-quantum signatures on anchored receipts. Create and register it with `nirium pq keygen` and `nirium pq register` (nirium-cli 4.2.0+) |
+| `NIRIUM_PAY_MAX_PER_PAYMENT` | To pay other sellers | Most USDC one payment may cost, e.g. `0.10` |
+| `NIRIUM_PAY_MAX_PER_DAY` | To pay other sellers | Most USDC per UTC day, e.g. `1` |
+| `NIRIUM_PAY_ALLOWED_HOSTS` | On mainnet, to pay other sellers | Hosts that may be paid, separated by commas |
+| `NIRIUM_PAY_RECEIPTS` | No (off by default) | `1` anchors a signed, public receipt of every payment and every refused price |
+| `NIRIUM_PAY_STATE_FILE` | No | Where today's spend is kept. Defaults to a file in `~/.nirium/` |
 | `SOROBAN_RPC_URL` | **Yes on mainnet** | Soroban RPC endpoint. Testnet falls back to the public one; mainnet has no open public RPC, so paid tools stay disabled until you set this. [Providers](https://developers.stellar.org/docs/data/apis/rpc/providers) |
 
 ### A note on anchoring

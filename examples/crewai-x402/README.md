@@ -17,11 +17,11 @@ Python 3.12, from `requirements.txt`:
 nirium==0.12.7
 crewai==1.15.44
 python-dotenv==1.2.2
-pytest==8.3.0
-pytest-asyncio==0.24.0
+pytest==9.2.0
+pytest-asyncio==1.5.0
 ```
 
-`server/` (Node): `nirium@0.19.6`, `@x402/*@2.32.0`, `express@5.3.0` (locked in `server/package-lock.json`).
+`server/` (Node): `nirium@0.25.1`, `@x402/*@2.35.0`, `express@5.3.0` (locked in `server/package-lock.json`).
 
 ## Files
 

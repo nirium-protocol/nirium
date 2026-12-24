@@ -12,6 +12,7 @@ from .client import (  # type: ignore
     X402PolicyContext,
     X402PolicyDecision,
 )
+from .payee_lookalike import find_lookalike_payee, with_payee_lookalike_check
 from .expected_asset import USDC_PUBNET, USDC_TESTNET, find_unexpected_asset, with_expected_asset_check
 from .receipts import receipt_cid
 from .audit import audit_content_sha256, attest_audit_record
@@ -40,6 +41,8 @@ __all__ = [
     "X402PolicyError",
     "X402PolicyContext",
     "X402PolicyDecision",
+    "find_lookalike_payee",
+    "with_payee_lookalike_check",
     "USDC_PUBNET",
     "USDC_TESTNET",
     "find_unexpected_asset",
