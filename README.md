@@ -58,7 +58,7 @@ A Stellar payment is already public and can't be changed: anyone can check the p
 
 - **What a policy decided**, including payments it refused and never signed (no transaction exists for those) or held until a person approved them.
 - **What a payment was for**: the resource, request or delivery it paid for.
-- **Documents and events that never touch the chain**: quotes, accepted terms, approvals, proof of delivery, [an invoice paid in parts](./examples/build-partial-payments), [a refund](./examples/build-refund-receipt), [a record you keep private](./examples/build-private-receipt), [everyday cases](./examples/build-everyday-receipts) such as quotes, bookings and tickets, and [a later correction](./examples/build-correction-receipt) that keeps the original.
+- **Documents and events that never touch the chain**: quotes, accepted terms, approvals, proof of delivery, [an invoice paid in parts](./examples/build-partial-payments), [a refund](./examples/build-refund-receipt), [a record you keep private](./examples/build-private-receipt), [every file in a folder](./examples/build-audit-hub), [everyday cases](./examples/build-everyday-receipts) such as quotes, bookings and tickets, and [a later correction](./examples/build-correction-receipt) that keeps the original.
 - **Which key declared it**, through the optional ed25519 signature. Whose key it is has to be checked [another way](./docs/DESIGN-FAQ.md#does-a-signature-prove-who-signed).
 
 If everything you want to prove is already in the transaction, link the transaction.

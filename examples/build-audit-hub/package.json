@@ -1,0 +1,30 @@
+{
+  "name": "nirium-build-audit-hub-example",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Anchor a signed Audit Trail receipt for every file in a folder, then check which files changed.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "anchor": "node --env-file-if-exists=.env --import tsx src/anchor.ts",
+    "verify": "node --env-file-if-exists=.env --import tsx src/verify.ts"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0",
+    "nirium-cli": "4.3.3"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "nirium": "0.25.1",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "license": "Apache-2.0",
+  "overrides": {
+    "axios": "^1.21.0"
+  }
+}
