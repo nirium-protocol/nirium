@@ -182,7 +182,7 @@ npx nirium-cli verify <cid> --hash <64-hex-sha256>
 | Post-quantum (preview) | `pqKeygen()`, `pqKeyId()`, `attestPq()`, `verifyPq()`, `pqKeyRegistrationOperation()`, `findFirstPqKeyRegistration()`, `checkPqKeyRegistration()`, `findPqKeyRegistration()` |
 | Admin | `configureLLM()` |
 | WebSocket | `subscribe()`, `onLog()`, `disconnect()` |
-| x402 Payments | `initX402()`, `x402Fetch()` |
+| x402 Payments | `initX402()`, `x402Fetch()`; functions, not `Agent` methods: `withPayeeLookalikeCheck()`, `findLookalikePayee()` |
 | MPP Charge client (experimental, see below) | `initMpp()`, `mppFetch()` |
 
 ## Authentication
@@ -370,6 +370,24 @@ proof.outcome; // verified | mismatch | forwarded | absent | malformed | uncheck
 ```
 
 DNS goes through DNS over HTTPS (Cloudflare by default; `dohResolver({ url })` or your own `resolveTxt` replaces it). `evaluatePayToProofs()` judges answers you fetched yourself, and `payToProofMessage(domain, address, issued)` builds the message a seller signs. Only the exact host counts, and the proof binds through whoever controls the domain.
+
+#### Refuse a payee that looks like a known one
+
+Address poisoning: an attacker sends dust from an address with the same first and last characters as one your wallet already paid, and waits for it to be copied from the history. `withPayeeLookalikeCheck(policy, knownPayees)` answers `DENY` before anything is signed when the payTo has the same first and last 4 characters as a known payee but is a different address. The reason starts with `payee.lookalike` and names the address it imitates.
+
+```ts
+import { withPayeeLookalikeCheck, findLookalikePayee } from 'nirium';
+
+agent.initX402({
+  secretKey: process.env.STELLAR_SECRET,
+  policy: withPayeeLookalikeCheck(myPolicy, ['GA22MHPW...', 'GAZ3P265...']), // full addresses
+});
+
+findLookalikePayee(payTo, knownPayees);              // the address it imitates, or undefined
+findLookalikePayee(payTo, knownPayees, { chars: 6 }); // match 6 characters at each end
+```
+
+It runs before your policy and reads `knownPayees` once; if your list grows, call `findLookalikePayee` inside your own `evaluate`. **It is not an allowlist:** an address that resembles no known payee goes on to your policy, and a match on only one end does not count.
 
 ### MPP Charge (experimental)
 

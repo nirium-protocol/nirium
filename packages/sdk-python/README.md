@@ -267,6 +267,22 @@ Only an `ALLOW` reaches the signer. Everything else signs nothing: `DENY`, `WAIT
 
 **Stale ALLOW.** With `current_version` set, it is read after the `ALLOW` and right before signing, and the `ALLOW` signs only if its `policyVersion` matches. A rejected, empty or late read signs nothing. This check narrows the window to the step between the read and the signer call.
 
+**Refuse a payee that looks like a known one.** Address poisoning: an attacker sends dust from an address with the same first and last characters as one your wallet already paid, and waits for it to be copied from the history. `with_payee_lookalike_check(policy, known_payees)` answers `DENY` before anything is signed when the payee has the same first and last 4 characters as a known one but is a different address. The reason starts with `payee.lookalike` and names the address it imitates.
+
+```python
+from nirium import find_lookalike_payee, with_payee_lookalike_check
+
+agent.init_x402(
+    secret_key="S...",
+    policy=with_payee_lookalike_check(policy, ["GA22MHPW...", "GAZ3P265..."]),  # full addresses
+)
+
+find_lookalike_payee(pay_to, known_payees)           # the address it imitates, or None
+find_lookalike_payee(pay_to, known_payees, chars=6)  # match 6 characters at each end
+```
+
+It runs before your policy and reads `known_payees` once; if your list grows, call `find_lookalike_payee` inside your own policy. It is not an allowlist: an address that resembles no known payee goes on to your policy, and a match on only one end does not count.
+
 **What this does not do.** It is a check on the agent side, not account-level enforcement: code in the same process that holds the raw secret key can still sign directly, and nothing on-chain enforces the policy. It does not solve pending-capacity reservation (concurrent requests that observe the same remaining capacity): two calls evaluated at the same time can each fit a limit that together they exceed, and an aggregate cap must be held by your policy store.
 
 ### LangChain tool - pay x402 from any agent
