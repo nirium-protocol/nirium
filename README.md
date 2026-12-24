@@ -209,7 +209,7 @@ Real bugs found in code we don't control, in other people's repos, confirmed by 
 
 ### Merged pull requests in other teams' repos
 
-Checked against the GitHub API on 22 Nov 2026. Each one was reviewed and merged by that repo's own maintainers (two by Stellar's triage bot). Later merges, on every network, are counted on [nirium.xyz/stats](https://nirium.xyz/stats).
+Checked against the GitHub API on 24 Dec 2026. Each one was merged by that repo's own maintainers (four by Stellar's triage bot). Later merges, on every network, are counted on [nirium.xyz/stats](https://nirium.xyz/stats).
 
 | Pull request | What it does | Author | Merged by |
 |---|---|---|---|
@@ -230,6 +230,13 @@ Checked against the GitHub API on 22 Nov 2026. Each one was reviewed and merged 
 | [SorobanAgents/agentrail#68](https://github.com/SorobanAgents/agentrail/pull/68) | Optional public receipts for spends and proof-of-task | Eras256 | sparkysolutions10-pixel, 17 Nov 2026 |
 | [SorobanAgents/agentrail#70](https://github.com/SorobanAgents/agentrail/pull/70) | Opt-in `--receipt` flag for the sandbox demo | Eras256 | sparkysolutions10-pixel, 18 Nov 2026 |
 | [stellar/stellar-dev-skill#191](https://github.com/stellar/stellar-dev-skill/pull/191) | Point the Nirium card at the renamed repo | Eras256 | Stellar triage bot, 19 Nov 2026 |
+| [pollar-xyz/pollar-apps#37](https://github.com/pollar-xyz/pollar-apps/pull/37) | USDC balance, receipt links and error guidance in the Nirium adapter demo | Eras256 | OscarGauss, 28 Nov 2026 |
+| [Edgadafi/remesa-liquidez#50](https://github.com/Edgadafi/remesa-liquidez/pull/50) | A receipt for each step of a remittance: verification, cash-out and dispute | Eras256 | Edgadafi, 3 Dec 2026 |
+| [safetrustcr/dApp-SafeTrust#622](https://github.com/safetrustcr/dApp-SafeTrust/pull/622) | Optional reason and evidence on escrow disputes and resolutions; does not depend on Nirium | Eras256 | sotoJ24, 4 Dec 2026 |
+| [Shamba-Records-Limited/microvault#261](https://github.com/Shamba-Records-Limited/microvault/pull/261) | Signed records of the loan terms a borrower accepted, off by default | Eras256 | mugane-dj, 12 Dec 2026 |
+| [SorobanAgents/agentrail#123](https://github.com/SorobanAgents/agentrail/pull/123) | Receipts on by default for pipeline spend settlement | Eras256 | sparkysolutions10-pixel, 16 Dec 2026 |
+| [stellar/stellar-dev-skill#216](https://github.com/stellar/stellar-dev-skill/pull/216) | Add the Nirium receipt skills to the community skills catalog | Eras256 | Stellar triage bot, 22 Dec 2026 |
+| [stellar/stellar-dev-skill#217](https://github.com/stellar/stellar-dev-skill/pull/217) | Correct the Nirium Agentic Payments description | Eras256 | Stellar triage bot, 22 Dec 2026 |
 
 Also merged in x402's own core, by the same author. These are protocol-level fixes, not changes to Nirium's code:
 

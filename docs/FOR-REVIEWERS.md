@@ -56,9 +56,9 @@ and 12 Nov 2026, with two keys of its own (each one listed in EVIDENCE). The
 wallets behind its payments are also TIA's own, so we count these as
 integration tests, not as paying customers.
 
-The same page has eight more examples, each saying whose receipt it is: a
-payment a policy blocked, one held until a person approved it, a shipment
-handoff signed by several keys, a proof of delivery, and others. Most are
+The same page has more examples, each saying whose receipt it is: a payment a policy blocked, one held until a person approved it, a shipment
+handoff signed by several keys, a proof of delivery, receipts with a
+post-quantum signature, and others. Most are
 testnet demos or integration tests, and the page says so.
 
 To see why a receipt can be trusted, change one character of any receipt
@@ -71,11 +71,36 @@ everything on your machine. An outside reviewer, [holistis](https://github.com/h
 checked two receipts with their own code and no Nirium tools on 19 Nov 2026,
 and their 21 test cases now run in our CI (details in EVIDENCE, section 3).
 
+**Post-quantum signatures.** Since 4 Dec 2026 a mainnet receipt can carry a second
+signature with ML-DSA-65 (NIST FIPS 204), made with a key the signer registered on
+Stellar beforehand. The earliest one:
+
+```bash
+npx nirium-cli@latest verify QmS3gaAiADPXit864n38qy2sBQpW1NmSuARxQvg6X4jEtf --require-pq
+```
+
+It should print `PQ SIGNATURE: VALID`, `PQ KEY: REGISTERED` and `VERIFICATION PASSED`.
+All the post-quantum receipts listed in EVIDENCE are our own self-tests, not usage. The
+second signature protects the receipt; it does not change how the payment itself is
+signed. On 7 Dec 2026 Aldo Hernández (AION / KINEGuard) published a
+[scoped adversarial review](https://github.com/VerifywithAION/aion-proof-lab/blob/main/docs/evidence/external/nirium/INDEPENDENT_ADVERSARIAL_REVIEW_20261207.md)
+of this verification and found an ambiguity in decision receipts, which we fixed. In his
+words it is not a formal audit or a certification; he also signed a letter of intent
+with us, and he did not rerun his tests after the fixes (EVIDENCE, section 3).
+
+**Project Thruput.** On SDF's research network, Futurenet, an account
+can have an ML-DSA-65 key as its only key, so the payment and its receipt are both signed
+with it. On 10 and 11 Dec 2026 we ran four payments and two signed refusals there, half from
+an account like that and half from an ordinary Ed25519 one. All are our own self-tests on a
+test network that resets.
+Code and receipts: [nirium-thruput](https://github.com/nirium-protocol/nirium-thruput). Details and
+limits: EVIDENCE, section 15.
+
 ## 3. Payments that settle
 
 - **Mainnet:** the x402 payment account,
   [`GCLBBPON…ZWKBHP`](https://stellar.expert/explorer/public/account/GCLBBPON256CV7ATEHM5B54BOKNC7GX53MBINJ42MHVXGDMMZ3ZWKBHP),
-  has 43 settled payments (counted on Horizon on 21 Dec 2026; the last one is
+  has 43 settled payments (counted on Horizon on 24 Dec 2026; the last one is
   from 9 Dec 2026). The last three, on 9 Dec 2026, are our own self-tests from a
   contract account whose only key is ML-DSA-65. Before them, the last of the
   first 40 was on 24 Nov 2026, our own test of `nirium` 0.20.0, and three on
@@ -97,29 +122,51 @@ Live counts, each labeled with its source: [nirium.xyz/stats](https://nirium.xyz
 Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026. Their code is archived, not deleted; the transactions stay public in
 [EVIDENCE.md](../EVIDENCE.md).
 
-## 5. Real partner integrations, not listed logos
+## 5. Nirium in other teams' code
 
-[`nirium-pollar-adapter`](https://github.com/nirium-protocol/nirium-pollar-adapter)
+**Shamba Records** ([microvault](https://github.com/Shamba-Records-Limited/microvault), a microlending
+vault). They merged our [PR #261](https://github.com/Shamba-Records-Limited/microvault/pull/261), signed
+records of the loan terms a borrower accepted, and their maintainer then wrote and merged
+[#262](https://github.com/Shamba-Records-Limited/microvault/pull/262), which pins loan records by hash with
+Nirium. Both merged 12 Dec 2026 and are off by default. They have signed two testnet records
+with their own key ([first](https://nirium.xyz/verify?cid=QmNwH8xb8H9i1VwUKd6EKGBMPWj6PqbMDxkLDULSAXX3DM),
+[second](https://nirium.xyz/verify?cid=QmTiKPDFq1hj8tc3qXciYt9wgpw99aRFBKiEQgooifLZZs)).
+It is an integration being tried on testnet, with no mainnet use. Other teams, and how far
+each one has gone, are in EVIDENCE, section 4.
+
+**Pollar.** [`nirium-pollar-adapter`](https://github.com/nirium-protocol/nirium-pollar-adapter)
 lets a wallet onboarded through [Pollar](https://pollar.xyz) (social login,
 zero seed phrase) pay for x402 APIs and sign audit records without touching
-a raw Stellar key. Two concrete artifacts:
+a raw Stellar key. What you can check:
 
 - **Merged, not just proposed**: [nirium-pollar-adapter PR #1](https://github.com/nirium-protocol/nirium-pollar-adapter/pull/1) (deferred-mode wallet funding) merged 29 Aug 2026.
-- **Live demo**: [nirium-pollar-x402-demo.vercel.app](https://nirium-pollar-x402-demo.vercel.app) - log in with Google, pay a real x402 endpoint, holding zero XLM end to end. Testnet only. The live demo is deployed by our team from the branch of [pollar-apps#37](https://github.com/pollar-xyz/pollar-apps/pull/37) (opened 14 Nov 2026, still waiting for Pollar's review), which fixes the `XDR Read Error` caused by two Stellar SDK versions in the demo's dependencies; it replaced #36. Pollar's own x402 guide links this demo.
-- **Two real mainnet transactions**, not just a working demo: a payment [`25ebaf9a…`](https://stellar.expert/explorer/public/tx/25ebaf9aa7e72c1c3edcc43a1c18aaa102c12eee42c57e02fed4fda79af6605d) settled 27 Jul 2026 (evidence anchored at [`QmZiwxidm…`](https://gateway.pinata.cloud/ipfs/QmZiwxidm7pcTqNufxzFyUc7qJrCRN2TKRNwcXkg7vUUwR)), and a user who signed in with Google paying $0.02 USDC on mainnet, [`e4fa3df9…`](https://stellar.expert/explorer/public/tx/e4fa3df9cb225a4d7f64dd0082eb38218ada4b4af3378f288989a5d4b1116ed9), holding zero XLM throughout. Both detailed in [nirium-pollar-adapter's own README](https://github.com/nirium-protocol/nirium-pollar-adapter#readme).
+- **Live demo**: [nirium-pollar-x402-demo.vercel.app](https://nirium-pollar-x402-demo.vercel.app) - log in with Google, pay a real x402 endpoint, holding zero XLM end to end. Testnet only. The live demo is deployed by our team. The fix for its `XDR Read Error`, caused by two Stellar SDK versions in the demo's dependencies, is in [pollar-apps#37](https://github.com/pollar-xyz/pollar-apps/pull/37), merged by Pollar on 28 Nov 2026. Pollar's own x402 guide links this demo.
+- **Two mainnet transactions, both our own tests**: a payment [`25ebaf9a…`](https://stellar.expert/explorer/public/tx/25ebaf9aa7e72c1c3edcc43a1c18aaa102c12eee42c57e02fed4fda79af6605d) settled 27 Jul 2026 (evidence anchored at [`QmZiwxidm…`](https://gateway.pinata.cloud/ipfs/QmZiwxidm7pcTqNufxzFyUc7qJrCRN2TKRNwcXkg7vUUwR)), and our own test account, signed in with Google, paying $0.02 USDC on mainnet (5 Aug 2026), [`e4fa3df9…`](https://stellar.expert/explorer/public/tx/e4fa3df9cb225a4d7f64dd0082eb38218ada4b4af3378f288989a5d4b1116ed9), holding zero XLM throughout. Both detailed in [nirium-pollar-adapter's own README](https://github.com/nirium-protocol/nirium-pollar-adapter#readme).
 
 The demo-app integration itself,
 [pollar-apps#30](https://github.com/pollar-xyz/pollar-apps/pull/30), was
 **merged by Pollar's own maintainer on 31 Aug 2026** (`bb277f6a`).
 
-**Another real integration, publicly thanked by the protocol, not just a logo.** [Trustless-Work/agentic-escrow-research](https://github.com/Trustless-Work/agentic-escrow-research): 9 PRs merged by their team: 4 on 21-sep-2026 ([#1](https://github.com/Trustless-Work/agentic-escrow-research/pull/1) to [#4](https://github.com/Trustless-Work/agentic-escrow-research/pull/4)), thanked by name by Trustless Work's official account, and 5 more between 2 and 5 Nov 2026 ([#9](https://github.com/Trustless-Work/agentic-escrow-research/pull/9) to [#13](https://github.com/Trustless-Work/agentic-escrow-research/pull/13)).
+**Trustless Work, merged research.** Their team merged 9 of our pull requests into
+[agentic-escrow-research](https://github.com/Trustless-Work/agentic-escrow-research): 4 on 21 Sep 2026
+([#1](https://github.com/Trustless-Work/agentic-escrow-research/pull/1) to [#4](https://github.com/Trustless-Work/agentic-escrow-research/pull/4))
+and 5 between 2 and 5 Nov 2026 ([#9](https://github.com/Trustless-Work/agentic-escrow-research/pull/9) to
+[#13](https://github.com/Trustless-Work/agentic-escrow-research/pull/13)). These are merged contributions,
+not an integration in use.
 
-**A real escrow cycle, liquidated with real money, not a description of one.** Beyond the merged PRs above, Nirium ran Trustless Work's own Multi-Release escrow contract end to end on mainnet, 3-sep-2026: deploy → fund → approve → release, a real 0.50 USDC, self-directed (one key holding every role, proving the mechanism, not a decision to open this flow to Payouts production - that waits on a written legal opinion). Four confirmed transactions, receiver balance moved by exactly 0.4985 USDC (0.50 minus Trustless Work's fixed 0.3% fee): [`4110dd16…12aefe84`](https://stellar.expert/explorer/public/tx/4110dd16df6c7cdaf50d89f7402e3e51de0ac4f63255f6601e800e3912aefe84) → [`7b181a13…451c09c`](https://stellar.expert/explorer/public/tx/7b181a13160d6d7170f78ba9a4e15309cc0a8f6e20a1db01adfcdb667451c09c) → [`a3aa35a2…4096ca5`](https://stellar.expert/explorer/public/tx/a3aa35a272774547d3ca4ce5a32e361641daac6cf829ecf8951b83a194096ca5) → [`0c533088…a8192b`](https://stellar.expert/explorer/public/tx/0c533088ab6326a78b9f79c197b7636ca4662a0d72562968ddea37f370a8192b). Full detail, including the deploy-path timing evidence, in the [nirium-core mirror's README](https://github.com/nirium-protocol/nirium-core#readme).
+**One escrow cycle on mainnet, our own closed test.** On 3 Sep 2026 we ran their public
+Multi-Release escrow contract once with 0.50 USDC of our own and one key holding every role:
+[`4110dd16…12aefe84`](https://stellar.expert/explorer/public/tx/4110dd16df6c7cdaf50d89f7402e3e51de0ac4f63255f6601e800e3912aefe84) →
+[`7b181a13…451c09c`](https://stellar.expert/explorer/public/tx/7b181a13160d6d7170f78ba9a4e15309cc0a8f6e20a1db01adfcdb667451c09c) →
+[`a3aa35a2…4096ca5`](https://stellar.expert/explorer/public/tx/a3aa35a272774547d3ca4ce5a32e361641daac6cf829ecf8951b83a194096ca5) →
+[`0c533088…a8192b`](https://stellar.expert/explorer/public/tx/0c533088ab6326a78b9f79c197b7636ca4662a0d72562968ddea37f370a8192b)
+(deploy, fund, approve, release). The receiver got 0.4985 USDC, 0.50 minus the contract's
+0.3% fee. It shows the contract flow works; it is not usage and not something we offer.
 
 ## 6. Upstream contributions
 
-Every pull request we got merged in other teams' repos, with who merged it
-and when, is in the [README's table](../README.md#merged-pull-requests-in-other-teams-repos).
+The 28 pull requests we got merged in other teams' repos for Nirium on Stellar and for
+x402 core, with who merged each one and when, are in the [README's table](../README.md#merged-pull-requests-in-other-teams-repos).
 Below are the bugs we found and reported in code we don't control. The
 strongest kind of evidence: a maintainer with no reason to agree if it
 weren't real, agreeing.
@@ -187,7 +234,8 @@ Approvals between the two maintainers (@Eras256 and @M0nsxx) are often AI-assist
 (Horizon, GitHub's API, the running API itself, `nirium-cli verify`) before
 being written down - not copied from an internal doc or an earlier draft.
 Last verified: 22 Nov 2026 (sections 2 to 4 and the Stellar Wave
-counts in section 7 were updated on 25 Nov 2026). Re-checked on 21 Dec 2026:
+counts in section 7 were updated on 25 Nov 2026). Re-checked on 24 Dec 2026: the example receipts in section 2,
+the payment count in section 3, sections 5 and 7, the state of every row in section 6, and
+every transaction linked here on Horizon. Re-checked on 21 Dec 2026:
 the payment count and dates in section 3, the node list in section 1 (`/api/nodes`),
-the Stellar Wave counts in section 7, and the links on this page. Not re-read
-line by line that day: sections 5 and 6 beyond their links.*
+the Stellar Wave counts in section 7, and the links on this page.*
