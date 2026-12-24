@@ -2,7 +2,7 @@
 
 Verifiable receipts and agentic payments (x402) for **Nirium Protocol** on Stellar/Soroban - Python client.
 
-- **Audit Trail:** anchor a SHA-256 of any event to IPFS and get back a CID that anyone can re-check, optionally signed with your agent's own Stellar key so it also proves *who* declared it, and optionally with a post-quantum (ML-DSA-65) signature too. See [Audit Trail](#audit-trail).
+- **Audit Trail:** anchor a SHA-256 of any event to IPFS and get back a CID that anyone can re-check, optionally signed with your agent's own Stellar key so it also proves *which key* declared it, and optionally with a post-quantum (ML-DSA-65) signature too. See [Audit Trail](#audit-trail).
 - **x402 payments:** pay for x402 APIs with `init_x402()` / `x402_fetch()`, or from any LangChain agent with `NiriumX402Tool`.
 
 **Status:** x402 and Audit Trail run on Stellar mainnet; MPP Charge does not work in this version; Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026. Every claim, with its network, date and transaction hash: [EVIDENCE.md](https://github.com/nirium-protocol/nirium/blob/main/EVIDENCE.md).
@@ -56,9 +56,9 @@ print(anchor["cid"])
 
 Anchor a **hash** rather than the data itself: nobody can guarantee that something is deleted from IPFS (anyone with the CID may have kept a copy), so raw personal data could outlive any erasure request.
 
-### Signed receipts: prove who declared it
+### Signed receipts: prove which key declared it
 
-The CID proves the fact was not altered. Add `agent` and it also proves which key declared it: your agent signs `nirium-audit-v1:<sha256>` with its own Stellar key, locally. Only the signature and the public key are sent; an invalid signature is rejected with `400` and nothing is anchored.
+The CID proves the fact was not altered. Add `agent` and it also proves which key declared it, not who that key belongs to: your agent signs `nirium-audit-v1:<sha256>` with its own Stellar key, locally. Only the signature and the public key are sent; an invalid signature is rejected with `400` and nothing is anchored.
 
 ```python
 import base64, hashlib, os
@@ -76,13 +76,33 @@ anchor = await agent.anchor_audit_record(
 print(anchor["cid"], anchor["attestedBy"])
 ```
 
-Or let the SDK sign: `signer=kp` does the same and raises if the node does not confirm the key in `attestedBy`.
+Or let the SDK sign: `signer=kp` does the same and raises if the node does not confirm the key in `attestedBy`. The full flow, sign, anchor and verify:
 
 ```python
-anchor = await agent.anchor_audit_record(record={"order": "A-12", "amount": "0.05"}, signer=kp, signer_id="my-agent")
+import asyncio, os
+from nirium import Agent
+from stellar_sdk import Keypair
+
+async def main():
+    kp = Keypair.from_secret(os.environ["AGENT_SECRET"])   # signs here, never sent
+    agent = Agent(api_url="https://nirium-agent.fly.dev")   # testnet, no API key needed
+    anchor = await agent.anchor_audit_record(
+        record={"order": "A-12", "amount": "0.05"}, signer=kp, signer_id="my-agent",
+    )
+    print(anchor["cid"], anchor["attestedBy"])
+
+asyncio.run(main())
 ```
 
-Put amounts in a `record` as strings (`"0.05"`), not floats: the node hashes the record the way JavaScript writes it, and JavaScript writes some floats differently, so the SDK refuses them.
+```bash
+npx nirium-cli verify <cid> --require-signature --json   # "ok": true, "signatureStatus": "valid"
+```
+
+To sign in one place and anchor in another, `attest_audit_record(kp, record=...)` returns the `agent` block and `audit_content_sha256(record=...)` the hash it covers.
+
+The signature proves that the holder of that key declared this exact content. It does not prove that the content is true, who is behind the key, or when it was signed; `signer_id` is a label the signature does not cover.
+
+Put amounts in a `record` as strings (`"0.05"`), not floats, and the same for integers beyond 2^53 - 1: the node hashes the record the way JavaScript writes it, and JavaScript writes those differently, so the SDK refuses them.
 
 ### Post-quantum signature
 
@@ -246,6 +266,22 @@ except X402PolicyError as e:
 Only an `ALLOW` reaches the signer. Everything else signs nothing: `DENY`, `WAIT`, an unhandled exception (fails closed), no answer before the deadline (`policy_timeout_ms`, default 5000 ms, never more than half the payment's `maxTimeoutSeconds`), a malformed answer, or an `ALLOW` past its `expiresAt`. Without `policy`, `x402_fetch()` behaves exactly as before.
 
 **Stale ALLOW.** With `current_version` set, it is read after the `ALLOW` and right before signing, and the `ALLOW` signs only if its `policyVersion` matches. A rejected, empty or late read signs nothing. This check narrows the window to the step between the read and the signer call.
+
+**Refuse a payee that looks like a known one.** Address poisoning: an attacker sends dust from an address with the same first and last characters as one your wallet already paid, and waits for it to be copied from the history. `with_payee_lookalike_check(policy, known_payees)` answers `DENY` before anything is signed when the payee has the same first and last 4 characters as a known one but is a different address. The reason starts with `payee.lookalike` and names the address it imitates.
+
+```python
+from nirium import find_lookalike_payee, with_payee_lookalike_check
+
+agent.init_x402(
+    secret_key="S...",
+    policy=with_payee_lookalike_check(policy, ["GA22MHPW...", "GAZ3P265..."]),  # full addresses
+)
+
+find_lookalike_payee(pay_to, known_payees)           # the address it imitates, or None
+find_lookalike_payee(pay_to, known_payees, chars=6)  # match 6 characters at each end
+```
+
+It runs before your policy and reads `known_payees` once; if your list grows, call `find_lookalike_payee` inside your own policy. It is not an allowlist: an address that resembles no known payee goes on to your policy, and a match on only one end does not count.
 
 **What this does not do.** It is a check on the agent side, not account-level enforcement: code in the same process that holds the raw secret key can still sign directly, and nothing on-chain enforces the policy. It does not solve pending-capacity reservation (concurrent requests that observe the same remaining capacity): two calls evaluated at the same time can each fit a limit that together they exceed, and an aggregate cap must be held by your policy store.
 

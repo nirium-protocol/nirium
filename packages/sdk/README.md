@@ -2,7 +2,7 @@
 
 Verifiable receipts and agentic payments (x402) for **Nirium Protocol** on Stellar/Soroban.
 
-- **Audit Trail:** anchor a SHA-256 of any event to IPFS and get back a CID that anyone can re-check, optionally signed with your agent's own Stellar key so it also proves *who* declared it. See [Audit Trail](#audit-trail).
+- **Audit Trail:** anchor a SHA-256 of any event to IPFS and get back a CID that anyone can re-check, optionally signed with your agent's own Stellar key so it also proves *which key* declared it. See [Audit Trail](#audit-trail).
 - **x402 payments, both directions:** pay for other APIs with `initX402()` and charge for your own with `x402Serve()`. An MPP Charge client is included, experimental.
 
 **Status:** x402 and Audit Trail run on Stellar mainnet; MPP Charge is verified on testnet and untested on mainnet, and its client fails from 0.20.0 on until `@stellar/mpp` supports stellar-sdk 17 (use 0.19.8 for MPP, see [MPP Charge](#mpp-charge-experimental)); Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026. Every claim, with its network, date and transaction hash: [EVIDENCE.md](https://github.com/nirium-protocol/nirium/blob/main/EVIDENCE.md).
@@ -51,9 +51,9 @@ console.log(anchor.cid);
 
 Anchor a **hash** rather than the data itself: nobody can guarantee that something is deleted from IPFS (anyone with the CID may have kept a copy), so raw personal data could outlive any erasure request.
 
-### Signed receipts: prove who declared it
+### Signed receipts: prove which key declared it
 
-The CID proves the fact was not altered. Sign it and it also proves which key declared it: `nirium-audit-v1:<content_sha256>`, signed locally with your own Stellar key. Only the signature and the public key are sent; an invalid signature is rejected with `400` and nothing is anchored.
+The CID proves the fact was not altered. Sign it and it also proves which key declared it, not who that key belongs to: `nirium-audit-v1:<content_sha256>`, signed locally with your own Stellar key. Only the signature and the public key are sent; an invalid signature is rejected with `400` and nothing is anchored.
 
 Pass `signer` and the SDK does the signing, and throws if the node does not confirm the same key in `attestedBy`:
 
@@ -182,7 +182,7 @@ npx nirium-cli verify <cid> --hash <64-hex-sha256>
 | Post-quantum (preview) | `pqKeygen()`, `pqKeyId()`, `attestPq()`, `verifyPq()`, `pqKeyRegistrationOperation()`, `findFirstPqKeyRegistration()`, `checkPqKeyRegistration()`, `findPqKeyRegistration()` |
 | Admin | `configureLLM()` |
 | WebSocket | `subscribe()`, `onLog()`, `disconnect()` |
-| x402 Payments | `initX402()`, `x402Fetch()` |
+| x402 Payments | `initX402()`, `x402Fetch()`; functions, not `Agent` methods: `withPayeeLookalikeCheck()`, `findLookalikePayee()` |
 | MPP Charge client (experimental, see below) | `initMpp()`, `mppFetch()` |
 
 ## Authentication
@@ -370,6 +370,24 @@ proof.outcome; // verified | mismatch | forwarded | absent | malformed | uncheck
 ```
 
 DNS goes through DNS over HTTPS (Cloudflare by default; `dohResolver({ url })` or your own `resolveTxt` replaces it). `evaluatePayToProofs()` judges answers you fetched yourself, and `payToProofMessage(domain, address, issued)` builds the message a seller signs. Only the exact host counts, and the proof binds through whoever controls the domain.
+
+#### Refuse a payee that looks like a known one
+
+Address poisoning: an attacker sends dust from an address with the same first and last characters as one your wallet already paid, and waits for it to be copied from the history. `withPayeeLookalikeCheck(policy, knownPayees)` answers `DENY` before anything is signed when the payTo has the same first and last 4 characters as a known payee but is a different address. The reason starts with `payee.lookalike` and names the address it imitates.
+
+```ts
+import { withPayeeLookalikeCheck, findLookalikePayee } from 'nirium';
+
+agent.initX402({
+  secretKey: process.env.STELLAR_SECRET,
+  policy: withPayeeLookalikeCheck(myPolicy, ['GA22MHPW...', 'GAZ3P265...']), // full addresses
+});
+
+findLookalikePayee(payTo, knownPayees);              // the address it imitates, or undefined
+findLookalikePayee(payTo, knownPayees, { chars: 6 }); // match 6 characters at each end
+```
+
+It runs before your policy and reads `knownPayees` once; if your list grows, call `findLookalikePayee` inside your own `evaluate`. **It is not an allowlist:** an address that resembles no known payee goes on to your policy, and a match on only one end does not count.
 
 ### MPP Charge (experimental)
 

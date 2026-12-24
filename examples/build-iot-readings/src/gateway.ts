@@ -26,7 +26,7 @@ export function attestBatch(
 ): AgentAttestationInput {
     return {
         key: gatewayKeypair.publicKey(),
-        signature: gatewayKeypair.sign(Buffer.from(statementFor(sha256), 'utf8')).toString('base64'),
+        signature: Buffer.from(gatewayKeypair.sign(Buffer.from(statementFor(sha256), 'utf8'))).toString('base64'),
         id,
     };
 }

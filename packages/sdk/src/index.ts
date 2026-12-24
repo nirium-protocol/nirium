@@ -30,6 +30,8 @@ export { checkPayToProof, evaluatePayToProofs, payToProofMessage, dohResolver } 
 export type {
     PayToOutcome, PayToProofResult, PayToProofOptions, PayToDnsAnswer, PayToFileAnswer,
 } from './payto-proof';
+export { findLookalikePayee, withPayeeLookalikeCheck } from './payee-lookalike';
+export type { PayeeLookalikeOptions } from './payee-lookalike';
 export type { X402DecisionCode, X402DecisionEvidence } from './x402-policy';
 export * from './pq';
 

@@ -160,7 +160,7 @@ function buildAgentAttestation(
   const statement = `nirium-audit-v1:${contentSha256}`;
   return {
     key: keypair.publicKey(),
-    signature: keypair.sign(Buffer.from(statement, 'utf8')).toString('base64'),
+    signature: Buffer.from(keypair.sign(Buffer.from(statement, 'utf8'))).toString('base64'),
     ...(agentId ? { id: agentId } : {}),
   };
 }

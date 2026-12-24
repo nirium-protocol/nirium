@@ -17,19 +17,21 @@ test/                  8 offline tests (no network, no model API calls)
 
 ## Package versions tested
 
-Pinned in `package.json` and `package-lock.json`. The testnet evidence below was produced with these
-exact versions on Node.js 24.22.2 (the SDK requires Node.js >= 22.12.0).
+Pinned in `package.json` and `package-lock.json` (Node.js >= 22.12.0). The testnet evidence below was
+produced with `nirium` 0.19.8 and `@x402/*` 2.32.0 on Node.js 24.22.2. The versions in this table were
+updated on 22 Dec 2026, and the full demo was run again on testnet by the Nirium team as a self-test
+([`8c5ae1d0...`](https://stellar.expert/explorer/testnet/tx/8c5ae1d003adb371521ff55264d5596efeaed6a8b8512356d40f1a84982879c6)).
 
 | Package | Version |
 |---|---|
 | `ai` | `7.0.179` |
 | `@ai-sdk/openai` | `4.0.122` (only needed for a real model call) |
-| `nirium` | `0.19.8` |
+| `nirium` | `0.25.1` |
 | `zod` | `4.6.7` |
-| `@x402/core` | `2.32.0` |
-| `@x402/express` | `2.32.0` |
-| `@x402/extensions` | `2.32.0` |
-| `@x402/stellar` | `2.32.0` |
+| `@x402/core` | `2.35.0` |
+| `@x402/express` | `2.35.0` |
+| `@x402/extensions` | `2.35.0` |
+| `@x402/stellar` | `2.35.0` |
 | `express` | `5.3.0` |
 
 ## How the tool works

@@ -85,6 +85,9 @@ A free facilitator key comes from `https://channels.openzeppelin.com/testnet/gen
 | Oracle key (public) | `GBHLTJVYQEQAZODSOLP4T7BB2PQ4QAT3UEZSNJQAHKPFIWIGYAU5QSVU` |
 | Buyer key (public) | `GC6BROR4USXYDKLEEVAEHODMJ2HHXINN2Q2VEZGJ56VQ4SKD7RMJSPXW` |
 
+The contract above was deployed on 20 Nov 2026 with `soroban-sdk` 25. The source
+now uses `soroban-sdk` 26, so a new build gives a different wasm.
+
 Transactions signed by these keys:
 
 | Step | Transaction |

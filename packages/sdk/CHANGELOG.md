@@ -2,6 +2,10 @@
 
 All notable changes to the `nirium` package are documented here.
 
+## Unreleased
+
+- New, opt-in: `withPayeeLookalikeCheck(policy, knownPayees)` refuses a payment, before signing, to an address that has the same first and last 4 characters as a known payee but is not that payee (address poisoning). DENY, with a reason that starts with `payee.lookalike` and names the address it imitates. `findLookalikePayee(payTo, knownPayees, { chars })` is the check on its own, to call inside any policy.
+
 ## 0.25.1 - 2026-12-16
 
 README only, no code change: documents what 0.25.0 added and was missing from the README (refusal codes, `checkReceiptExtensions`, `x402AttemptId`, payout proofs with `withPayToProof` and `checkPayToProof`), lists the receipt, private-record and post-quantum functions in API Coverage, says the MPP known issue applies from 0.20.0 on (not only 0.20.0 and 0.21.0), and moves a paragraph of the policy conformance section back to its place.

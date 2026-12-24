@@ -1,7 +1,7 @@
 {
   "name": "nirium-mcp",
-  "version": "0.10.1",
-  "description": "MCP server that lets an AI assistant (Claude, Cursor, VS Code Copilot) use Nirium on Stellar: receipts anyone can verify, Reporting summaries and paid x402 endpoints in USDC. MPP tools are experimental.",
+  "version": "0.11.1",
+  "description": "MCP server that lets an AI assistant (Claude, Cursor, VS Code Copilot) use Nirium on Stellar: receipts anyone can verify, Reporting summaries, and payments to any x402 seller in USDC within limits you set. MPP tools are experimental.",
   "mcpName": "io.github.nirium-protocol/nirium-mcp",
   "main": "dist/index.js",
   "bin": {
@@ -35,7 +35,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.27.1",
-    "@noble/post-quantum": "^0.7.1",
+    "@noble/post-quantum": "^0.8.0",
     "@stellar/mpp": "^0.7.1",
     "@stellar/stellar-sdk": "^17.4.0",
     "@x402/core": "^2.32.0",
@@ -43,7 +43,7 @@
     "@x402/stellar": "^2.32.0",
     "mppx": "^0.6.31",
     "viem": "^2.57.16",
-    "zod": "^3.25.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^25.9.9",
@@ -66,6 +66,7 @@
   ],
   "license": "Apache-2.0",
   "overrides": {
+    "axios": "^1.21.0",
     "cross-spawn": "^7.1.2",
     "viem": {
       "ws": "^8.23.1"
