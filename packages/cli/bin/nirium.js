@@ -170,6 +170,23 @@ const DEFAULT_GATEWAYS = [
     'https://dweb.link',
 ];
 
+const VERIFY_RECEIPT_META = Symbol('verifyReceiptMeta');
+const MAX_RECEIPT_META_CHARS = 200;
+
+// `tag` and `anchoredAt` come from the fetched document and are not covered by
+// the hash or by `--sign`, so strip ANSI escape sequences and C0/C1/Unicode
+// line-break control characters before printing them above the verdict.
+function normalizeOptionalString(value) {
+    if (typeof value !== 'string') return undefined;
+    const cleaned = value
+        .replace(/\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])/g, ' ')
+        .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ')
+        .trim()
+        .slice(0, MAX_RECEIPT_META_CHARS)
+        .trimEnd();
+    return cleaned.length > 0 ? cleaned : undefined;
+}
+
 // --- COMMAND: verify ---
 program
     .command('verify')
@@ -2157,14 +2174,6 @@ async function fetchAndVerifyCid(cid, gateways = 'https://gateway.pinata.cloud',
                 : `Could not fetch the CID from any of ${list.length} gateway(s) - see attempts for each failure`,
         attempts,
     };
-}
-
-const VERIFY_RECEIPT_META = Symbol('verifyReceiptMeta');
-
-function normalizeOptionalString(value) {
-    if (typeof value !== 'string') return undefined;
-    const trimmed = value.trim();
-    return trimmed.length > 0 ? trimmed : undefined;
 }
 
 function formatVerifyOutput(result) {
