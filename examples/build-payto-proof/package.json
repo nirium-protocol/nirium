@@ -1,0 +1,39 @@
+{
+  "name": "nirium-build-payto-proof-example",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An x402 buyer that refuses to sign when the quoted payTo is not the address the seller's domain publishes (x402 Payout Proofs draft), on stellar:testnet.",
+  "scripts": {
+    "keys": "node --import tsx src/cli.ts keys",
+    "setup": "node --import tsx src/cli.ts setup",
+    "seller": "node --import tsx src/cli.ts seller",
+    "buy": "node --import tsx src/cli.ts buy",
+    "buy:swapped": "node --import tsx src/cli.ts buy-swapped",
+    "verify": "node --import tsx src/cli.ts verify",
+    "test": "node --import tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0",
+    "@x402/core": "^2.32.0",
+    "@x402/express": "^2.32.0",
+    "dotenv": "^17.4.2",
+    "express": "^5.2.1",
+    "nirium": "^0.25.1",
+    "nirium-cli": "^4.3.3"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.19.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "license": "Apache-2.0",
+  "overrides": {
+    "axios": "^1.21.0"
+  }
+}
