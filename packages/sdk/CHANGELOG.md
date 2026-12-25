@@ -2,13 +2,17 @@
 
 All notable changes to the `nirium` package are documented here.
 
+## 0.25.4 - 2026-12-25
+
+- `ResilientSignalClient` keeps the process alive while it waits to reconnect. When the connection was the only thing running, Node exited instead of reconnecting. Call `close()` to stop it.
+
 ## 0.25.3 - 2026-12-25
 
 - `apiKey` is optional in `new Agent({ ... })`, and no empty `x-api-key` header is sent without one. Anchoring and verifying receipts, reporting and paying with x402 never needed a key, but TypeScript asked for it.
 - Marked `@deprecated`: `getStrategies()`, `getSkills()` and `getSkillMarketplace()`, whose node routes answer `410` since 24 Dec 2026. The example your editor shows for `Agent` is now a signed receipt; it was a call to a closed route.
 - README: starts with a signed receipt you can run with no account and no API key.
 
-## 0.25.2 - 2026-12-24
+## 0.25.2 - 2026-12-25
 
 - `checkReceiptExtensions()` reads values strictly, same as the CLI: a hash, host or time inside an array fails its check (it passed), and a value of the wrong type fails instead of throwing.
 - `findFirstPqKeyRegistration()`, `checkPqKeyRegistration()` and `findPqKeyRegistration()` throw when Horizon answers without the list of operations, instead of saying the key is not registered.
