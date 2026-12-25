@@ -6,6 +6,7 @@ All notable changes to the `nirium` package are documented here.
 
 - `apiKey` is optional in `new Agent({ ... })`, and no empty `x-api-key` header is sent without one. Anchoring and verifying receipts, reporting and paying with x402 never needed a key, but TypeScript asked for it.
 - Marked `@deprecated`: `getStrategies()`, `getSkills()` and `getSkillMarketplace()`, whose node routes answer `410` since 24 Dec 2026. The example your editor shows for `Agent` is now a signed receipt; it was a call to a closed route.
+- `ResilientSignalClient` keeps the process alive while it waits to reconnect. When the connection was the only thing running, Node exited instead of reconnecting. Call `close()` to stop it.
 - README: starts with a signed receipt you can run with no account and no API key.
 
 ## 0.25.2 - 2026-12-24
