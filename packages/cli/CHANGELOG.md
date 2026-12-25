@@ -2,7 +2,7 @@
 
 All notable changes to the `nirium-cli` package are documented here.
 
-## Unreleased
+## 4.4.0 - 2026-12-24
 
 - `nirium verify` prints what a receipt says on its own line, with control characters, line breaks, invisible and direction marks as `\uXXXX`, and marks `agent.id` as "a label, not signed". `--json` escapes the same characters and reads back as the same values. `nirium doctor --seller` does the same with the seller's text.
 - A file that writes the same key twice in one object, or holds a number too big to be read, is refused: it could show a reader something other than what was signed. It fails with `availability: "unreadable"`, and so does a file that is not JSON, which was reported as a gateway error. `--seller-receipt` files follow the same rule.

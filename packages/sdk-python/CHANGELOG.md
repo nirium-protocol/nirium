@@ -2,7 +2,7 @@
 
 All notable changes to the `nirium` (PyPI) package are documented here.
 
-## Unreleased
+## 0.15.2 - 2026-12-24
 
 - `verify_pq()` and `pq_key_id()` read base64 with or without its padding, like the node, the CLI and the TypeScript SDK: a receipt they accept is no longer reported as malformed here.
 - `find_first_pq_key_registration()` and `check_pq_key_registration()` raise when Horizon answers without the list of operations, or without the next page of a full one, instead of saying the key is not registered.

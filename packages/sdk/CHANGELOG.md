@@ -2,7 +2,7 @@
 
 All notable changes to the `nirium` package are documented here.
 
-## Unreleased
+## 0.25.2 - 2026-12-24
 
 - `checkReceiptExtensions()` reads values strictly, same as the CLI: a hash, host or time inside an array fails its check (it passed), and a value of the wrong type fails instead of throwing.
 - `findFirstPqKeyRegistration()`, `checkPqKeyRegistration()` and `findPqKeyRegistration()` throw when Horizon answers without the list of operations, instead of saying the key is not registered.
