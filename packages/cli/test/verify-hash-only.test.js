@@ -381,6 +381,6 @@ test('the last line says when a pass covers less than a signed record', async ()
     assert.equal((await verifyHuman(named)).code, 1);
     const r = await verifyHuman(named, '--allow-unsigned');
     assert.equal(r.code, 0);
-    assert.match(r.out, /PASSED \(integrity only: no signature says who declared it\)/);
+    assert.match(r.out, /PASSED \(integrity only: no signature says which key declared it\)/);
     assert.ok(!r.out.includes(signer.publicKey()), r.out);
 });

@@ -2,8 +2,10 @@
 
 All notable changes to the `nirium` package are documented here.
 
-## 0.25.2 - 2026-12-24
+## 0.25.2 - 2026-12-25
 
+- `apiKey` is optional in `new Agent({ ... })`, and no empty `x-api-key` header is sent without one. Anchoring and verifying receipts, reporting and paying with x402 never needed a key, but TypeScript asked for it.
+- Marked `@deprecated`: `getStrategies()`, `getSkills()` and `getSkillMarketplace()`, whose node routes answer `410` since 24 Dec 2026. The example your editor shows for `Agent` is now a signed receipt; it was a call to a closed route.
 - `checkReceiptExtensions()` reads values strictly, same as the CLI: a hash, host or time inside an array fails its check (it passed), and a value of the wrong type fails instead of throwing.
 - `findFirstPqKeyRegistration()`, `checkPqKeyRegistration()` and `findPqKeyRegistration()` throw when Horizon answers without the list of operations, instead of saying the key is not registered.
 - New, opt-in: `withPayeeLookalikeCheck(policy, knownPayees)` refuses a payment, before signing, to an address that has the same first and last 4 characters as a known payee but is not that payee (address poisoning). DENY, with a reason that starts with `payee.lookalike` and names the address it imitates. `findLookalikePayee(payTo, knownPayees, { chars })` is the check on its own, to call inside any policy.
