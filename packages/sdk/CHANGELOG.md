@@ -2,6 +2,10 @@
 
 All notable changes to the `nirium` package are documented here.
 
+## 0.25.4 - 2026-12-25
+
+- `ResilientSignalClient` keeps the process alive while it waits to reconnect. When the connection was the only thing running, Node exited instead of reconnecting. Call `close()` to stop it.
+
 ## 0.25.3 - 2026-12-25
 
 - `apiKey` is optional in `new Agent({ ... })`, and no empty `x-api-key` header is sent without one. Anchoring and verifying receipts, reporting and paying with x402 never needed a key, but TypeScript asked for it.
