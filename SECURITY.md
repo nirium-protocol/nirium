@@ -50,8 +50,8 @@ The Soroban contracts, the frontend at nirium.xyz and the agent API at nirium-ag
 
 **Update, 2026-10-23 (checked against this repo's own README that day):** this section previously said the protocol "is currently deployed on Stellar Testnet only and uses test tokens with no monetary value" - that contradicted the README's own "Mainnet (real value)" section in the same repo. The corrected picture:
 
-- **NiriumVault and NiriumProtocol** (the Soroban contracts, published in `nirium-core`, not this repo) remain **Stellar Testnet only**, audit-gated, no real funds ever reach them. A formal third-party audit is planned for Month 3 of operations (Soroban layer via SCF Audit Bank; API/server layer independently funded).
-- **Three things move real value on mainnet today**, none of them custodied by a Nirium-held key: a settled x402 micropayment, a treasury vault deployment the client signs, and an autonomous `Invest` the agent signs on a third-party DeFindex vault whose contract gives the agent no way to withdraw funds (see the README's "Mainnet (real value)" table for the transaction hashes). **Update, 2 Dec 2026:** Treasury was tested only with the team's own funds and discontinued on 30 Nov 2026, so today only settled x402 payments move real value on mainnet.
+- **NiriumVault and NiriumProtocol** (the Soroban contracts, published in `nirium-core`, not this repo) remain **Stellar Testnet only**, audit-gated, no real funds ever reach them. They will not go to mainnet without an independent audit, and none is scheduled today. **Update, 2026-12-24:** this line said an audit was planned for "Month 3 of operations"; that plan is no longer current.
+- **Only x402 payments move real value on mainnet**, signed by the client and settled by an independent facilitator, never with a Nirium-held key. **Update, 2026-12-24:** this item used to list two Treasury operations as well. Treasury was tested only with the team's own funds and discontinued on 30 Nov 2026.
 
 **Internal security review (May 2026):** a self-assessment by the team, not a third-party audit or certification. **Update, 2026-10-12:** this line previously reported an aggregate score ("83/83 vectors PASS, 0 critical, 0 high"). A pass count from our own checklist is not an independent rating, so it is no longer shown. Full report: [INTERNAL_SECURITY_AUDIT.md](https://github.com/nirium-protocol/nirium-core/blob/main/INTERNAL_SECURITY_AUDIT.md) (that file lives in the `nirium-core` repo, not this one).
 
@@ -80,7 +80,7 @@ The Soroban contracts, the frontend at nirium.xyz and the agent API at nirium-ag
 - Prompt injection sanitization on all LLM inputs
 - Prototype pollution guard
 - HMAC-SHA256 webhook signature validation
-- Rate limiting per API-key tier (free: 10 requests/min and 100/day; sandbox: 60/min; institutional: 300/min) and per route (public routes 100/min; Audit Trail anchoring and escrow routes 20/min). **Update, 2026-11-22 (checked against the agent code):** this line previously read "60/30/300 rpm by tier", which did not match the configured limits
+- Rate limiting per API-key tier (free: 20 requests/min and 100/day; sandbox: 60/min; institutional: 300/min) and per route (public routes 100/min; Audit Trail anchoring and escrow routes 20/min). **Update, 2026-11-22 (checked against the agent code):** this line previously read "60/30/300 rpm by tier", which did not match the configured limits. **Update, 2026-12-24:** the free tier is 20 requests/min, not 10
 - domainLock and response obfuscation modules exist in the repo but are not mounted on any route. **Update, 2026-10-12 (checked against the agent codebase that day):** this line previously also listed "AML screening" as a live control. The AML middleware was never imported or mounted on any route and has been removed as dead code.
 
 **Infrastructure:**
@@ -106,8 +106,8 @@ We appreciate the security research community's efforts. Reporters of valid secu
 
 - **Security issues:** niriumprotocol@gmail.com
 - **General inquiries:** niriumprotocol@gmail.com
-- **Twitter/X:** [@Niriumstellar](https://x.com/Niriumstellar)
+- **Twitter/X:** [@niriumprotocol](https://x.com/niriumprotocol)
 
 ---
 
-*This security policy is effective as of May 12, 2026.*
+*This security policy is effective as of May 12, 2026. Last updated December 24, 2026.*

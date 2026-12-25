@@ -115,7 +115,7 @@ limits: EVIDENCE, section 15.
   Settlement on testnet goes through a hosted facilitator and sometimes
   fails on the first try; a retry settles.
 
-Live counts, each labeled with its source: [nirium.xyz/stats](https://nirium.xyz/stats).
+Live counts, each labeled with its source: [nirium.xyz/proof](https://nirium.xyz/proof).
 
 ## 4. Treasury and Payouts
 
@@ -141,7 +141,7 @@ a raw Stellar key. What you can check:
 
 - **Merged, not just proposed**: [nirium-pollar-adapter PR #1](https://github.com/nirium-protocol/nirium-pollar-adapter/pull/1) (deferred-mode wallet funding) merged 29 Aug 2026.
 - **Live demo**: [nirium-pollar-x402-demo.vercel.app](https://nirium-pollar-x402-demo.vercel.app) - log in with Google, pay a real x402 endpoint, holding zero XLM end to end. Testnet only. The live demo is deployed by our team. The fix for its `XDR Read Error`, caused by two Stellar SDK versions in the demo's dependencies, is in [pollar-apps#37](https://github.com/pollar-xyz/pollar-apps/pull/37), merged by Pollar on 28 Nov 2026. Pollar's own x402 guide links this demo.
-- **Two mainnet transactions, both our own tests**: a payment [`25ebaf9a…`](https://stellar.expert/explorer/public/tx/25ebaf9aa7e72c1c3edcc43a1c18aaa102c12eee42c57e02fed4fda79af6605d) settled 27 Jul 2026 (evidence anchored at [`QmZiwxidm…`](https://gateway.pinata.cloud/ipfs/QmZiwxidm7pcTqNufxzFyUc7qJrCRN2TKRNwcXkg7vUUwR)), and our own test account, signed in with Google, paying $0.02 USDC on mainnet (5 Aug 2026), [`e4fa3df9…`](https://stellar.expert/explorer/public/tx/e4fa3df9cb225a4d7f64dd0082eb38218ada4b4af3378f288989a5d4b1116ed9), holding zero XLM throughout. Both detailed in [nirium-pollar-adapter's own README](https://github.com/nirium-protocol/nirium-pollar-adapter#readme).
+- **Two mainnet transactions, both our own tests**: a payment [`25ebaf9a…`](https://stellar.expert/explorer/public/tx/25ebaf9aa7e72c1c3edcc43a1c18aaa102c12eee42c57e02fed4fda79af6605d) settled 27 Jul 2026 (evidence anchored at [`QmZiwxidm…`](https://nirium.xyz/verify?cid=QmZiwxidm7pcTqNufxzFyUc7qJrCRN2TKRNwcXkg7vUUwR)), and our own test account, signed in with Google, paying $0.02 USDC on mainnet (5 Aug 2026), [`e4fa3df9…`](https://stellar.expert/explorer/public/tx/e4fa3df9cb225a4d7f64dd0082eb38218ada4b4af3378f288989a5d4b1116ed9), holding zero XLM throughout. Both detailed in [nirium-pollar-adapter's own README](https://github.com/nirium-protocol/nirium-pollar-adapter#readme).
 
 The demo-app integration itself,
 [pollar-apps#30](https://github.com/pollar-xyz/pollar-apps/pull/30), was
@@ -222,7 +222,7 @@ omit it - caught 2026-09-28 re-verifying this page.
 
 ### Stellar Wave on Drips (from 18 Nov 2026)
 
-Since Wave 11 we also publish issues on [Stellar Wave](https://www.drips.network/wave): 86 so far, labeled [`Stellar Wave`](https://github.com/nirium-protocol/nirium/issues?q=label%3A%22Stellar+Wave%22). Contributors apply with a plan and we assign by merit. Only merged work counts: 25 PRs had merged when Wave 11 closed on 25 Nov 2026, each listed in EVIDENCE; 45 of the 70 issues then published were still open; on 24 Dec 2026, 50 of the 86 are open. PRs merged after that date are listed separately: #499 the same day, after the close; #635, merged 22 Dec 2026; three in Wave 12, merged 23 Dec 2026 (#633, #664 and #665); and two merged 24 Dec 2026, after Wave 12 closed (#693 and #694). Same rule as GrantFox: contributors earn Wave points, so this is people building on the code, not product demand. The running list is in [EVIDENCE.md](../EVIDENCE.md), section 14, and on [nirium.xyz/stats](https://nirium.xyz/stats).
+Since Wave 11 we also publish issues on [Stellar Wave](https://www.drips.network/wave): 86 so far, labeled [`Stellar Wave`](https://github.com/nirium-protocol/nirium/issues?q=label%3A%22Stellar+Wave%22). Contributors apply with a plan and we assign by merit. Only merged work counts: 25 PRs had merged when Wave 11 closed on 25 Nov 2026, each listed in EVIDENCE; 45 of the 70 issues then published were still open; on 24 Dec 2026, 50 of the 86 are open. PRs merged after that date are listed separately: #499 the same day, after the close; #635, merged 22 Dec 2026; three in Wave 12, merged 23 Dec 2026 (#633, #664 and #665); and two merged 24 Dec 2026, after Wave 12 closed (#693 and #694). Same rule as GrantFox: contributors earn Wave points, so this is people building on the code, not product demand. The running list is in [EVIDENCE.md](../EVIDENCE.md), section 14, and on [nirium.xyz/proof](https://nirium.xyz/proof).
 
 ## 8. How we review each other's pull requests
 
