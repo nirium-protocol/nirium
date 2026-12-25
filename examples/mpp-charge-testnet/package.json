@@ -1,0 +1,34 @@
+{
+  "name": "nirium-mpp-charge-testnet-example",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "One paid MPP Charge request with initMpp() against the upstream @stellar/mpp server on stellar:testnet.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "doctor": "node --import tsx src/doctor.ts",
+    "keys": "node --import tsx src/cli.ts keys",
+    "setup": "node --import tsx src/cli.ts setup",
+    "server": "node --import tsx src/cli.ts server",
+    "pay": "node --import tsx src/cli.ts pay",
+    "verify": "node --import tsx src/cli.ts verify",
+    "demo": "node --import tsx src/cli.ts demo",
+    "use-upstream-mpp": "bash scripts/use-upstream-mpp.sh"
+  },
+  "dependencies": {
+    "@stellar/mpp": "^0.7.1",
+    "@stellar/stellar-sdk": "^17.4.0",
+    "dotenv": "^17.4.2",
+    "mppx": "^0.6.31",
+    "nirium": "^0.25.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.30",
+    "tsx": "^4.23.12",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "license": "Apache-2.0"
+}
