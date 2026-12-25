@@ -51,7 +51,7 @@ Mainnet moves real XLM. `demo --mainnet 0.004 0.0035 0.0025` needs `SELLER_SECRE
 
 ## What it proves, and what it doesn't
 
-- **Proves:** the invoice and each receipt have not changed, who signed them, and that the payments named are on the ledger with those amounts.
+- **Proves:** the invoice and each receipt have not changed, which key signed them, and that the payments named are on the ledger with those amounts.
 - **A payment without a receipt still shows up**, marked `NO RECEIPT`, as long as it carries the invoice memo.
 - **Doesn't prove:** that nothing else was paid another way. A payment without that memo, in another asset, from another account or off the chain is not counted.
 - **Doesn't prove:** that the invoice is correct or that the buyer accepted it. This is not a tax document.

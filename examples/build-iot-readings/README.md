@@ -14,7 +14,7 @@ If any reading in a stored batch is altered, `check-batch` fails with a non-zero
 A receipt (CID) proves two things:
 
 - **The batch file hasn't changed since it was anchored.** `check-batch` recomputes the SHA-256 of the stored batch file bytes; any edit to any reading or manifest field produces a hash mismatch against the anchored CID.
-- **Who signed the batch anchor.** The gateway signed `nirium-audit-v1:<sha256>` with its own Stellar key, and `nirium verify` validates that signature against the gateway's public key. (Inside the batch file, each reading also carries its sensor's ed25519 signature.)
+- **Which key signed the batch anchor.** The gateway signed `nirium-audit-v1:<sha256>` with its own Stellar key, and `nirium verify` validates that signature against the gateway's public key. (Inside the batch file, each reading also carries its sensor's ed25519 signature.)
 
 It does **not** prove:
 

@@ -1,10 +1,10 @@
 export default function Home() {
   return (
     <main>
-      <h1>Nirium x402 Next.js example</h1>
+      <h1>A paid route in Next.js</h1>
       <p>
-        Call <code>/api/premium/signals</code> to receive an x402 payment
-        challenge, then retry with a <code>PAYMENT-SIGNATURE</code> header.
+        <code>/api/report</code> costs 0.02 USDC. Without a payment it answers <code>402</code> with the
+        price and the account to pay.
       </p>
     </main>
   );
