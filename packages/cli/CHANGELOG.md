@@ -2,11 +2,14 @@
 
 All notable changes to the `nirium-cli` package are documented here.
 
-## 4.4.0 - 2026-12-25
+## 4.4.1 - 2026-12-25
 
 - `nirium create bot` no longer points a new project at Nirium's hosted signal feed, which closed on 1 Dec 2026: the project it made could not connect to anything. It now asks for a server that speaks `/ws/signals` and says so when it finishes.
 - `nirium serve` answers a paid request with a plain example report.
 - Messages say "which key declared it", not "who": a signature shows which key signed, not who holds it.
+
+## 4.4.0 - 2026-12-25
+
 - `nirium verify` prints what a receipt says on its own line, with control characters, line breaks, invisible and direction marks as `\uXXXX`, and marks `agent.id` as "a label, not signed". `--json` escapes the same characters and reads back as the same values. `nirium doctor --seller` does the same with the seller's text.
 - A file that writes the same key twice in one object, or holds a number too big to be read, is refused: it could show a reader something other than what was signed. It fails with `availability: "unreadable"`, and so does a file that is not JSON, which was reported as a gateway error. `--seller-receipt` files follow the same rule.
 - Receipt extensions: a hash, host or time inside an array, or any value of the wrong type, fails its check. Some passed, and some were reported as a gateway error.
