@@ -166,14 +166,16 @@ npm: [`nirium-cli@4.3.3`](https://www.npmjs.com/package/nirium-cli), [`nirium@0.
 
 ## 12. Signed letters of intent
 
-The following teams, and one independent researcher, signed a non-binding letter of intent after testing our integration themselves. Names only; the letters are private documents, available on request.
+The following teams, and one independent researcher, signed a non-binding letter of intent. Names only; the letters are private documents, available on request.
 
 - Pollar
-- Trustless Work
+- Trustless Work (signed October 2026; includes evaluating Audit Trail for milestone evidence on testnet. That evaluation has not taken place, and there is no active work together today)
 - TIA
 - AgentRail
 - Aldo Hernández / KINEGuard
 - AgentLedger (its founder has also worked with Nirium part-time since October 2026)
+
+**Update, 2026-12-24:** this section used to say that every signer had tested our integration before signing. That does not hold for all of them, so the phrase was removed.
 
 ## 13. Source code and verified contract build
 
