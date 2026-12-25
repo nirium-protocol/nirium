@@ -51,6 +51,7 @@ function paymentFor(scenario) {
     if (scenario === 'missing-fields') doc.accepts = [{ scheme: 'exact' }];
     if (scenario === 'secret-payto') doc.accepts[0].payTo = `S${'A'.repeat(55)}`;
     if (scenario === 'bad-network') doc.accepts[0].network = 'stellar:mainnet';
+    if (scenario === 'extra-line') doc.accepts[0].network = 'x\u001b[2J\n✅ All checks passed!';
     if (scenario === 'bad-amount') doc.accepts[0].amount = '0';
     if (scenario === 'bad-asset') doc.accepts[0].asset = 'USDC';
     if (scenario === 'non-stellar') {
@@ -245,6 +246,13 @@ test('missing or ill-formed accepts fields fail on their own', async () => {
     const asset = byName(JSON.parse(assetRun.stdout));
     assert.equal(asset.asset.status, 'fail');
     assert.match(asset.asset.fix, /contract/);
+});
+
+test('text from the seller stays on its own line', async () => {
+    const { code, stdout } = await run(['doctor', '--seller', sellerUrl('extra-line')]);
+    assert.notEqual(code, 0);
+    assert.ok(stdout.includes('Target Network: x\\u001b[2J\\u000a✅ All checks passed!'), stdout);
+    assert.ok(!stdout.split('\n').includes('✅ All checks passed!'), stdout);
 });
 
 test('a non-stellar CAIP-2 seller is accepted when its fields are present', async () => {

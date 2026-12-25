@@ -2,6 +2,14 @@
 
 All notable changes to the `nirium-cli` package are documented here.
 
+## Unreleased
+
+- `nirium verify` prints what a receipt says on its own line, with control characters, line breaks, invisible and direction marks as `\uXXXX`, and marks `agent.id` as "a label, not signed". `--json` escapes the same characters and reads back as the same values. `nirium doctor --seller` does the same with the seller's text.
+- A file that writes the same key twice in one object, or holds a number too big to be read, is refused: it could show a reader something other than what was signed. It fails with `availability: "unreadable"`, and so does a file that is not JSON, which was reported as a gateway error. `--seller-receipt` files follow the same rule.
+- Receipt extensions: a hash, host or time inside an array, or any value of the wrong type, fails its check. Some passed, and some were reported as a gateway error.
+- The last line of a pass says when it covers less than a signed record: `integrity only` with `--allow-unsigned`, `a signed hash` for a hash-only anchor with no `--hash` or `--evidence`.
+- The post-quantum key is reported as NOT CHECKED, not as NOT REGISTERED, when Horizon answers without the list of operations or the receipt names a network that is not ours.
+
 ## 4.3.3 - 2026-12-23
 
 Dependency updates only, no new commands. The CLI now installs the current `nirium` (`^0.25.1`; it was `^0.20.0`, which does not reach later versions), `@noble/post-quantum` 0.8, `@stellar/stellar-sdk` 17.5, `axios` 1.21 or later and `@x402/express` 2.34. Post-quantum signatures made with earlier versions still verify, and the reverse.
