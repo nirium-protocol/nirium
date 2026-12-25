@@ -422,6 +422,9 @@ app.use('/premium', x402Serve({
   routes: { 'GET /report': '$0.02' },
   facilitatorApiKey: '...',      // required on both networks; OpenZeppelin Channels by default
 }));
+
+// Your own route. Without it, a buyer pays and gets a 404.
+app.get('/premium/report', (req, res) => res.json({ report: 'your data' }));
 ```
 
 Runs on **your own server**, not Nirium's - `x402Serve()` is Express middleware you run in your own server code; Nirium doesn't operate, host, or route through anything here, is never in the payment path, and never sees your end users' requests.

@@ -161,11 +161,11 @@ Anchor a **hash** of your data rather than the data itself. Nobody can guarantee
 ```bash
 git clone https://github.com/nirium-protocol/nirium
 cd nirium/packages/mcp
-npm install
-STELLAR_SECRET_KEY=S... AGENT_API_URL=http://localhost:3002 npx tsx src/index.ts
+npm install --legacy-peer-deps
+AGENT_API_URL=https://nirium-agent.fly.dev npx tsx src/index.ts
 ```
 
-`viem` is a required (non-optional) peer dependency of `mppx`, which this package depends on - it's listed here as a direct dependency so a plain `npm install` resolves it without an extra manual `npm i viem` step.
+The flag is needed here because `@stellar/mpp` asks for an older `@stellar/stellar-sdk` than the one this repo uses. Installing the published package with `npx -y nirium-mcp` doesn't need it.
 
 ## License
 
