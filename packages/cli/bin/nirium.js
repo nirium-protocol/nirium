@@ -1699,7 +1699,7 @@ function parseStrictJson(text) {
     const value = JSON.parse(text);
     const open = []; // one Set of keys per open object, null per open array
     let expectKey = false;
-    for (const [t] of text.matchAll(/"[^"\\]*(?:\\.[^"\\]*)*"|-?\d[\d.eE+-]*|[{}[\],:]/g)) {
+    for (const [t] of text.matchAll(/"[^"\\]*(?:\\.[^"\\]*)*"?|-?\d[\d.eE+-]*|[{}[\],:]/g)) {
         if (t === '{') { open.push(new Set()); expectKey = true; }
         else if (t === '[') { open.push(null); expectKey = false; }
         else if (t === '}' || t === ']') { open.pop(); expectKey = false; }
