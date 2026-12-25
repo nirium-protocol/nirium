@@ -332,10 +332,55 @@ test('printed text: the first bytes of a file that is not JSON', async () => {
 
 test('printed text: an error that quotes the --seller-receipt file', async () => {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nirium-cli-')), 'seller.json');
+    fs.writeFileSync(file, '{"a":1,"a":2}');
+    assert.match((await verify('record', '--seller-receipt', file)).stderr, /--seller-receipt: the key "a" appears twice/);
     fs.writeFileSync(file, '\u001b[2J');
     const r = await verify('record', '--seller-receipt', file);
     fs.rmSync(path.dirname(file), { recursive: true });
     assert.equal(r.code, 1);
     onOneLine(r.stderr);
     assert.match(r.stderr, /--seller-receipt: .*\\u001b/);
+});
+
+test('a file that can be read two ways, or not at all, is refused as unreadable and not as a gateway error', async () => {
+    const text = JSON.stringify(signed({ amount: '5' }));
+    const cases = [
+        [text.replace('"amount":"5"', '"amount":"5000","amount":"5"'), /the key "amount" appears twice/],
+        [text.replace('"agent":', '"agent":{"key":"other"},"\\u0061gent":'), /the key "agent" appears twice/],
+        [JSON.stringify(signed({ amount: null })).replace('"amount":null', '"amount":1e999'), /the number 1e999 is too big/],
+        ['hello', /not valid JSON/],
+    ];
+    for (const [content, why] of cases) {
+        const r = await verify(serve(content), '--allow-unsigned');
+        assert.equal(r.code, 1, r.stdout);
+        assert.equal(r.json.availability, 'unreadable');
+        assert.equal(r.json.cidMatch, true);
+        assert.match(r.json.error, why);
+    }
+    const out = (await verifyHuman(serve('hello'))).out;
+    assert.match(out, /❌ CONTENT: /);
+    assert.match(out, /VERIFICATION FAILED \(these are the bytes of this CID, but not a readable receipt\)/);
+    // Same key names in different objects, or inside a string, are fine.
+    assert.equal((await verify(serve(signed({ a: { a: 1 }, b: [{ a: 1 }, { a: 1 }], c: '"a":1,"a":2' })))).code, 0);
+});
+
+test('agent values of the wrong type get a verdict, not a crash', async () => {
+    let r = await verifyHuman(serve(signed({ a: 1 }, {}, { id: { toString: 1 } })));
+    assert.equal(r.code, 0, r.out);
+    assert.ok(r.out.includes('   Agent ID:   {"toString":1} (a label, not signed)'), r.out);
+    r = await verifyHuman(serve(signed({ a: 1 }, {}, { key: { toString: 1 } })));
+    assert.equal(r.code, 1);
+    assert.match(r.out, /❌ SIGNATURE: {3}INVALID/);
+});
+
+test('the last line says when a pass covers less than a signed record', async () => {
+    assert.match((await verifyHuman(serve(signed({ a: 1 })))).out, /✅ VERIFICATION PASSED$/m);
+    assert.match((await verifyHuman('hash-only-base64')).out, /PASSED \(a signed hash: nothing else in the file was checked\)/);
+    // A key written in the file signed nothing if its signature is missing.
+    const named = serve(signed({ a: 1 }, {}, { signature: undefined }));
+    assert.equal((await verifyHuman(named)).code, 1);
+    const r = await verifyHuman(named, '--allow-unsigned');
+    assert.equal(r.code, 0);
+    assert.match(r.out, /PASSED \(integrity only: no signature says who declared it\)/);
+    assert.ok(!r.out.includes(signer.publicKey()), r.out);
 });

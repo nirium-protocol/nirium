@@ -194,7 +194,7 @@ program
             if (options.hash) expectedHash = normalizeHashInput(options.hash);
             if (options.evidence) expectedHash = crypto.createHash('sha256').update(fs.readFileSync(options.evidence)).digest('hex');
             if (options.sellerReceipt) {
-                try { sellerReceipt = JSON.parse(fs.readFileSync(options.sellerReceipt, 'utf8')); } catch (err) { throw new Error(`--seller-receipt: ${err.message}`); }
+                try { sellerReceipt = parseStrictJson(fs.readFileSync(options.sellerReceipt, 'utf8')); } catch (err) { throw new Error(`--seller-receipt: ${err.message}`); }
             }
             if (options.responseBody) responseBody = new Uint8Array(fs.readFileSync(options.responseBody));
         } catch (err) {
@@ -1689,8 +1689,30 @@ function formatDoctorOutput(report) {
 // on its own line and cannot be mistaken for a line of this program.
 const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 function printable(value, max = Infinity) {
-    const text = String(value).replace(NOT_PRINTABLE, (c) => c.split('').map((u) => `\\u${u.charCodeAt(0).toString(16).padStart(4, '0')}`).join(''));
+    const text = String(show(value)).replace(NOT_PRINTABLE, (c) => c.split('').map((u) => `\\u${u.charCodeAt(0).toString(16).padStart(4, '0')}`).join(''));
     return text.length > max ? `${text.slice(0, max)}... (cut)` : text;
+}
+
+// JSON.parse keeps the last of two equal keys and turns a number it cannot hold into Infinity (hashed as
+// null), so a file can show a reader something other than what was signed. I-JSON (RFC 7493) forbids both.
+function parseStrictJson(text) {
+    const value = JSON.parse(text);
+    const open = []; // one Set of keys per open object, null per open array
+    let expectKey = false;
+    for (const [t] of text.matchAll(/"[^"\\]*(?:\\.[^"\\]*)*"|-?\d[\d.eE+-]*|[{}[\],:]/g)) {
+        if (t === '{') { open.push(new Set()); expectKey = true; }
+        else if (t === '[') { open.push(null); expectKey = false; }
+        else if (t === '}' || t === ']') { open.pop(); expectKey = false; }
+        else if (t === ',') expectKey = !!open.at(-1);
+        else if (t === ':') expectKey = false;
+        else if (t[0] === '"') {
+            if (!expectKey) continue;
+            const key = JSON.parse(t);
+            if (open.at(-1).has(key)) throw new Error(`the key ${JSON.stringify(key)} appears twice in the same object`);
+            open.at(-1).add(key);
+        } else if (!Number.isFinite(Number(t))) throw new Error(`the number ${t.slice(0, 40)} is too big to be read`);
+    }
+    return value;
 }
 
 function decodeStellarPublicKey(gAddress) {
@@ -1772,8 +1794,9 @@ const PQ_REGISTRATION_KEY = 'nirium-pq-v1';
 const HORIZON_BY_NETWORK = { 'stellar:pubnet': 'https://horizon.stellar.org', 'stellar:testnet': 'https://horizon-testnet.stellar.org' };
 async function checkPqRegistration(doc, fetchFn, { horizonUrl, timeoutMs = 8000, maxPages = 25 } = {}) {
     const account = doc.agent && doc.agent.key;
-    const base = (horizonUrl || HORIZON_BY_NETWORK[doc.network] || '').replace(/\/+$/, '');
-    if (!base) return { status: 'unknown', error: `No Horizon for network "${doc.network}" - pass --horizon <url>` };
+    const known = isStr(doc.network) && Object.hasOwn(HORIZON_BY_NETWORK, doc.network) ? HORIZON_BY_NETWORK[doc.network] : '';
+    const base = (horizonUrl || known).replace(/\/+$/, '');
+    if (!base) return { status: 'unknown', error: `No Horizon for network "${show(doc.network)}" - pass --horizon <url>` };
     const want = crypto.createHash('sha256').update(Buffer.from(doc.pq.key, 'base64')).digest('base64');
     let url = `${base}/accounts/${account}/operations?order=asc&limit=200`;
     try {
@@ -1782,7 +1805,9 @@ async function checkPqRegistration(doc, fetchFn, { horizonUrl, timeoutMs = 8000,
             if (res.status === 404) return { status: 'not-found', horizon: base };
             if (!res.ok) return { status: 'unknown', horizon: base, error: `Horizon answered ${res.status}` };
             const body = await res.json();
-            const records = (body && body._embedded && body._embedded.records) || [];
+            const records = body?._embedded?.records;
+            // Without the list nothing was read, which is not the same as "not registered".
+            if (!Array.isArray(records)) return { status: 'unknown', horizon: base, error: 'Horizon answered without a list of operations' };
             const first = records.find((op) => op.type === 'manage_data' && op.name === PQ_REGISTRATION_KEY
                 && typeof op.value === 'string' && op.value !== ''
                 && op.transaction_successful !== false && op.source_account === account);
@@ -1810,7 +1835,10 @@ const LONE_SURROGATE = /\p{Cs}/u;
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 const HOST = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
 const isStr = (v) => typeof v === 'string' && v.length > 0;
+const isHex64 = (v) => isStr(v) && HEX64.test(v);
 const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+// Any JSON value as text: `${v}` throws on an object like {"toString": 1}.
+const show = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
 const onlyKeys = (o, allowed) => Object.keys(o).every((k) => allowed.includes(k));
 const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex');
 function canonicalJson(value) {
@@ -1872,7 +1900,7 @@ function x402DecisionCodeProblem(outcome, code, evidence) {
     if (!outcomes)
         return `unknown decision.code ${JSON.stringify(code)}`;
     if (!outcomes.includes(outcome))
-        return `decision.code ${code} does not go with outcome ${outcome}`;
+        return `decision.code ${code} does not go with outcome ${show(outcome)}`;
     if (code !== 'PAYTO_MISMATCH')
         return evidence === undefined ? null : `decision.evidence only goes with PAYTO_MISMATCH, not ${code}`;
     if (!isPlain(evidence))
@@ -1881,9 +1909,9 @@ function x402DecisionCodeProblem(outcome, code, evidence) {
         return 'decision.evidence has unknown fields';
     if (evidence.check !== 'x402payto1')
         return `decision.evidence.check must be x402payto1, got ${JSON.stringify(evidence.check)}`;
-    if (!ISO_UTC.test(String(evidence.fetchedAt)) || Number.isNaN(Date.parse(evidence.fetchedAt)))
+    if (!isStr(evidence.fetchedAt) || !ISO_UTC.test(evidence.fetchedAt) || Number.isNaN(Date.parse(evidence.fetchedAt)))
         return 'decision.evidence.fetchedAt must be an ISO-8601 UTC time';
-    if (!HOST.test(String(evidence.host)))
+    if (!isStr(evidence.host) || !HOST.test(evidence.host))
         return 'decision.evidence.host must be a lowercase host name';
     if (evidence.source !== 'dns' && evidence.source !== 'site')
         return 'decision.evidence.source must be dns or site';
@@ -1961,17 +1989,17 @@ function checkReceiptExtensions(record, { sellerReceipt, responseBody } = {}) {
     const isDecision = isPlain(intent) && isPlain(decision) && payment === undefined;
     add('record is one payment or one decision', isPayment || isDecision);
     if (isDecision) {
-        add('intent.attempt == attempt(intent)', intent.attempt === attempt(intent), `record=${intent.attempt} computed=${attempt(intent)}`);
+        add('intent.attempt == attempt(intent)', intent.attempt === attempt(intent), `record=${show(intent.attempt)} computed=${attempt(intent)}`);
         const problem = x402DecisionCodeProblem(decision.outcome, decision.code, decision.evidence);
         add('decision.code is known and matches the outcome', problem === null, problem ?? '');
     }
     if (isPayment) {
-        add('payment.attempt == attempt(payment)', payment.attempt === attempt(payment), `record=${payment.attempt} computed=${attempt(payment)}`);
-        add('payment.tx is a transaction hash', HEX64.test(String(payment.tx)));
+        add('payment.attempt == attempt(payment)', payment.attempt === attempt(payment), `record=${show(payment.attempt)} computed=${attempt(payment)}`);
+        add('payment.tx is a transaction hash', isHex64(payment.tx));
     }
     if (seller !== undefined) {
         const shape = isPayment && isPlain(seller) && onlyKeys(seller, ['format', 'sha256'])
-            && (seller.format === 'jws' || seller.format === 'eip712') && HEX64.test(String(seller.sha256));
+            && (seller.format === 'jws' || seller.format === 'eip712') && isHex64(seller.sha256);
         add('seller is { format: jws|eip712, sha256: 64 hex }, on a payment', shape);
         if (shape && sellerReceipt === undefined) {
             add('seller receipt digest (NOT checked: the receipt was not provided)', true, 'present, not checked');
@@ -1997,7 +2025,7 @@ function checkReceiptExtensions(record, { sellerReceipt, responseBody } = {}) {
         }
     }
     if (response !== undefined) {
-        const shape = isPayment && isPlain(response) && onlyKeys(response, ['sha256']) && HEX64.test(String(response.sha256));
+        const shape = isPayment && isPlain(response) && onlyKeys(response, ['sha256']) && isHex64(response.sha256);
         add('response is { sha256: 64 hex }, on a payment', shape);
         if (shape && responseBody === undefined)
             add('response body hash (NOT checked: the body was not provided)', true, 'present, not checked');
@@ -2137,8 +2165,18 @@ async function fetchAndVerifyCid(cid, gateways = 'https://gateway.pinata.cloud',
                     attempts.push({ gateway: gatewayUrl, attempt, status: 200, cidMismatch: true, error: `served bytes do not match the CID (they hash to ${served})` });
                     break;
                 }
-                const doc = JSON.parse(bytes.toString('utf8'));
-                const result = { ...verifyAuditDocument(doc, cid, opts), cidMatch: true, gateway: gatewayUrl, attempts: [...attempts, { gateway: gatewayUrl, attempt, status: 200 }] };
+                // These are the bytes of the CID: from here on, a problem is in the file, not in the gateway.
+                const source = { cidMatch: true, gateway: gatewayUrl, attempts: [...attempts, { gateway: gatewayUrl, attempt, status: 200 }] };
+                let doc, result;
+                try {
+                    doc = parseStrictJson(bytes.toString('utf8'));
+                    result = { ...verifyAuditDocument(doc, cid, opts), ...source };
+                } catch (err) {
+                    return {
+                        ok: false, verified: false, cid, hashMatch: false, expectedHash: '', computedHash: '', signatureStatus: 'absent',
+                        availability: 'unreadable', error: `The file is not a receipt that can be read: ${err?.message || err}`, ...source,
+                    };
+                }
                 if (result.pqStatus === 'valid') {
                     result.pqRegistration = await checkPqRegistration(doc, fetchFn, { horizonUrl: opts.horizonUrl, timeoutMs });
                 }
@@ -2195,6 +2233,8 @@ function formatVerifyOutput(result) {
             ? `ℹ NOT YET AVAILABLE: ${result.error}`
             : result.availability === 'cid_mismatch' || result.availability === 'invalid_cid'
                 ? `❌ CID:              ${result.error}`
+                : result.availability === 'unreadable'
+                    ? `❌ CONTENT:          ${result.error}`
                 : `❌ GATEWAY ERROR:     ${result.error}`);
         if (Array.isArray(result.attempts) && result.attempts.length > 0) {
             lines.push(`--------------------------------------------------`);
@@ -2210,6 +2250,8 @@ function formatVerifyOutput(result) {
                 ? `❌ VERIFICATION FAILED (a gateway served content that is not this CID)`
                 : result.availability === 'invalid_cid'
                     ? `❌ VERIFICATION FAILED (not a CIDv0)`
+                    : result.availability === 'unreadable'
+                        ? `❌ VERIFICATION FAILED (these are the bytes of this CID, but not a readable receipt)`
                     : `❌ VERIFICATION FAILED (could not reach the content, not a hash mismatch)`);
         return lines.map((l) => printable(l, MAX_LINE)).join('\n');
     }
@@ -2238,7 +2280,7 @@ function formatVerifyOutput(result) {
         // The label is outside the signed statement, and the node keeps it to 64 characters.
         if (result.agentId) lines.push(`   Agent ID:   ${printable(result.agentId, 64)} (a label, not signed)`);
     } else if (result.signatureStatus === 'invalid') {
-        lines.push(`❌ SIGNATURE:   INVALID (Signature check failed for key ${result.signerKey})`);
+        lines.push(`❌ SIGNATURE:   INVALID (Signature check failed for key ${show(result.signerKey)})`);
     } else {
         lines.push(`ℹ SIGNATURE:   ABSENT (No agent attestation embedded)`);
     }
@@ -2270,7 +2312,9 @@ function formatVerifyOutput(result) {
     if (result.error) {
         lines.push(`❌ ERROR:       ${result.error}`);
     } else if (result.ok) {
-        lines.push(`✅ VERIFICATION PASSED`);
+        const only = result.signatureStatus !== 'valid' ? ' (integrity only: no signature says who declared it)'
+            : result.hashStatus === 'unchecked' ? ' (a signed hash: nothing else in the file was checked)' : '';
+        lines.push(`✅ VERIFICATION PASSED${only}`);
     } else if (result.hashStatus === 'unchecked' && result.signatureStatus === 'absent') {
         lines.push(`❌ NOTHING VERIFIED (pass --hash, --evidence, or anchor with an agent signature)`);
     } else {
@@ -2682,7 +2726,9 @@ async function findFirstPqRegistration(base, account, fetchFn, { timeoutMs = 800
             if (res.status === 404) return { status: 'no-account' };
             if (!res.ok) return { status: 'unknown', error: `Horizon answered ${res.status}` };
             const body = await res.json();
-            const records = (body && body._embedded && body._embedded.records) || [];
+            const records = body?._embedded?.records;
+            // Without the list nothing was read, which is not the same as "not registered".
+            if (!Array.isArray(records)) return { status: 'unknown', error: 'Horizon answered without a list of operations' };
             const first = records.find((op) => op.type === 'manage_data' && op.name === PQ_REGISTRATION_KEY
                 && typeof op.value === 'string' && op.value !== ''
                 && op.transaction_successful !== false && op.source_account === account);
