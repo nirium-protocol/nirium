@@ -13,9 +13,9 @@ This repository contains the TypeScript and Python SDKs, the MCP server, the CLI
 
 Software-only and non-custodial: independent partners execute settlement, the client signs every payment, and Nirium never holds client funds.
 
-The same receipts and pre-sign policy also run on other chains, each in its own repo: [nirium-solana](https://github.com/nirium-protocol/nirium-solana), [nirium-avalanche](https://github.com/nirium-protocol/nirium-avalanche), [nirium-base](https://github.com/nirium-protocol/nirium-base) and [nirium-arbitrum](https://github.com/nirium-protocol/nirium-arbitrum), plus [nirium-thruput](https://github.com/nirium-protocol/nirium-thruput) on Project Thruput's Futurenet. What each one has been tested with, network by network: [nirium.xyz/chains](https://nirium.xyz/chains).
+The same receipts and pre-sign policy also run on other chains, each in its own repo: [nirium-solana](https://github.com/nirium-protocol/nirium-solana), [nirium-avalanche](https://github.com/nirium-protocol/nirium-avalanche), [nirium-base](https://github.com/nirium-protocol/nirium-base) and [nirium-arbitrum](https://github.com/nirium-protocol/nirium-arbitrum), plus [nirium-thruput](https://github.com/nirium-protocol/nirium-thruput) on Project Thruput's Futurenet. What each one has been tested with, network by network: [nirium.xyz/networks](https://nirium.xyz/networks).
 
-**Reviewing Nirium?** [`docs/FOR-REVIEWERS.md`](docs/FOR-REVIEWERS.md) is a ten-minute path through things you can check yourself. Every piece of evidence, with its network and date, is in [`EVIDENCE.md`](EVIDENCE.md). Verify any receipt with no account at [nirium.xyz/verify](https://nirium.xyz/verify), and see live usage, each row labeled with its source, at [nirium.xyz/stats](https://nirium.xyz/stats).
+**Reviewing Nirium?** [`docs/FOR-REVIEWERS.md`](docs/FOR-REVIEWERS.md) is a ten-minute path through things you can check yourself. Every piece of evidence, with its network and date, is in [`EVIDENCE.md`](EVIDENCE.md). Verify any receipt with no account at [nirium.xyz/verify](https://nirium.xyz/verify), and see live usage, each row labeled with its source, at [nirium.xyz/proof](https://nirium.xyz/proof).
 
 > **What a receipt proves**
 > A receipt proves the record has not changed since it was anchored and which key declared it. It does not prove the content is true. The time shown (`anchoredAt`) is the anchoring node's clock, not a ledger timestamp. A receipt is tamper-evident, not tamper-proof or immutable: anyone can check whether the data still matches its CID, but nothing prevents someone from changing a local copy.
@@ -138,7 +138,7 @@ Any AI agent can now pay for your endpoint in USDC: no account, no card, no subs
 > and [issue #91](https://github.com/nirium-protocol/nirium/issues/91) (closed),
 > where the design came from a real production deployment.
 
-See [`docs/`](./docs) for full quickstarts, including [**"Pay for an x402 API in 5 minutes"**](./docs/quickstart-x402.md) ([🇪🇸 Español](./docs/es/quickstart-x402.md)), and [**serverless Audit Trail anchoring with `waitUntil`**](./docs/serverless-audit-waituntil.md), plus [`examples/`](./examples) for 37 current example folders, among them [Express](./examples/express-x402) and [Next.js](./examples/nextjs-x402) (TypeScript), [Go](./examples/go-x402), [Rust](./examples/rust-x402), [LangChain x402](./examples/langchain-x402-agent) (Python), [resilient WebSocket signals](./examples/ws-signals-resilient), [one-click Vercel deploy](./examples/deploy-x402-vercel), [Unity/C# game paywall](./examples/unity-game-x402-gate), [RouteDock discovery manifest](./examples/routedock-manifest), [Stellar Disbursement Platform audit bridge](./examples/sdp-audit-bridge), [audit-forensic-bridge](./examples/audit-forensic-bridge), [per-agent daily spend policy](./examples/x402-policy-daily-budget), [smart settlement of a verified delivery](./examples/build-smart-settlement), and an [Open Policy Agent policy behind the pre-sign hook](./examples/x402-policy-opa), and agent tools for [OpenAI Agents](./examples/openai-agents-x402), [Google ADK](./examples/google-adk-x402), [CrewAI](./examples/crewai-x402) and the [Vercel AI SDK](./examples/vercel-ai-sdk-x402). Python: [FastAPI x402 seller](./examples/fastapi-x402-seller). Audit Trail receipts: [agent logbook](./examples/build-agent-logbook), [model provenance](./examples/build-model-provenance), [proof of delivery](./examples/build-proof-of-delivery), [logistics checkpoints](./examples/build-logistics-checkpoints), [IoT readings](./examples/build-iot-readings), [reproducible notebook](./examples/build-reproducible-notebook), [tamper-evident announcements](./examples/build-tamper-evident-announcements), [accepted terms](./examples/build-accepted-terms) and [a correction that keeps the original](./examples/build-correction-receipt). Also [DAO grants signed 2-of-3](./examples/build-autonomous-grants) and a [Soroban oracle sold over x402](./examples/build-oracle-x402). Post-quantum: [paying from an ML-DSA-65 contract account](./examples/ml-dsa-account-x402) over x402, directly from a backend or from a web page, with a receipt signed with Ed25519 and ML-DSA-65 in the same run and a verifier that checks both on chain. For real production findings (not marketing copy), see the [**devlog**](./docs/devlog.md).
+See [`docs/`](./docs) for full quickstarts, including [**"Pay for an x402 API in 5 minutes"**](./docs/quickstart-x402.md) ([🇪🇸 Español](./docs/es/quickstart-x402.md)), and [**serverless Audit Trail anchoring with `waitUntil`**](./docs/serverless-audit-waituntil.md), plus [`examples/`](./examples) for 46 example folders, among them [Express](./examples/express-x402) and [Next.js](./examples/nextjs-x402) (TypeScript), [Go](./examples/go-x402), [Rust](./examples/rust-x402), [LangChain x402](./examples/langchain-x402-agent) (Python), [resilient WebSocket signals](./examples/ws-signals-resilient), [one-click Vercel deploy](./examples/deploy-x402-vercel), [Unity/C# game paywall](./examples/unity-game-x402-gate), [RouteDock discovery manifest](./examples/routedock-manifest), [Stellar Disbursement Platform audit bridge](./examples/sdp-audit-bridge), [audit-forensic-bridge](./examples/audit-forensic-bridge), [per-agent daily spend policy](./examples/x402-policy-daily-budget), [smart settlement of a verified delivery](./examples/build-smart-settlement), and an [Open Policy Agent policy behind the pre-sign hook](./examples/x402-policy-opa), and agent tools for [OpenAI Agents](./examples/openai-agents-x402), [Google ADK](./examples/google-adk-x402), [CrewAI](./examples/crewai-x402) and the [Vercel AI SDK](./examples/vercel-ai-sdk-x402). Python: [FastAPI x402 seller](./examples/fastapi-x402-seller). Audit Trail receipts: [agent logbook](./examples/build-agent-logbook), [model provenance](./examples/build-model-provenance), [proof of delivery](./examples/build-proof-of-delivery), [logistics checkpoints](./examples/build-logistics-checkpoints), [IoT readings](./examples/build-iot-readings), [reproducible notebook](./examples/build-reproducible-notebook), [tamper-evident announcements](./examples/build-tamper-evident-announcements), [accepted terms](./examples/build-accepted-terms) and [a correction that keeps the original](./examples/build-correction-receipt). Also [DAO grants signed 2-of-3](./examples/build-autonomous-grants) and a [Soroban oracle sold over x402](./examples/build-oracle-x402). Post-quantum: [paying from an ML-DSA-65 contract account](./examples/ml-dsa-account-x402) over x402, directly from a backend or from a web page, with a receipt signed with Ed25519 and ML-DSA-65 in the same run and a verifier that checks both on chain. For real production findings (not marketing copy), see the [**devlog**](./docs/devlog.md).
 
 ## Networks
 
@@ -150,8 +150,8 @@ Uptime of nirium.xyz and the public mainnet and testnet endpoints is checked on 
 
 | Product | Status |
 |---|---|
-| x402 | Live on mainnet ([market account on Stellar Expert](https://stellar.expert/explorer/public/account/GCLBBPON256CV7ATEHM5B54BOKNC7GX53MBINJ42MHVXGDMMZ3ZWKBHP); [nirium.xyz/stats](https://nirium.xyz/stats) says which payments are our own tests) |
-| Audit Trail | Live on mainnet (counts on [nirium.xyz/stats](https://nirium.xyz/stats)) |
+| x402 | Live on mainnet ([market account on Stellar Expert](https://stellar.expert/explorer/public/account/GCLBBPON256CV7ATEHM5B54BOKNC7GX53MBINJ42MHVXGDMMZ3ZWKBHP); [nirium.xyz/proof](https://nirium.xyz/proof) says which payments are our own tests) |
+| Audit Trail | Live on mainnet (counts on [nirium.xyz/proof](https://nirium.xyz/proof)) |
 | Reporting | Live on mainnet |
 | Treasury and Payouts | Tested only with the team's own funds and discontinued on 30 Nov 2026 |
 | Policy hook (pre-sign `ALLOW`/`DENY`) | Experimental (TypeScript SDK; Python SDK since 0.12.9) |
@@ -187,7 +187,7 @@ Treasury and Payouts (the NiriumVault contract and the DeFindex rebalancing path
 
 ## External validation
 
-Live usage, read from Horizon/npm/PyPI/GitHub: https://nirium.xyz/stats
+Live usage, read from Horizon/npm/PyPI/GitHub: https://nirium.xyz/proof
 
 Real bugs found in code we don't control, in other people's repos, confirmed by maintainers with no reason to agree if they weren't real.
 
@@ -209,7 +209,7 @@ Real bugs found in code we don't control, in other people's repos, confirmed by 
 
 ### Merged pull requests in other teams' repos
 
-Checked against the GitHub API on 24 Dec 2026. Each one was merged by that repo's own maintainers (four by Stellar's triage bot). Later merges, on every network, are counted on [nirium.xyz/stats](https://nirium.xyz/stats).
+Checked against the GitHub API on 24 Dec 2026. Each one was merged by that repo's own maintainers (four by Stellar's triage bot). Later merges, on every network, are counted on [nirium.xyz/proof](https://nirium.xyz/proof).
 
 | Pull request | What it does | Author | Merged by |
 |---|---|---|---|
@@ -251,7 +251,7 @@ Full history, including findings still open, in the [devlog](./docs/devlog.md).
 
 ## Funding
 
-Nirium received Stellar Community Fund Instaward funding (two awards) via a regional Stellar Ambassador chapter, with full KYC complete (Airtable + Persona + W-8BEN). Instaward is SCF's early-stage program for prototyping and local validation, up to $15,000 per project. More info: [communityfund.stellar.org](https://communityfund.stellar.org). This isn't independently verifiable by API the way the findings above are - it's the program's own award record, not a third-party confirmation.
+Nirium received Stellar Community Fund Instaward funding (two awards) via a regional Stellar Ambassador chapter. Instaward is SCF's early-stage program for prototyping and local validation, up to $15,000 per project. More info: [communityfund.stellar.org](https://communityfund.stellar.org). Both payments are on Stellar mainnet, linked in [EVIDENCE, section 11](EVIDENCE.md#11-stellar-community-fund-grants-received-instawards).
 
 ## Contributing
 
@@ -267,7 +267,7 @@ Dependency advisories are watched by Dependabot and the [Security Gate](./.githu
 
 ## Disclaimer
 
-Experimental software. Not financial advice, not an investment product, and no guarantee of yield, dividends or appreciation. Smart contracts carry risk even when audited. XLM and Stellar assets are volatile.
+Experimental software. Not financial advice, not an investment product, and no guarantee of yield, dividends or appreciation. No outside firm has audited Nirium's code or contracts. XLM and Stellar assets are volatile.
 
 ## License
 
