@@ -198,7 +198,7 @@ program
             }
             if (options.responseBody) responseBody = new Uint8Array(fs.readFileSync(options.responseBody));
         } catch (err) {
-            console.error(`❌ ${err.message}`);
+            console.error(`❌ ${printable(err.message)}`);
             process.exit(1);
         }
 
@@ -220,7 +220,8 @@ program
         }
         const result = await fetchAndVerifyCid(cid, gateways, globalThis.fetch, { expectedHash, requireSignature: !options.allowUnsigned, retries, timeoutMs, requirePq: !!options.requirePq, horizonUrl: options.horizon, sellerReceipt, responseBody });
         if (options.json) {
-            console.log(JSON.stringify(result, null, 2));
+            // Same JSON value: only how the invisible characters inside its strings are written changes.
+            console.log(JSON.stringify(result, null, 2).split('\n').map((l) => printable(l)).join('\n'));
         } else {
             console.log(formatVerifyOutput(result));
         }
@@ -1683,6 +1684,15 @@ function formatDoctorOutput(report) {
 // verify — independently check an audit CID's hash + agent signature
 // ═══════════════════════════════════════════════════════════════
 
+// Anyone can write a receipt, so what it says is printed through here: control characters, line breaks and
+// marks that are invisible or change the direction of the text are shown as \uXXXX. That way a value stays
+// on its own line and cannot be mistaken for a line of this program.
+const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+function printable(value, max = Infinity) {
+    const text = String(value).replace(NOT_PRINTABLE, (c) => c.split('').map((u) => `\\u${u.charCodeAt(0).toString(16).padStart(4, '0')}`).join(''));
+    return text.length > max ? `${text.slice(0, max)}... (cut)` : text;
+}
+
 function decodeStellarPublicKey(gAddress) {
     if (!/^G[A-Z2-7]{55}$/.test(gAddress)) {
         throw new Error(`Invalid Stellar public key format: ${gAddress}`);
@@ -2167,6 +2177,8 @@ async function fetchAndVerifyCid(cid, gateways = 'https://gateway.pinata.cloud',
     };
 }
 
+// Long enough for every line below; a longer one is text from the receipt pushing the rest off the screen.
+const MAX_LINE = 500;
 function formatVerifyOutput(result) {
     const lines = [];
     lines.push(`🔍 Nirium Audit Verifier`);
@@ -2199,7 +2211,7 @@ function formatVerifyOutput(result) {
                 : result.availability === 'invalid_cid'
                     ? `❌ VERIFICATION FAILED (not a CIDv0)`
                     : `❌ VERIFICATION FAILED (could not reach the content, not a hash mismatch)`);
-        return lines.join('\n');
+        return lines.map((l) => printable(l, MAX_LINE)).join('\n');
     }
 
     if (result.cidMatch) lines.push(`✔ CID:         MATCH (recomputed from the bytes served by ${result.gateway})`);
@@ -2223,7 +2235,8 @@ function formatVerifyOutput(result) {
     if (result.signatureStatus === 'valid') {
         lines.push(`✔ SIGNATURE:   VALID${result.signatureScheme === 'sep53' ? ' (SEP-53)' : ''} (Signed by ${result.signerKey})`);
         if (result.statement) lines.push(`   Statement:  ${result.statement}`);
-        if (result.agentId) lines.push(`   Agent ID:   ${result.agentId}`);
+        // The label is outside the signed statement, and the node keeps it to 64 characters.
+        if (result.agentId) lines.push(`   Agent ID:   ${printable(result.agentId, 64)} (a label, not signed)`);
     } else if (result.signatureStatus === 'invalid') {
         lines.push(`❌ SIGNATURE:   INVALID (Signature check failed for key ${result.signerKey})`);
     } else {
@@ -2263,7 +2276,7 @@ function formatVerifyOutput(result) {
     } else {
         lines.push(`❌ VERIFICATION FAILED`);
     }
-    return lines.join('\n');
+    return lines.map((l) => printable(l, MAX_LINE)).join('\n');
 }
 
 // ═══════════════════════════════════════════════════════════════
