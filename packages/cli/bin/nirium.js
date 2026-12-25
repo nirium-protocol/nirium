@@ -170,6 +170,23 @@ const DEFAULT_GATEWAYS = [
     'https://dweb.link',
 ];
 
+const VERIFY_RECEIPT_META = Symbol('verifyReceiptMeta');
+const MAX_RECEIPT_META_CHARS = 200;
+
+// `tag` and `anchoredAt` come from the fetched document and are not covered by
+// the hash or by `--sign`, so strip ANSI escape sequences and C0/C1/Unicode
+// line-break control characters before printing them above the verdict.
+function normalizeOptionalString(value) {
+    if (typeof value !== 'string') return undefined;
+    const cleaned = value
+        .replace(/\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])/g, ' ')
+        .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ')
+        .trim()
+        .slice(0, MAX_RECEIPT_META_CHARS)
+        .trimEnd();
+    return cleaned.length > 0 ? cleaned : undefined;
+}
+
 // --- COMMAND: verify ---
 program
     .command('verify')
@@ -2140,6 +2157,13 @@ async function fetchAndVerifyCid(cid, gateways = 'https://gateway.pinata.cloud',
                         ? 'No post-quantum signature (pq) in this receipt, and --require-pq was given.'
                         : 'The post-quantum key is not the first one the signer\'s account registered, before this receipt (see PQ KEY), and --require-pq was given.';
                 }
+                Object.defineProperty(result, VERIFY_RECEIPT_META, {
+                    value: {
+                        tag: normalizeOptionalString(doc?.tag),
+                        anchoredAt: normalizeOptionalString(doc?.anchoredAt),
+                    },
+                    enumerable: false,
+                });
                 return result;
             } catch (err) {
                 attempts.push({ gateway: gatewayUrl, attempt, error: err?.message || String(err) });
@@ -2168,9 +2192,12 @@ async function fetchAndVerifyCid(cid, gateways = 'https://gateway.pinata.cloud',
 }
 
 function formatVerifyOutput(result) {
+    const meta = result?.[VERIFY_RECEIPT_META];
     const lines = [];
     lines.push(`🔍 Nirium Audit Verifier`);
     if (result.cid) lines.push(`CID:            ${result.cid}`);
+    if (meta?.tag) lines.push(`Tag:            ${meta.tag}`);
+    if (meta?.anchoredAt) lines.push(`Anchored at:    ${meta.anchoredAt} (anchoring node's clock, not a ledger time)`);
     lines.push(`--------------------------------------------------`);
 
     // The document was never fetched at all (every gateway failed), so

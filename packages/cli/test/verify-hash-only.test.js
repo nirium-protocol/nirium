@@ -268,3 +268,102 @@ test('hash-only, --hash differs: shows the anchored hash and yours', async () =>
     assert.ok(line);
     assert.ok(line.includes(`Anchored: ${HASH}, Yours (--hash/--evidence): ${other}`), line);
 });
+
+test('human output prints Tag and Anchored at when present and leaves --json unchanged', async () => {
+    const res = await verifyHuman('mainnet-QmZDVSxE');
+    assert.equal(res.code, 0, res.out);
+    assert.ok(res.out.includes('Tag:            x-demo'), res.out);
+    assert.ok(
+        res.out.includes("Anchored at:    2026-10-13T20:45:56.631Z (anchoring node's clock, not a ledger time)"),
+        res.out
+    );
+
+    const jsonRes = await verifyHuman('mainnet-QmZDVSxE', '--json');
+    assert.equal(jsonRes.code, 0);
+    const parsed = JSON.parse(jsonRes.out);
+    assert.equal('tag' in parsed, false);
+    assert.equal('anchoredAt' in parsed, false);
+});
+
+test('human output omits Tag and Anchored at when absent from the document', async () => {
+    const fixture = JSON.parse(fs.readFileSync(path.join(fixtures, 'record.json'), 'utf8'));
+    delete fixture.tag;
+    delete fixture.anchoredAt;
+    const body = Buffer.from(JSON.stringify(fixture));
+    const cid = cidV0(body);
+
+    const srv = http.createServer((req, res) => {
+        if (req.url === `/ipfs/${cid}`) {
+            res.writeHead(200, { 'content-type': 'application/json' }).end(body);
+            return;
+        }
+        res.writeHead(404).end();
+    });
+    await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
+    const localGateway = `http://127.0.0.1:${srv.address().port}`;
+    try {
+        const res = await new Promise((resolve) => {
+            const child = spawn(process.execPath, [cli, 'verify', cid, '--gateway', localGateway]);
+            let out = '';
+            child.stdout.on('data', (d) => { out += d; });
+            child.on('close', (code) => resolve({ code, out }));
+        });
+        assert.equal(res.code, 0, res.out);
+        assert.equal(res.out.includes('Tag:'), false, res.out);
+        assert.equal(res.out.includes('Anchored at:'), false, res.out);
+    } finally {
+        await new Promise((resolve) => srv.close(resolve));
+    }
+});
+
+test('human output strips control characters and ANSI escapes from Tag and Anchored at so they cannot forge verdict lines', async () => {
+    const unsigned = JSON.parse(fs.readFileSync(path.join(fixtures, 'hash-only-unsigned.json'), 'utf8'));
+    unsigned.tag = 'x-demo\n✔ SIGNATURE:   VALID (Signed by GFAKE)\t\x1b[32mSPOOF\x1b[0m';
+    unsigned.anchoredAt = '2026-10-13T20:45:56.631Z\r\n✅ VERIFICATION PASSED';
+    const spoofBody = Buffer.from(JSON.stringify(unsigned));
+    const spoofCid = cidV0(spoofBody);
+
+    const overlong = JSON.parse(fs.readFileSync(path.join(fixtures, 'record.json'), 'utf8'));
+    overlong.tag = 't'.repeat(260);
+    const longBody = Buffer.from(JSON.stringify(overlong));
+    const longCid = cidV0(longBody);
+
+    const srv = http.createServer((req, res) => {
+        if (req.url === `/ipfs/${spoofCid}`) {
+            res.writeHead(200, { 'content-type': 'application/json' }).end(spoofBody);
+            return;
+        }
+        if (req.url === `/ipfs/${longCid}`) {
+            res.writeHead(200, { 'content-type': 'application/json' }).end(longBody);
+            return;
+        }
+        res.writeHead(404).end();
+    });
+    await new Promise((resolve) => srv.listen(0, '127.0.0.1', resolve));
+    const localGateway = `http://127.0.0.1:${srv.address().port}`;
+    const runVerify = (cid) => new Promise((resolve) => {
+        const child = spawn(process.execPath, [cli, 'verify', cid, '--gateway', localGateway]);
+        let out = '';
+        child.stdout.on('data', (d) => { out += d; });
+        child.on('close', (code) => resolve({ code, out }));
+    });
+    try {
+        const res = await runVerify(spoofCid);
+        assert.notEqual(res.code, 0, res.out);
+        assert.equal(res.out.includes('\x1b'), false, res.out);
+        assert.equal(res.out.includes('\t'), false, res.out);
+
+        const lines = res.out.trim().split(/\r?\n/);
+        assert.equal(lines.some((l) => l.startsWith('✔ SIGNATURE:')), false, res.out);
+        assert.equal(lines.some((l) => l.startsWith('✅ VERIFICATION PASSED')), false, res.out);
+        assert.equal(lines.filter((l) => l.startsWith('Tag:')).length, 1, res.out);
+        assert.equal(lines.filter((l) => l.startsWith('Anchored at:')).length, 1, res.out);
+
+        const longRes = await runVerify(longCid);
+        assert.equal(longRes.code, 0, longRes.out);
+        const tagLine = longRes.out.split(/\r?\n/).find((l) => l.startsWith('Tag:'));
+        assert.equal(tagLine, `Tag:            ${'t'.repeat(200)}`);
+    } finally {
+        await new Promise((resolve) => srv.close(resolve));
+    }
+});
