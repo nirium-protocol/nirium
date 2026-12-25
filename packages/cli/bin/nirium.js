@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 // ═══════════════════════════════════════════════════════════════
-// Nirium — Autonomous Agent CLI (v2.0.1)
+// nirium-cli — receipts and x402 payments from the terminal
 // ═══════════════════════════════════════════════════════════════
 //
 // Everything below is one flat file on purpose, not a build artifact:
@@ -40,19 +40,19 @@ const program = new Command();
 
 program
     .name('nirium')
-    .description('Nirium protocol development tool')
+    .description('Anchor and verify receipts, pay or serve an x402 API on Stellar, check an agent and export reports')
     .version(readCliVersion());
 
 // --- COMMAND: create bot ---
 program
     .command('create')
-    .argument('<type>', 'What to create: x402 (a server that charges) or bot (a signal listener)')
+    .argument('<type>', 'What to create: x402 (a server that charges) or bot (a listener for a server that speaks /ws/signals; the hosted feed closed on 1 Dec 2026)')
     .option('-n, --name <name>', 'Name of the project', 'nirium-bot-v1')
     .option('-t, --template <template>', 'Language template (ts, py) — bot only', 'ts')
     .description('Scaffold a new Nirium project')
     .action(async (type, options) => {
         if (type !== 'bot' && type !== 'x402') {
-            console.error('❌ Error: type must be "x402" (charge for your API) or "bot" (listen to signals).');
+            console.error('❌ Error: type must be "x402" (charge for your API) or "bot" (listen to a /ws/signals server).');
             process.exit(1);
         }
 
@@ -78,6 +78,9 @@ program
         }
 
         console.log(`\n✅ Project initialized in ./${options.name}`);
+        if (type === 'bot') {
+            console.log('\n⚠️  Nirium\'s hosted signal feed closed on 1 Dec 2026. Set NIRIUM_API_URL in .env to a server that speaks /ws/signals.');
+        }
         console.log(`\n🚀 Get started:`);
         console.log(`   cd ${options.name}`);
         if (options.template === 'ts') {
@@ -180,7 +183,7 @@ program
     .option('--json', 'Output result as JSON')
     .option('--hash <hex>', 'Expected sha-256 of the evidence (hex, optional sha-256: prefix), for hash-only anchors')
     .option('--evidence <file>', 'Original evidence file; its sha-256 is compared with the anchored hash')
-    .option('--allow-unsigned', 'Accept a document with no agent signature on its hash alone (integrity only: it does not say who declared it)')
+    .option('--allow-unsigned', 'Accept a document with no agent signature on its hash alone (integrity only: it does not say which key declared it)')
     .option('--require-signature', 'Default since 4.0.0 (kept so existing scripts keep working): fail unless the document carries a valid agent signature')
     .option('--require-pq', 'Fail unless the document carries a valid post-quantum signature (pq, ML-DSA-65) whose key is the first one the signer registered on their own account, before the anchor')
     .option('--seller-receipt <file>', "The seller's signed x402 receipt (JSON), to check it against the digest in the record")
@@ -503,7 +506,7 @@ import { Agent } from 'nirium';
 import 'dotenv/config';
 
 const agent = new Agent({
-  baseUrl: process.env.NIRIUM_API_URL || 'https://nirium-agent.fly.dev',
+  baseUrl: process.env.NIRIUM_API_URL || 'http://localhost:3002',
   apiKey: process.env.NIRIUM_API_KEY
 });
 
@@ -512,10 +515,10 @@ agent.subscribe((signal) => {
   // Logic to execute on signals...
 });
 
-console.log('✅ Listening for Nirium signals...');
+console.log('✅ Listening for signals...');
 `;
     fs.writeFileSync(path.join(dir, 'src', 'index.ts'), indexSrc);
-    fs.writeFileSync(path.join(dir, '.env'), 'NIRIUM_API_URL=https://nirium-agent.fly.dev\nNIRIUM_API_KEY=');
+    fs.writeFileSync(path.join(dir, '.env'), '# A server that speaks /ws/signals. Nirium\'s hosted feed closed on 1 Dec 2026.\nNIRIUM_API_URL=http://localhost:3002\nNIRIUM_API_KEY=');
     fs.writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({
         compilerOptions: {
             target: "es2022",
@@ -541,7 +544,7 @@ load_dotenv()
 
 async def main():
     agent = Agent(
-        api_url=os.getenv("NIRIUM_API_URL", "https://nirium-agent.fly.dev"),
+        api_url=os.getenv("NIRIUM_API_URL", "http://localhost:3002"),
         api_key=os.getenv("NIRIUM_API_KEY")
     )
 
@@ -551,7 +554,7 @@ async def main():
 
     @agent.on("connected")
     async def on_connect(data):
-        print("✅ Connected to Nirium Neural Loop")
+        print("✅ Connected")
 
     await agent.subscribe()
 
@@ -559,7 +562,7 @@ if __name__ == "__main__":
     asyncio.run(main())
 `;
     fs.writeFileSync(path.join(dir, 'main.py'), mainSrc);
-    fs.writeFileSync(path.join(dir, '.env'), 'NIRIUM_API_URL=https://nirium-agent.fly.dev\nNIRIUM_API_KEY=');
+    fs.writeFileSync(path.join(dir, '.env'), '# A server that speaks /ws/signals. Nirium\'s hosted feed closed on 1 Dec 2026.\nNIRIUM_API_URL=http://localhost:3002\nNIRIUM_API_KEY=');
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -1021,7 +1024,7 @@ async function executeServeCommand(options) {
             price,
             paidTo: payTo,
             timestamp: new Date().toISOString(),
-            sampleData: { signal: 'CETES_REBALANCE_OPPORTUNITY', yieldApy: '5.55%', network },
+            sampleData: { report: 'Example report', rows: [{ item: 'A', count: 3 }, { item: 'B', count: 5 }], network },
         });
     });
 
@@ -2037,7 +2040,7 @@ function checkReceiptExtensions(record, { sellerReceipt, responseBody } = {}) {
 
 // requireSignature defaults to true since 4.0.0 (same as the Action's
 // require-signature, nirium#569): an unsigned receipt only proves its bytes
-// match its hash, not who declared it. --allow-unsigned turns it off.
+// match its hash, not which key declared it. --allow-unsigned turns it off.
 function verifyAuditDocument(doc, cid, { expectedHash, requireSignature = true, sellerReceipt, responseBody } = {}) {
     const fail = (error) => ({ ok: false, verified: false, cid, hashMatch: false, hashStatus: 'mismatch', expectedHash: '', computedHash: '', signatureStatus: 'absent', error });
     if (!doc || typeof doc !== 'object') return fail('Invalid audit document format');
@@ -2108,7 +2111,7 @@ function verifyAuditDocument(doc, cid, { expectedHash, requireSignature = true, 
         ok, verified: ok, cid, mode, hashMatch: hashStatus === 'match', hashStatus, expectedHash: anchoredHash, computedHash, providedHash: expectedHash || '', signatureStatus, signatureScheme, signerKey, statement, declaredStatement, agentId, pqStatus, extensions,
         // Asked to check a file the record does not bind: saying "passed" would mislead.
         ...(!anyFailed && unbound ? { ok: false, verified: false, error: unbound } : {}),
-        ...(signatureMissing && !anyFailed && anyPassed ? { error: 'Not signed: the content matches its hash (integrity only), but no agent signature says who declared it. Pass --allow-unsigned to accept unsigned receipts.' } : {}),
+        ...(signatureMissing && !anyFailed && anyPassed ? { error: 'Not signed: the content matches its hash (integrity only), but no agent signature says which key declared it. Pass --allow-unsigned to accept unsigned receipts.' } : {}),
     };
 }
 
@@ -2312,7 +2315,7 @@ function formatVerifyOutput(result) {
     if (result.error) {
         lines.push(`❌ ERROR:       ${result.error}`);
     } else if (result.ok) {
-        const only = result.signatureStatus !== 'valid' ? ' (integrity only: no signature says who declared it)'
+        const only = result.signatureStatus !== 'valid' ? ' (integrity only: no signature says which key declared it)'
             : result.hashStatus === 'unchecked' ? ' (a signed hash: nothing else in the file was checked)' : '';
         lines.push(`✅ VERIFICATION PASSED${only}`);
     } else if (result.hashStatus === 'unchecked' && result.signatureStatus === 'absent') {
