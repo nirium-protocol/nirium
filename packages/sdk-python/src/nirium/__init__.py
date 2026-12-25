@@ -30,7 +30,7 @@ from .pq import (
 if TYPE_CHECKING:
     from .langchain_tools import NiriumX402Tool, create_nirium_x402_tool
 
-__version__ = "0.15.2"
+__version__ = "0.15.3"
 __all__ = [
     "Agent",
     "WebSocketMaxRetriesExceeded",

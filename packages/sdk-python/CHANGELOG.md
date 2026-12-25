@@ -2,7 +2,7 @@
 
 All notable changes to the `nirium` (PyPI) package are documented here.
 
-## Unreleased
+## 0.15.3 - 2026-12-25
 
 - `get_strategies()`, `get_skills()` and `get_skill_marketplace()` raise a `DeprecationWarning`: their node routes answer `410` since 24 Dec 2026, like the other routes closed with Treasury.
 - README: the Quick Start is a signed receipt you can run with no account and no API key, and the pre-sign policy example imports `time`.

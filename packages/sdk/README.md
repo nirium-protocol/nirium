@@ -203,7 +203,7 @@ const agent = new Agent({
 });
 ```
 
-`apiKey` is optional since 0.25.2; TypeScript asks for it in earlier versions, where an empty string works.
+`apiKey` is optional since 0.25.3; TypeScript asks for it in earlier versions, where an empty string works.
 
 ## Payment Protocols
 
