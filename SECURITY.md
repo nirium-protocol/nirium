@@ -1,113 +1,78 @@
 # Security Policy
 
-## Reporting a Vulnerability
+## Report a vulnerability
 
-We take the security of Nirium Protocol seriously. If you believe you have found a security vulnerability, please report it responsibly.
+Please don't open a public issue. Use either of these:
 
-### How to Report
+- A [private report on GitHub](https://github.com/nirium-protocol/nirium/security/advisories/new)
+- Email: niriumprotocol@gmail.com
 
-**Email:** niriumprotocol@gmail.com
+Tell us what is wrong, how to reproduce it and what it could lead to. If you have a fix in mind, include it.
 
-Please include:
-- Description of the vulnerability
-- Steps to reproduce
-- Potential impact assessment
-- Any suggested remediation
+| Within | What you get |
+|---|---|
+| 24 hours | Confirmation that we got your report |
+| 72 hours | A first assessment |
+| 7 days | A detailed answer with a plan |
+| 30 days | A fix, if it is critical (our target) |
 
-### What to Expect
+While we work on it, please don't publish it, don't use it further than you need to show it, and don't touch other people's data. We credit you when it is fixed, if you want.
 
-| Timeline | Action |
-|----------|--------|
-| **24 hours** | Acknowledgement of your report |
-| **72 hours** | Initial assessment and triage |
-| **7 days** | Detailed response with remediation plan |
-| **30 days** | Target resolution for critical issues |
+## Scope
 
-### Scope
+| Component | Package |
+|---|---|
+| TypeScript SDK | `nirium` on npm |
+| Python SDK | `nirium` on PyPI |
+| CLI | `nirium-cli` on npm |
+| MCP server | `nirium-mcp` on npm |
+| GitHub Action | [`actions/verify-audit-cid`](actions/verify-audit-cid) |
+| Contract | [`contracts/pq-receipt-check`](contracts/pq-receipt-check) |
 
-**Update, 2026-10-23:** this table previously listed the Soroban contracts, the Next.js frontend, the Express API and the agent scripts as if they lived here. They don't: as `CONTRIBUTING.md` says, this repo holds the TypeScript and Python SDKs, the CLI, the MCP server, examples and docs. What's in scope here:
+You can report problems in nirium.xyz, the hosted nodes and the other Soroban contracts the same way. Their security notes are in [`nirium-core`](https://github.com/nirium-protocol/nirium-core/blob/main/SECURITY.md).
 
-| Component | Package | Notes |
-|-----------|---------|-------|
-| **TypeScript SDK** | `nirium` (npm) | API client, `initX402()`, `x402Serve()` middleware |
-| **Python SDK** | `nirium` (PyPI) | Async client, WebSocket client, LangChain tool |
-| **MCP server** | `nirium-mcp` (npm) | Tools exposed to MCP clients |
-| **CLI** | `nirium-cli` (npm) | Including the offline audit-CID and ed25519 verifier |
-| **GitHub Action** | `actions/verify-audit-cid` | Audit-CID verification in CI |
+**Out of scope:** third-party services (the Stellar network, facilitators, IPFS gateways, model providers), social engineering of the team, denial of service against testnet, and problems in dependencies that are already public.
 
-The Soroban contracts, the frontend at nirium.xyz and the agent API at nirium-agent.fly.dev are reported against [`nirium-core`](https://github.com/nirium-protocol/nirium-core) (the public mirror) - same email below either way.
+## Audit status
 
-### Out of Scope
+**No outside firm has audited Nirium's code or contracts.** None is scheduled.
 
-- Third-party services (Stellar network, Soroban runtime, Ollama, LLM providers)
-- Social engineering attacks against team members
-- Denial of service attacks against testnet infrastructure
-- Issues in dependencies that are already publicly disclosed
+- `pq-receipt-check` runs on mainnet and testnet. It checks a signature and nothing else: it has no admin, stores nothing and holds no funds.
+- The NiriumVault and NiriumProtocol contracts, in `nirium-core`, are on testnet only. They won't go to mainnet without an independent audit.
+- On mainnet, the payments are x402 payments. The payer signs them and an independent facilitator settles them, never with a key held by Nirium.
+- In May 2026 we reviewed our own code. It is a self-review, not an audit or a certification: [method, findings and what it left out](https://github.com/nirium-protocol/nirium-core/blob/main/INTERNAL_SECURITY_AUDIT.md).
 
-## Audit Status
+## What the packages do to protect you
 
-> **⚠️ IMPORTANT: Nirium smart contracts have NOT been formally audited by any third-party security firm.**
+- **Your key stays with you.** The SDKs, the CLI and the MCP server sign on your machine and send only the signature and the public key.
+- **A cap on every payment.** x402 clients refuse anything above $1 of USDC before signing, unless you raise the cap. The Python client also refuses a price offered on a network other than yours.
+- **Unsigned receipts don't pass by default.** `nirium verify` and the Action need a valid signature unless you say otherwise.
+- **Secrets stay out of your shell history.** The CLI asks for them with a hidden prompt and keeps them in `~/.niriumrc.json`, readable only by your user on Linux and macOS.
+- **Paying from an AI client is off** in `nirium-mcp` until you set limits.
+- **Every pull request** goes through a secret scan and a dependency audit.
 
-**Update, 2026-10-23 (checked against this repo's own README that day):** this section previously said the protocol "is currently deployed on Stellar Testnet only and uses test tokens with no monetary value" - that contradicted the README's own "Mainnet (real value)" section in the same repo. The corrected picture:
+What they can't do: protect a key from other code running in the same process. The policy hook before signing is experimental. `x402Serve()` stops a payment from being used twice, and limits requests, only if you turn on [`guard`](packages/sdk/README.md#replay-and-rate-limit-guard-optional).
 
-- **NiriumVault and NiriumProtocol** (the Soroban contracts, published in `nirium-core`, not this repo) remain **Stellar Testnet only**, audit-gated, no real funds ever reach them. They will not go to mainnet without an independent audit, and none is scheduled today. **Update, 2026-12-24:** this line said an audit was planned for "Month 3 of operations"; that plan is no longer current.
-- **Only x402 payments move real value on mainnet**, signed by the client and settled by an independent facilitator, never with a Nirium-held key. **Update, 2026-12-24:** this item used to list two Treasury operations as well. Treasury was tested only with the team's own funds and discontinued on 30 Nov 2026.
+## Past findings
 
-**Internal security review (May 2026):** a self-assessment by the team, not a third-party audit or certification. **Update, 2026-10-12:** this line previously reported an aggregate score ("83/83 vectors PASS, 0 critical, 0 high"). A pass count from our own checklist is not an independent rating, so it is no longer shown. Full report: [INTERNAL_SECURITY_AUDIT.md](https://github.com/nirium-protocol/nirium-core/blob/main/INTERNAL_SECURITY_AUDIT.md) (that file lives in the `nirium-core` repo, not this one).
+| Date | What was wrong | What we did |
+|---|---|---|
+| 15 Nov 2026 | The Python client had no cap per payment, and could pay on another network. Reported privately | Fixed in `nirium` 0.12.0, published that day |
+| 25 Oct 2026 | The testnet NiriumVault accepted any token as its creation fee. Reported privately | Only native XLM is accepted |
+| 23 Oct 2026 | Seven database tables behind the hosted API could be read with the public key that the website ships to browsers. One of them held webhook signing secrets in plain text | Closed the same day and checked again with the same key. The three secrets belonged to inactive test endpoints and were changed |
 
-### Security Measures Currently in Place
+## Corrections to this page
 
-**Smart Contract Layer (Soroban):**
-- `require_auth` on all state-modifying contract functions
-- `checked_*` arithmetic throughout (no silent overflow)
-- `max_execution_amount` cap per agent delegation - hard physical limit
-- Emergency multisig pause: 2-of-3 pattern (admin + cosigner) via `pause()` / `unpause()`
-- Agent kill switch: `revoke_agent()` callable even while contract is paused
-- Persistent storage TTL extensions (~2 years) on every interaction (SC-TTL-001)
-- Admin-signed `initialize()` to prevent front-running at deployment
-- Strategy Marketplace: canonical USDC token address stored at init (token-spoofing fix)
-- NiriumVault: the vault-creation fee must be paid with the canonical native XLM contract; any other fee token is rejected (fixed 25 Oct 2026, reported through responsible disclosure)
-
-**SDK Layer:**
-
-- x402 clients refuse a payment above $1 of USDC by default unless the integrator raises the cap (TypeScript through `@x402/core`; Python since `nirium` 0.12.0, which also refuses a 402 offered on a network other than the configured one; reported through responsible disclosure)
-
-**API Layer:**
-- JWT: HS256, 1h expiry, RBAC tiers (public / sandbox / institutional / admin)
-- API keys stored as SHA-256 hash only - irrecoverable after issuance
-- `timingSafeEqual` for all key comparisons
-- SQL injection guards on all query params
-- Prompt injection sanitization on all LLM inputs
-- Prototype pollution guard
-- HMAC-SHA256 webhook signature validation
-- Rate limiting per API-key tier (free: 20 requests/min and 100/day; sandbox: 60/min; institutional: 300/min) and per route (public routes 100/min; Audit Trail anchoring and escrow routes 20/min). **Update, 2026-11-22 (checked against the agent code):** this line previously read "60/30/300 rpm by tier", which did not match the configured limits. **Update, 2026-12-24:** the free tier is 20 requests/min, not 10
-- domainLock and response obfuscation modules exist in the repo but are not mounted on any route. **Update, 2026-10-12 (checked against the agent codebase that day):** this line previously also listed "AML screening" as a live control. The AML middleware was never imported or mounted on any route and has been removed as dead code.
-
-**Infrastructure:**
-- Row Level Security (RLS) on all Supabase tables - **Update, 2026-10-23 (checked against the live project that day, read-only HEAD requests with no row content fetched):** this line was false for six tables (`auth_keys`, `payroll_runs`, `treasury_vaults`, `security_events`, `sandbox_accounts`, `sandbox_usage`), all readable in full by the public anon key the browser ships, because the agent's own backend used that same anon key for privileged access and their RLS policies were left permissive to compensate. The agent's database client has been switched to the service_role key (which does not depend on RLS at all); a migration to remove the permissive policies and restrict those six tables to `service_role` is prepared but not yet applied to the live project as of this update. Tables that stay intentionally open to anon (`logs`, `agent_logs`, `nirium_swarm_agents`, `strategies`, `nirium_protocol_records` - the public verifiable feed; `vault_delegations`'s anon insert/update/active-only-select, a documented design relying on on-chain signature verification, not RLS; `nirium_llm_config`, documented as holding no sensitive data) are not covered by this line and were not changed. **Update, 2026-10-23, later the same day (re-checked against the live project with the same read-only method):** a seventh table, `webhooks`, had the same exposure - its `secret` column is a raw HMAC signing key, stored in plaintext by necessity (it has to be the real key to sign outgoing payloads with), so this one was genuinely recoverable in cleartext, not just a hash. All seven tables' migrations have been applied to the live project and re-verified: the anon key now gets `Content-Range: */0` on all seven. The three `webhooks` rows that were exposed were already `active: false` test endpoints; their secrets were rotated before the fix landed. Closed.
-- Non-custodial architecture - users retain sole key control
-- Audit Trail receipts anchored to IPFS, tamper-evident (a changed record no longer matches its CID), optionally signed with ed25519 by the key that declares them. **Update, 2026-11-21 (checked against the agent code):** this line previously read "HMAC-SHA256 signed immutable audit trail per agent action". HMAC-SHA256 is used for webhook signatures, not for audit records, and a CID shows a change rather than preventing one.
-- x402/MPP payment validation middleware on all premium routes
-- `legalShield` middleware: TOS consent check via `x-stellar-account` header
-
-## Responsible Disclosure
-
-We kindly ask that you:
-- **Do not** publicly disclose the vulnerability before we've had a chance to address it
-- **Do not** exploit the vulnerability beyond what is necessary to demonstrate it
-- **Do not** access or modify other users' data
-- **Do** provide sufficient detail for us to reproduce and fix the issue
-
-## Recognition
-
-We appreciate the security research community's efforts. Reporters of valid security issues will be acknowledged (with permission) in our security advisories.
+- Until 12 Oct 2026 it showed a pass count from our own checklist as if it were a rating, and listed an AML screening control that was never connected. We removed both.
+- Until 23 Oct 2026 it said that Nirium ran on testnet only, and that every database table had row-level security.
+- Until 21 Nov 2026 it called receipts "immutable". They are tamper-evident: a change shows, but nothing prevents it.
+- Until 24 Dec 2026 it said that an outside audit was planned. None is scheduled.
+- On 25 Dec 2026 the list of controls inside the contracts and the hosted API moved to `nirium-core`, where that code is.
 
 ## Contact
 
-- **Security issues:** niriumprotocol@gmail.com
-- **General inquiries:** niriumprotocol@gmail.com
-- **Twitter/X:** [@niriumprotocol](https://x.com/niriumprotocol)
+niriumprotocol@gmail.com, or [@niriumprotocol](https://x.com/niriumprotocol) on X for anything that is not a vulnerability.
 
 ---
 
-*This security policy is effective as of May 12, 2026. Last updated December 24, 2026.*
+*In effect since 12 May 2026. Last updated 25 December 2026.*

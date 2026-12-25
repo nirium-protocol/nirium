@@ -36,10 +36,11 @@ A receipt is for what the ledger doesn't hold:
 - **Private evidence**: only its hash is public. The file stays with you, and
   anyone you give it to can recompute the hash and check it matches
   ([example](../examples/build-private-receipt)).
-- **Who stands behind it**, through an optional ed25519 signature made with the
-  declarer's own key. The ledger signature shows who authorized moving the
-  money; the receipt signature shows who vouches for what is said around it.
-  Anyone can check the signer said it, not Nirium, and any later change shows.
+- **Which key stands behind it**, through an optional ed25519 signature made with
+  the declarer's own key. The ledger signature shows which account authorized
+  moving the money; the receipt signature shows which key vouches for what is
+  said around it. Anyone can check that this key signed it, not Nirium's, and any
+  later change shows.
 
 To check a receipt yourself, paste its CID at
 [nirium.xyz/verify](https://nirium.xyz/verify). No account needed, and the page
@@ -54,7 +55,8 @@ unless you pass `--allow-unsigned`.
 To link the transaction to the record it settles: the order, invoice or
 request ID that only the seller holds. With that link you can find a
 settlement that matches no record, or a record that was never paid. That
-reconciliation is on our roadmap and not built yet.
+reconciliation is on our roadmap and not built yet:
+`GET /api/reporting/reconcile` only compares totals for Nirium's own account.
 
 ## Is the receipt part of the payment?
 
@@ -136,8 +138,8 @@ every receipt on Pinata and send a second copy to Filebase. On 21 Nov 2026 that
 second copy was not yet active, because Filebase's pinning API needs a paid plan
 and the account was on the free one. On 24 Dec 2026, `GET /api/audit/info` on the
 mainnet node showed the Filebase copy active, with the last copy accepted that
-day; on testnet it was set up but not active. The same endpoint always reports
-which copies are live.
+day. On testnet we don't make a second copy. The endpoint counts from the node's
+last restart, so it says `active: false` until the next mainnet receipt is copied.
 
 So keep your own copy. The anchor response includes the exact `document` that
 was pinned; `nirium anchor --save receipt.json` writes it for you. The CID is
