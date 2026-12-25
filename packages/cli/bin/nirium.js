@@ -1677,14 +1677,14 @@ function formatDoctorOutput(report) {
     }
     lines.push(`--------------------------------------------------`);
     lines.push(report.ok ? `✅ All checks passed!` : `❌ Diagnostic failed. See fix suggestions above.`);
-    return lines.join('\n');
+    return lines.map((l) => printable(l)).join('\n'); // with --seller, some of this text comes from the seller
 }
 
 // ═══════════════════════════════════════════════════════════════
 // verify — independently check an audit CID's hash + agent signature
 // ═══════════════════════════════════════════════════════════════
 
-// Anyone can write a receipt, so what it says is printed through here: control characters, line breaks and
+// Anyone can write a receipt, or answer as a seller, so what they say is printed through here: control characters, line breaks and
 // marks that are invisible or change the direction of the text are shown as \uXXXX. That way a value stays
 // on its own line and cannot be mistaken for a line of this program.
 const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;

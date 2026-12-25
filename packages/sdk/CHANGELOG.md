@@ -4,6 +4,8 @@ All notable changes to the `nirium` package are documented here.
 
 ## Unreleased
 
+- `checkReceiptExtensions()` reads values strictly, same as the CLI: a hash, host or time inside an array fails its check (it passed), and a value of the wrong type fails instead of throwing.
+- `findFirstPqKeyRegistration()`, `checkPqKeyRegistration()` and `findPqKeyRegistration()` throw when Horizon answers without the list of operations, instead of saying the key is not registered.
 - New, opt-in: `withPayeeLookalikeCheck(policy, knownPayees)` refuses a payment, before signing, to an address that has the same first and last 4 characters as a known payee but is not that payee (address poisoning). DENY, with a reason that starts with `payee.lookalike` and names the address it imitates. `findLookalikePayee(payTo, knownPayees, { chars })` is the check on its own, to call inside any policy.
 
 ## 0.25.1 - 2026-12-16

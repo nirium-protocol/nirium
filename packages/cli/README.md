@@ -208,6 +208,14 @@ gateway cannot hand it a different document. A gateway that serves
 anything else is skipped; if none matches, it fails with
 `availability: "cid_mismatch"`.
 
+A file that matches its CID but is not JSON, writes the same key twice in
+one object, or holds a number too big to be read fails with
+`availability: "unreadable"`: a person reading it could see something
+other than what was signed. Text that comes from the receipt is printed
+on its own line, with control, invisible and direction marks as `\uXXXX`.
+`agent.id` is shown as "a label, not signed": the signature does not
+cover it.
+
 
 ### Receipt extensions
 
