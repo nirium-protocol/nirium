@@ -62,7 +62,8 @@ async function registerPaidTools() {
             transaction: ctx.settlement.transaction ?? "",
           });
           const anchored = await auditAgent.anchorAuditRecord({
-            record: receipt,
+            // Spread the typed receipt into a plain record accepted by the SDK.
+            record: { ...receipt },
             tag: RECEIPT_TAG,
             signer: sellerKey,
             signerId: "paid-mcp-seller",
