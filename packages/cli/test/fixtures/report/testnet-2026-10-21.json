@@ -1,0 +1,200 @@
+{
+  "summary": {
+    "node": "reporting",
+    "period": {
+      "from": "2026-10-21T12:00:00Z",
+      "to": "2026-10-24T12:00:00Z"
+    },
+    "network": "testnet",
+    "payroll": {
+      "settledRuns": 2,
+      "recipientsPaid": 4,
+      "totalsByAsset": {
+        "USDC": "2.0000000"
+      },
+      "lastSettledAt": "2026-10-22T00:44:43.724+00:00"
+    },
+    "payments": {
+      "count": 10,
+      "totalUsdc": "0.41",
+      "byGateway": {
+        "x402": {
+          "count": 8,
+          "totalUsdc": 0.37
+        },
+        "mpp": {
+          "count": 2,
+          "totalUsdc": 0.04
+        }
+      }
+    },
+    "anchors": {
+      "count": 7,
+      "lastAnchoredAt": "2026-10-24T07:44:27.401+00:00"
+    },
+    "generatedAt": "2026-12-26T18:48:55.705Z",
+    "disclaimer": "Institutional-format export generated from anchored receipts and on-chain records. This is not certified regulatory reporting; filings presented to any authority remain the sole responsibility of the client."
+  },
+  "payments": {
+    "type": "payments",
+    "period": {
+      "from": "2026-10-21T12:00:00Z",
+      "to": "2026-10-24T12:00:00Z"
+    },
+    "network": "testnet",
+    "rowCount": 10,
+    "rows": [
+      {
+        "created_at": "2026-10-24T07:27:35.07+00:00",
+        "gateway": "x402",
+        "route": "GET /api/v1/premium/market",
+        "amount_usdc": "0.05",
+        "network": "testnet"
+      },
+      {
+        "created_at": "2026-10-24T07:26:46.329+00:00",
+        "gateway": "x402",
+        "route": "GET /api/v1/premium/market",
+        "amount_usdc": "0.05",
+        "network": "testnet"
+      },
+      {
+        "created_at": "2026-10-24T07:26:04.849+00:00",
+        "gateway": "x402",
+        "route": "GET /api/v1/premium/market",
+        "amount_usdc": "0.05",
+        "network": "testnet"
+      },
+      {
+        "created_at": "2026-10-23T21:58:10.548+00:00",
+        "gateway": "x402",
+        "route": "GET /api/v1/premium/signals",
+        "amount_usdc": "0.02",
+        "network": "testnet"
+      },
+      {
+        "created_at": "2026-10-22T00:44:38.316+00:00",
+        "gateway": "mpp",
+        "route": "/signals",
+        "amount_usdc": "0.02",
+        "network": "testnet"
+      },
+      {
+        "created_at": "2026-10-22T00:44:20.374+00:00",
+        "gateway": "x402",
+        "route": "GET /api/v1/premium/market",
+        "amount_usdc": "0.05",
+        "network": "testnet"
+      },
+      {
+        "created_at": "2026-10-22T00:43:42.444+00:00",
+        "gateway": "mpp",
+        "route": "/signals",
+        "amount_usdc": "0.02",
+        "network": "testnet"
+      },
+      {
+        "created_at": "2026-10-22T00:27:26.246+00:00",
+        "gateway": "x402",
+        "route": "GET /api/v1/premium/market",
+        "amount_usdc": "0.05",
+        "network": "testnet"
+      },
+      {
+        "created_at": "2026-10-21T19:32:03.258+00:00",
+        "gateway": "x402",
+        "route": "GET /api/v1/premium/market",
+        "amount_usdc": "0.05",
+        "network": "testnet"
+      },
+      {
+        "created_at": "2026-10-21T19:31:35.297+00:00",
+        "gateway": "x402",
+        "route": "GET /api/v1/premium/market",
+        "amount_usdc": "0.05",
+        "network": "testnet"
+      }
+    ],
+    "generatedAt": "2026-12-26T18:48:49.710Z",
+    "disclaimer": "Institutional-format export generated from anchored receipts and on-chain records. This is not certified regulatory reporting; filings presented to any authority remain the sole responsibility of the client."
+  },
+  "payroll": {
+    "type": "payroll",
+    "period": {
+      "from": "2026-10-21T12:00:00Z",
+      "to": "2026-10-24T12:00:00Z"
+    },
+    "network": "testnet",
+    "rowCount": 2,
+    "rows": [
+      {
+        "settled_at": "2026-10-22T00:44:43.724+00:00",
+        "network": "testnet",
+        "asset": "USDC",
+        "total_amount": "1.0000000",
+        "recipient_count": 2,
+        "tx_hash": "a9e0ccc21342b8e1f22d66c555e16d53e7a688a362397b6b2859ba8bab7c91d7",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/a9e0ccc21342b8e1f22d66c555e16d53e7a688a362397b6b2859ba8bab7c91d7"
+      },
+      {
+        "settled_at": "2026-10-22T00:42:59.092+00:00",
+        "network": "testnet",
+        "asset": "USDC",
+        "total_amount": "1.0000000",
+        "recipient_count": 2,
+        "tx_hash": "5fab9d58af6c84a1f2b7204dff4c4539a09d43bb6eb955128915f706c46c9ffb",
+        "explorer": "https://stellar.expert/explorer/testnet/tx/5fab9d58af6c84a1f2b7204dff4c4539a09d43bb6eb955128915f706c46c9ffb"
+      }
+    ],
+    "generatedAt": "2026-12-26T18:48:49.692Z",
+    "disclaimer": "Institutional-format export generated from anchored receipts and on-chain records. This is not certified regulatory reporting; filings presented to any authority remain the sole responsibility of the client."
+  },
+  "anchors": {
+    "type": "anchors",
+    "period": {
+      "from": "2026-10-21T12:00:00Z",
+      "to": "2026-10-24T12:00:00Z"
+    },
+    "network": "testnet",
+    "rowCount": 7,
+    "rows": [
+      {
+        "anchored_at": "2026-10-24T07:44:27.401+00:00",
+        "source": "AUDIT_NODE",
+        "network": "testnet"
+      },
+      {
+        "anchored_at": "2026-10-24T07:38:11.039+00:00",
+        "source": "AUDIT_NODE",
+        "network": "testnet"
+      },
+      {
+        "anchored_at": "2026-10-24T07:26:17.795+00:00",
+        "source": "AUDIT_NODE",
+        "network": "testnet"
+      },
+      {
+        "anchored_at": "2026-10-22T00:44:06.05+00:00",
+        "source": "AUDIT_NODE",
+        "network": "testnet"
+      },
+      {
+        "anchored_at": "2026-10-22T00:26:40.508+00:00",
+        "source": "AUDIT_NODE",
+        "network": "testnet"
+      },
+      {
+        "anchored_at": "2026-10-21T19:49:05.549+00:00",
+        "source": "AUDIT_NODE",
+        "network": "testnet"
+      },
+      {
+        "anchored_at": "2026-10-21T19:31:15.071+00:00",
+        "source": "AUDIT_NODE",
+        "network": "testnet"
+      }
+    ],
+    "generatedAt": "2026-12-26T18:48:55.755Z",
+    "disclaimer": "Institutional-format export generated from anchored receipts and on-chain records. This is not certified regulatory reporting; filings presented to any authority remain the sole responsibility of the client."
+  }
+}
