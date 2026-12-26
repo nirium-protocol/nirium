@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 
 export const metadata = {
-  title: "Nirium x402 Next.js example",
-  description: "Paid Route Handler example for Nirium x402 payments",
+  title: "A paid route in Next.js",
+  description: "Charge USDC on Stellar for a Next.js Route Handler with x402",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

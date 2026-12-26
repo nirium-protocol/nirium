@@ -1,8 +1,10 @@
 # Contributing to Nirium
 
-Thank you for your interest in contributing. This repository holds the open-source developer toolkit: the TypeScript SDK, the Python SDK, the CLI, the MCP server, examples, and docs. It does not contain the agent runtime or the Soroban contracts, which are maintained privately.
+Thank you for your interest in contributing. This repository holds the open-source packages: the TypeScript and Python SDKs, the CLI, the MCP server, a GitHub Action, the `pq-receipt-check` contract, agent skills, examples and docs. The website and the other Soroban contracts are in [`nirium-core`](https://github.com/nirium-protocol/nirium-core). The source of the hosted node is private.
 
-> **Note:** Nirium operates under the [Stellar Code of Conduct](https://github.com/nirium-protocol/nirium-core/blob/main/CODE_OF_CONDUCT.md). Violations can be reported to [niriumprotocol@gmail.com](mailto:niriumprotocol@gmail.com) or [community@stellar.org](mailto:community@stellar.org).
+Fixes to docs, new examples, framework adapters, language bindings and tests are all welcome. For anything bigger, open an issue first so we can agree on it before you write code.
+
+> **Note:** Nirium follows the [Stellar Community Code of Conduct](CODE_OF_CONDUCT.md). Violations can be reported to [niriumprotocol@gmail.com](mailto:niriumprotocol@gmail.com) or [community@stellar.org](mailto:community@stellar.org).
 
 ---
 
@@ -19,22 +21,28 @@ Thank you for your interest in contributing. This repository holds the open-sour
 ```bash
 git clone https://github.com/nirium-protocol/nirium.git
 cd nirium
-
-# TypeScript SDK / CLI / MCP server each have their own package.json
-cd packages/sdk && npm install && npm run build
-
-# Python SDK
-cd packages/sdk-python && pip install -e .
 ```
 
-### Package Scripts (TypeScript packages)
+Each package is on its own; there is no install step at the root. From there, for the TypeScript SDK, the CLI or the MCP server:
 
-| Script | Description |
-|--------|-------------|
-| `npm run build` | Compile TypeScript (`tsc`) |
-| `npm run dev` | Watch mode |
-| `npm run lint` | ESLint |
-| `npm test` | Run the package's tests (Jest in the SDK, `node --test` in the CLI) |
+```bash
+cd packages/sdk        # or packages/cli, packages/mcp
+npm install --legacy-peer-deps
+npm run build          # the CLI has no build step
+npm test
+```
+
+Keep the `--legacy-peer-deps` flag: without it, npm stops with `ERESOLVE`, because `@stellar/mpp` still asks for an older `@stellar/stellar-sdk`. CI installs the same way.
+
+For the Python SDK:
+
+```bash
+cd packages/sdk-python
+pip install -e ".[test]"
+pytest
+```
+
+An example has its own README with its own commands. The test vectors in [`vectors/`](vectors) run as part of the SDK, CLI and Action tests.
 
 ---
 
@@ -47,10 +55,12 @@ nirium/
 ├── packages/mcp/           → MCP server (npm: nirium-mcp)
 ├── packages/cli/           → CLI (npm: nirium-cli)
 ├── actions/verify-audit-cid/ → GitHub Action that verifies an Audit Trail CID in CI
+├── contracts/pq-receipt-check/ → Soroban contract that checks a receipt's post-quantum signature
+├── vectors/                → Test data for writing a receipt verifier in another language
 ├── skills/                 → Agent skills (receipts, post-quantum receipts, x402 payments)
-├── community/              → Contributor programs (Niriumtober badges)
 ├── docs/                   → Quickstarts and guides
-└── examples/               → 24 runnable integrations (TypeScript, Python, Go, Rust, Unity, policy hooks)
+├── examples/               → Runnable examples, listed in examples/README.md
+└── community/              → Badges from Niriumtober 2026, which has ended
 ```
 
 ---
@@ -70,7 +80,7 @@ Reviewers will not follow up for missing context - include a clear description o
 
 ### Stellar Wave issues (Drips)
 
-Issues labeled [`Stellar Wave`](https://github.com/nirium-protocol/nirium/issues?q=label%3A%22Stellar+Wave%22) are part of [Stellar Wave](https://www.drips.network/wave). Wave 11 closed on 25 Nov 2026; the next dates are on Drips, and issues still open can be applied for again then. Apply on Drips with a short plan; we assign by merit, usually one issue at a time until you have a merged PR here. Each issue lists its own "Done when" and evidence. In short:
+Issues labeled [`Stellar Wave`](https://github.com/nirium-protocol/nirium/issues?q=label%3A%22Stellar+Wave%22) are part of [Stellar Wave](https://www.drips.network/wave). Wave 12 closed on 23 Dec 2026; the next dates are on Drips, and issues still open can be applied for again then. Apply on Drips with a short plan; we assign by merit, usually one issue at a time until you have a merged PR here. Each issue lists its own "Done when" and evidence. In short:
 
 - Use your **own** testnet keys (Friendbot is fine). Never ask for, or use, a key or funds from us.
 - Put the transaction hashes and receipt CIDs from your own run in the README, and a short screen recording in the PR.
@@ -78,7 +88,7 @@ Issues labeled [`Stellar Wave`](https://github.com/nirium-protocol/nirium/issues
 
 Only merged work counts. The running list is in [EVIDENCE.md](EVIDENCE.md), section 14.
 
-Questions about an issue, or want to show what you are building? Join the community on [Telegram](https://t.me/niriumprotocol) or [Discord](https://discord.gg/gAAznKrSQZ), and follow [@Niriumstellar on X](https://x.com/Niriumstellar). New Wave issues and updates are posted there too. Applications and assignments still happen on Drips, and reviews on GitHub.
+Questions about an issue, or want to show what you are building? Join the community on [Telegram](https://t.me/niriumprotocol) or [Discord](https://discord.gg/gAAznKrSQZ), and follow [@niriumprotocol on X](https://x.com/niriumprotocol). New Wave issues and updates are posted there too. Applications and assignments still happen on Drips, and reviews on GitHub.
 
 ### Commit Convention
 
@@ -135,4 +145,4 @@ By contributing, you agree that your contributions will be licensed under the [A
 
 ---
 
-*Updated November 22, 2026*
+*Updated December 25, 2026*

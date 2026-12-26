@@ -79,7 +79,7 @@ In JavaScript, `JSON.stringify(doc.record)` on the parsed document gives the rig
 
 ## 3. Verify the Agent Signature (Optional)
 
-If the audit document includes an `agent` block with a signature, verify that the agent signed the reconstructed statement.
+If the audit document includes an `agent` block with a signature, verify that its key signed the reconstructed statement.
 
 The agent signs over:
 
@@ -204,7 +204,7 @@ Or pass `--evidence <file>` to compute the hash from a local file:
 nirium verify QmHashOnlyCID --evidence ./original-evidence.json --json
 ```
 
-Since nirium-cli 4.0.0 (and the Action since nirium#569) an unsigned document fails by default: its hash proves the content did not change, not who declared it. To accept unsigned receipts on their hash alone, pass `--allow-unsigned` (Action: `require-signature: "false"`). Both the CLI (4.0.0) and the Action (nirium#568) also recompute the CID from the bytes the gateway serves, so a gateway cannot hand them a different document.
+Since nirium-cli 4.0.0 (and the Action since nirium#569) an unsigned document fails by default: its hash proves the content did not change, not which key declared it. To accept unsigned receipts on their hash alone, pass `--allow-unsigned` (Action: `require-signature: "false"`). Both the CLI (4.0.0) and the Action (nirium#568) also recompute the CID from the bytes the gateway serves, so a gateway cannot hand them a different document.
 
 ```bash
 nirium verify <CID> --allow-unsigned --json
@@ -235,7 +235,7 @@ is exactly what was pinned; any reformatting changes the CID.
 ## What This Proves
 
 - **Hash match**: The record has not been altered since anchoring.
-- **Valid signature** (if present): The agent with the specified Stellar public key declared this specific content hash at anchor time.
+- **Valid signature** (if present): The Stellar key named in the document signed this exact content hash.
 - **Content addressing**: The CID is derived from the document's bytes, so a changed document gets a different CID. The change shows; it is not prevented (tamper-evident, not tamper-proof).
 
 ## What This Does NOT Prove

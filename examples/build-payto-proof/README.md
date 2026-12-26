@@ -2,7 +2,7 @@
 
 In x402 the seller answers `402` and names the account to pay (`payTo`). If someone changes that answer (a compromised server, a bad proxy), an automated buyer signs and pays another account. This example puts `withPayToProof(policy)` from `nirium` in front of the buyer: before signing, it reads the addresses the seller's domain publishes and refuses with `PAYTO_MISMATCH` when the quoted `payTo` is not one of them. Both outcomes, the payment and the refusal, are anchored as signed, tamper-evident receipts on Nirium's Audit Trail.
 
-The check follows a **draft**, x402 Payout Proofs ([x402-foundation/x402#4320](https://github.com/x402-foundation/x402/pull/4320)), not a standard.
+The check follows a **draft**, x402 Payout Proofs ([x402-foundation/x402#4320](https://github.com/x402-foundation/x402/issues/4320)), not a standard.
 
 ## How it works
 

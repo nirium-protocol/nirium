@@ -106,6 +106,15 @@ def test_malformed_blocks_get_a_reason_never_an_exception():
     assert "base64" in verify_pq({"alg": "ml-dsa-65", "key": "not base64!", "signature": "AA=="}, SHA)["error"]
 
 
+def test_base64_padding_is_read_like_the_node_and_the_typescript_sdk():
+    pq = attest_pq(SHA, pq_keygen(SEED))
+    assert pq["key"].endswith("=")
+    assert verify_pq({**pq, "key": pq["key"].rstrip("=")}, SHA) == {"ok": True}
+    assert verify_pq({**pq, "signature": pq["signature"] + "="}, SHA) == {"ok": True}
+    for bad in (pq["key"] + "\n", pq["key"].rstrip("=") + "\n", "=", "", [pq["key"]], 7, None):
+        assert verify_pq({**pq, "key": bad}, SHA)["ok"] is False
+
+
 def test_a_real_stellar_mainnet_receipt_verifies_here():
     f = json.loads(FIXTURE.read_text(encoding="utf-8"))
     assert verify_pq(f["pq"], f["content_sha256"]) == {"ok": True}
@@ -122,13 +131,13 @@ def test_registration_operation_is_manage_data_with_the_key_id():
 
 # --- first-key rule against a fake Horizon --------------------------------------------------------
 
-async def _horizon(records):
+async def _horizon(records, body=None):
     app = web.Application()
 
     async def ops(request):
         if request.match_info["account"] == "G" + "A" * 55:
             return web.json_response({"status": 404}, status=404)
-        return web.json_response({"_embedded": {"records": records}, "_links": {}})
+        return web.json_response(body or {"_embedded": {"records": records}, "_links": {}})
 
     app.router.add_get("/accounts/{account}/operations", ops)
     runner = web.AppRunner(app)
@@ -163,6 +172,18 @@ async def test_first_key_rule():
         assert r3["status"] == "not-registered"
     finally:
         await runner.cleanup()
+
+
+async def test_an_incomplete_answer_raises_instead_of_saying_not_registered():
+    acct, k = Keypair.random().public_key, pq_keygen(SEED)
+    full_page = {"_embedded": {"records": [{"type": "payment"}] * 200}, "_links": {}}
+    for body in ({"status": 200}, {"_embedded": {"records": {}}}, [1], full_page):
+        runner, url = await _horizon([], body)
+        try:
+            with pytest.raises(RuntimeError, match="without a list of operations|longer than"):
+                await check_pq_key_registration(acct, k.public_key, horizon_url=url)
+        finally:
+            await runner.cleanup()
 
 
 # --- anchor_audit_record(signer, pq_signer) ---------------------------------------------------------

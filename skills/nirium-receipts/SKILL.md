@@ -35,7 +35,7 @@ rate-limited. No API key is needed.
 | To show later that a file or contract has not changed | Yes, anchor its hash |
 | To log a decision, including a payment that was refused | Yes, the ledger has no trace of it |
 | To show that a payment happened, and its amount | No. Link the Stellar transaction |
-| To show that a statement is true | No. A receipt shows who declared it, not that it is true |
+| To show that a statement is true | No. A receipt shows which key declared it, not that it is true |
 
 ## Rules for the agent
 

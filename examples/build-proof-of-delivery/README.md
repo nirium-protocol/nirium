@@ -22,10 +22,10 @@ can't show that what is inside the envelope is true.
 A receipt (CID) proves:
 
 - **The evidence wasn't edited later.** The hash of this exact photo plus
-  these exact details was anchored at delivery time. If anyone later swaps the
+  these exact details was anchored. If anyone later swaps the
   photo, changes one byte of it, or edits the time or location, the recomputed
   hash no longer matches and `check-delivery` fails.
-- **Who sealed it.** The courier signed `nirium-audit-v1:<sha256>` with their
+- **Which key signed it.** The courier signed `nirium-audit-v1:<sha256>` with their
   own Stellar key, and `nirium verify` checks that signature.
 
 It does **not** prove:

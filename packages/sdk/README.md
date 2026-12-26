@@ -1,8 +1,8 @@
 # nirium
 
-Verifiable receipts and agentic payments (x402) for **Nirium Protocol** on Stellar/Soroban.
+Signed receipts for what the ledger can't show, and x402 payments in USDC on Stellar. For apps, backends and AI agents. Non-custodial: your key signs on your side and never leaves your process.
 
-- **Audit Trail:** anchor a SHA-256 of any event to IPFS and get back a CID that anyone can re-check, optionally signed with your agent's own Stellar key so it also proves *which key* declared it. See [Audit Trail](#audit-trail).
+- **Audit Trail:** sign a record (what a payment was for, why one was refused, a delivery, an approval) with your own Stellar key, anchor it and get a CID that anyone can check. See [Audit Trail](#audit-trail).
 - **x402 payments, both directions:** pay for other APIs with `initX402()` and charge for your own with `x402Serve()`. An MPP Charge client is included, experimental.
 
 **Status:** x402 and Audit Trail run on Stellar mainnet; MPP Charge is verified on testnet and untested on mainnet, and its client fails from 0.20.0 on until `@stellar/mpp` supports stellar-sdk 17 (use 0.19.8 for MPP, see [MPP Charge](#mpp-charge-experimental)); Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026. Every claim, with its network, date and transaction hash: [EVIDENCE.md](https://github.com/nirium-protocol/nirium/blob/main/EVIDENCE.md).
@@ -18,24 +18,32 @@ npm install nirium
 
 ## Quick Start
 
-```typescript
+Your first signed receipt, on testnet, with no account and no API key:
+
+```js
+// receipt.mjs   (npm install nirium @stellar/stellar-sdk)
+import { Keypair } from '@stellar/stellar-sdk';
 import { Agent } from 'nirium';
 
-const agent = new Agent({
-  apiKey: 'sk_inst_your_key_here',
-  baseUrl: 'https://nirium-agent.fly.dev',
+// A throwaway key is fine to try it. In production, load your own from the environment.
+const signer = Keypair.random();
+const agent = new Agent({ baseUrl: 'https://nirium-agent.fly.dev' }); // testnet
+
+const receipt = await agent.anchorAuditRecord({
+  record: { order: 'A-12', purpose: 'October hosting', approvedBy: 'policy-v1' },
+  signer,
 });
-
-// Health check
-const alive = await agent.ping();
-console.log('Agent alive:', alive);
-
-// Real market data from Stellar Horizon
-const market = await agent.getMarket();
-console.log('XLM Price:', market.xlmPrice);
-
-
+console.log(receipt.cid);
 ```
+
+```bash
+node receipt.mjs                                # prints the CID
+npx -y nirium-cli@latest verify <the CID>       # HASH: MATCH, SIGNATURE: VALID
+```
+
+Or paste the CID at [nirium.xyz/verify](https://nirium.xyz/verify). The record is public, so don't put personal data in it: see [Private records](#private-records-anchor-without-publishing). For mainnet, use `https://nirium-agent-mainnet.fly.dev`.
+
+Next: [sign with your own key](#signed-receipts-prove-which-key-declared-it) · [pay an API](#x402-pay-per-request) · [charge for yours](#x402serve-charging-your-own-api).
 
 ## Audit Trail
 
@@ -157,7 +165,7 @@ npx nirium-cli verify <cid> --hash <64-hex-sha256>
 
 `nirium verify` fetches the document from IPFS, recomputes the hash and checks the ed25519 signature against the declared Stellar key. You can also paste a CID at [nirium.xyz/verify](https://nirium.xyz/verify), with no account. More in [docs/verify-audit-cid.md](https://github.com/nirium-protocol/nirium/blob/main/docs/verify-audit-cid.md).
 
-**What a receipt adds over the ledger:** a Stellar payment is already public, so a receipt that only repeats payer, payee and amount proves nothing new; link the transaction instead. Receipts are for what the ledger doesn't hold: policy decisions (including refused payments that were never signed), what a payment was for, off-chain records, and who declared them. More in the [design FAQ](https://github.com/nirium-protocol/nirium/blob/main/docs/DESIGN-FAQ.md).
+**What a receipt adds over the ledger:** a Stellar payment is already public, so a receipt that only repeats payer, payee and amount proves nothing new; link the transaction instead. Receipts are for what the ledger doesn't hold: policy decisions (including refused payments that were never signed), what a payment was for, off-chain records, and which key declared them. More in the [design FAQ](https://github.com/nirium-protocol/nirium/blob/main/docs/DESIGN-FAQ.md).
 
 ## API Coverage
 
@@ -167,8 +175,7 @@ npx nirium-cli verify <cid> --hash <64-hex-sha256>
 | Execution (closed with Treasury, 30 Nov 2026) | `execute()`, `executeDemo()` |
 | Market | `getTickers()`, `getMarket()`, `getStats()`, `getLoopStatus()`, `startLoop()`, `stopLoop()`, `triggerScan()` |
 | Signals (the hosted signal feed closed on 1 Dec 2026) | `createSubscription()`, `getSubscriptions()`, `deleteSubscription()`, `getSubscriptionStats()`, `getRecentSignals()` |
-| Skills | `getSkills()`, `installSkill()`, `uninstallSkill()`, `getSkillMarketplace()`, `executeSkillAction()` |
-| Strategies | `getStrategies()` |
+| Skills and strategies (closed with Treasury; the lists answer `410` since 24 Dec 2026) | `getSkills()`, `installSkill()`, `uninstallSkill()`, `getSkillMarketplace()`, `executeSkillAction()`, `getStrategies()` |
 | Webhooks | `registerWebhook()`, `getWebhooks()`, `deleteWebhook()`, `testWebhook()` |
 | Auth | `getAuthToken()`, `createAuthKey()`, `getAuthKeys()`, `revokeAuthKey()` |
 | Revenue | `getRevenue()`, `getInfo()` |
@@ -187,20 +194,16 @@ npx nirium-cli verify <cid> --hash <64-hex-sha256>
 
 ## Authentication
 
-```typescript
-// API Key for REST endpoints
-const agent = new Agent({
-  apiKey: 'sk_inst_...',
-  baseUrl: 'https://nirium-agent.fly.dev',
-});
+Receipts, reporting and x402 payments need no key. The routes marked "API key" in the [access table](#endpoint-access-model) do; get one at [nirium.xyz/keys](https://nirium.xyz/keys).
 
-// With JWT token for WebSocket (optional)
+```typescript
 const agent = new Agent({
-  apiKey: 'sk_inst_...',
+  apiKey: process.env.NIRIUM_API_KEY,
   baseUrl: 'https://nirium-agent.fly.dev',
-  token: 'eyJhbG...', // JWT from /api/auth/token
 });
 ```
+
+`apiKey` is optional since 0.25.3; TypeScript asks for it in earlier versions, where an empty string works.
 
 ## Payment Protocols
 
@@ -433,9 +436,12 @@ import { x402Serve } from 'nirium';
 
 app.use('/premium', x402Serve({
   payTo: 'G...',                 // your Stellar address - where payments land
-  routes: { 'GET /signals': '$0.02' },
+  routes: { 'GET /report': '$0.02' },
   facilitatorApiKey: '...',      // required on both networks; OpenZeppelin Channels by default
 }));
+
+// Your own route. Without it, a buyer pays and gets a 404.
+app.get('/premium/report', (req, res) => res.json({ report: 'your data' }));
 ```
 
 Runs on **your own server**, not Nirium's - `x402Serve()` is Express middleware you run in your own server code; Nirium doesn't operate, host, or route through anything here, is never in the payment path, and never sees your end users' requests.
@@ -450,12 +456,12 @@ Add `input`, `inputSchema`, and/or `output` to a route to declare its discovery 
 app.use('/premium', x402Serve({
   payTo: 'G...',
   routes: {
-    'GET /signals': {
+    'GET /report': {
       price: '$0.02',
-      description: 'Nirium arbitrage signals',
-      input: { count: 20 },
-      inputSchema: { properties: { count: { type: 'integer', maximum: 100 } } },
-      output: { example: { signals: [{ pair: 'XLM/USDC', confidence: 0.85 }] } },
+      description: 'Daily sales report',
+      input: { days: 7 },
+      inputSchema: { properties: { days: { type: 'integer', maximum: 31 } } },
+      output: { example: { rows: [{ day: '2026-12-24', orders: 42 }] } },
     },
   },
   facilitatorApiKey: '...',
@@ -507,7 +513,7 @@ function createMemoryGuardStore(): X402GuardStore {
 
 app.use('/premium', x402Serve({
   payTo: 'G...',
-  routes: { 'GET /signals': '$0.02' },
+  routes: { 'GET /report': '$0.02' },
   facilitatorApiKey: '...',
   guard: {
     store, // or createMemoryGuardStore()
@@ -524,15 +530,17 @@ No in-memory store ships with the package, and you do not need Upstash: any stor
 
 ### Resilient WebSocket client
 
+The hosted signal feed closed on 1 Dec 2026, so there is no Nirium stream to connect to. The client stays for servers that speak the same protocol.
+
 `ResilientSignalClient` is a WebSocket client for `/ws/signals` that reconnects by itself with backoff, pings to detect dead connections, and drops duplicate signals. Create it with `{ url, token }`, call `connect()`, and listen with `onSignal()`, `onStatus()` and `onError()`; `close()` stops it.
 
 ### Endpoint Access Model
 
 | Access | Endpoints |
 |---|---|
-| **Public** (no key) | `health`, `loop/status`, `skills` list |
-| **Protected** (API key) | `market`, `loop/start\|stop\|scan`, `subscriptions`, `skills/install`, `webhooks` |
-| **WebSocket** (JWT) | `/ws/signals` - signal stream. The hosted endpoint did not accept connections when checked on 21 Nov 2026; run your own agent to use it. |
+| **Public** (no key) | `audit/log` and `audit/info` (receipts), `reporting/*`, `nodes`, `tickers`, `stats/global`, `loop/status`, `/health` |
+| **Protected** (API key) | `market`, `loop/stop\|scan`, `subscriptions`, `webhooks` |
+| **Closed** (`410`) | `execute`, `loop/start`, `signals/recent`, `skills`, `strategies`. The hosted `/ws/signals` stream closed on 1 Dec 2026 |
 | **x402 Premium** | `/api/v1/premium/market` ($0.05 USDC), paid on both networks. `/premium/signals` and `/premium/execute` were closed on 1 Dec 2026 and answer `410` without charging. |
 | **MPP Charge** | `/api/v1/mpp/market` (`/mpp/signals` closed on 1 Dec 2026; testnet verified with settled payments on 15 Oct 2026, mainnet untested, see [MPP Charge](#mpp-charge-experimental)) |
 
@@ -549,7 +557,7 @@ const app = express();
 const { handler, metricsHandler } = x402Metrics(
   x402Serve({
     payTo: 'G...',
-    routes: { 'GET /signals': '$0.02' },
+    routes: { 'GET /report': '$0.02' },
     facilitatorApiKey: 'oz_...',
   }),
 );
@@ -571,39 +579,39 @@ Output:
 ```
 # HELP x402_challenges_total Total 402 payment challenges issued
 # TYPE x402_challenges_total counter
-x402_challenges_total{route="GET /signals"} 12
+x402_challenges_total{route="GET /report"} 12
 # HELP x402_verify_success_total Total successful payment verifications
 # TYPE x402_verify_success_total counter
-x402_verify_success_total{route="GET /signals"} 8
+x402_verify_success_total{route="GET /report"} 8
 # HELP x402_verify_fail_total Total failed payment verifications
 # TYPE x402_verify_fail_total counter
-x402_verify_fail_total{route="GET /signals"} 2
+x402_verify_fail_total{route="GET /report"} 2
 # HELP x402_settle_success_total Total successful settlements
 # TYPE x402_settle_success_total counter
-x402_settle_success_total{route="GET /signals"} 8
+x402_settle_success_total{route="GET /report"} 8
 # HELP x402_settle_fail_total Total failed settlements
 # TYPE x402_settle_fail_total counter
-x402_settle_fail_total{route="GET /signals"} 1
+x402_settle_fail_total{route="GET /report"} 1
 # HELP x402_infra_errors_total Total facilitator/infrastructure errors (5xx)
 # TYPE x402_infra_errors_total counter
-x402_infra_errors_total{route="GET /signals"} 1
+x402_infra_errors_total{route="GET /report"} 1
 # HELP x402_rejections_total Total 403 rejections from protected-request hooks
 # TYPE x402_rejections_total counter
-x402_rejections_total{route="GET /signals"} 1
+x402_rejections_total{route="GET /report"} 1
 # HELP x402_revenue_total Revenue collected per route and asset
 # TYPE x402_revenue_total counter
-x402_revenue_total{route="GET /signals",asset="USDC"} 160000
+x402_revenue_total{route="GET /report",asset="USDC"} 160000
 # HELP x402_settlement_latency_seconds Request latency in seconds (approximate settlement time)
 # TYPE x402_settlement_latency_seconds histogram
-x402_settlement_latency_seconds_bucket{route="GET /signals",le="0.1"} 5
-x402_settlement_latency_seconds_bucket{route="GET /signals",le="0.5"} 7
-x402_settlement_latency_seconds_bucket{route="GET /signals",le="1"} 8
-x402_settlement_latency_seconds_bucket{route="GET /signals",le="2.5"} 8
-x402_settlement_latency_seconds_bucket{route="GET /signals",le="5"} 8
-x402_settlement_latency_seconds_bucket{route="GET /signals",le="10"} 8
-x402_settlement_latency_seconds_bucket{route="GET /signals",le="+Inf"} 8
-x402_settlement_latency_seconds_sum{route="GET /signals"} 3.42
-x402_settlement_latency_seconds_count{route="GET /signals"} 8
+x402_settlement_latency_seconds_bucket{route="GET /report",le="0.1"} 5
+x402_settlement_latency_seconds_bucket{route="GET /report",le="0.5"} 7
+x402_settlement_latency_seconds_bucket{route="GET /report",le="1"} 8
+x402_settlement_latency_seconds_bucket{route="GET /report",le="2.5"} 8
+x402_settlement_latency_seconds_bucket{route="GET /report",le="5"} 8
+x402_settlement_latency_seconds_bucket{route="GET /report",le="10"} 8
+x402_settlement_latency_seconds_bucket{route="GET /report",le="+Inf"} 8
+x402_settlement_latency_seconds_sum{route="GET /report"} 3.42
+x402_settlement_latency_seconds_count{route="GET /report"} 8
 ```
 
 No payer addresses or PII are included in metrics output - aggregates only.

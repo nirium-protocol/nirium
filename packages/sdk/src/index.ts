@@ -38,7 +38,11 @@ export type { X402DecisionCode, X402DecisionEvidence } from './x402-policy';
 export * from './pq';
 
 export interface AgentConfig {
-    apiKey: string;
+    /**
+     * Optional. Anchoring and verifying receipts, reporting and paying with x402 need
+     * no key. The routes that do (webhooks, subscriptions, market data) answer 401 without one.
+     */
+    apiKey?: string;
     baseUrl?: string;
     wsUrl?: string;
     /** JWT token for WebSocket auth (obtained from /api/auth/token) */
@@ -669,37 +673,33 @@ function queryString(params?: object): string {
 }
 
 /**
- * NiriumClient — Full API + WebSocket wrapper for the Nirium Agent.
+ * Client for a Nirium node: signed receipts (Audit Trail), x402 payments and reporting.
  *
  * @example
  * ```typescript
+ * import { Keypair } from '@stellar/stellar-sdk';
  * import { Agent } from 'nirium';
  *
- * const agent = new Agent({
- *   apiKey: 'nrm_your_key_here',
- *   baseUrl: 'http://localhost:3002',
+ * const agent = new Agent({ baseUrl: 'https://nirium-agent.fly.dev' }); // testnet, no API key
+ *
+ * // Sign a record with your own key and anchor it. The key never leaves this process.
+ * const receipt = await agent.anchorAuditRecord({
+ *   record: { order: 'A-12', purpose: 'October hosting', approvedBy: 'policy-v1' },
+ *   signer: Keypair.fromSecret(process.env.AGENT_SECRET!),
  * });
+ * console.log(receipt.cid); // check it: npx nirium-cli verify <cid>
  *
- * // Check health
- * const healthy = await agent.ping();
- * console.log('Agent alive:', healthy);
- *
- * // Get market data (REAL data from Horizon)
- * const market = await agent.getMarket();
- * console.log('XLM Price:', market.xlmPrice);
- *
- * // Execute a strategy
- * const result = await agent.execute('flash-loan-arb', 'XLM-USDC', { amount: 5000 });
- * console.log('Profit:', result.profit);
- *
- * // Subscribe to real-time signals
- * agent.subscribe((signal) => {
- *   console.log('Signal:', signal.signal_type, signal.data.details);
+ * // Pay an API that charges with x402, up to a limit you set.
+ * agent.initX402({
+ *   secretKey: process.env.AGENT_SECRET!,
+ *   network: 'stellar:testnet',
+ *   maxAmountPerPayment: '$0.10',
  * });
+ * const res = await agent.x402Fetch('https://nirium-agent.fly.dev/api/v1/premium/market');
  * ```
  */
 export class Agent {
-    private apiKey: string;
+    private apiKey?: string;
     private baseUrl: string;
     private wsUrl: string;
     private ws: WebSocket | null = null;
@@ -740,7 +740,7 @@ export class Agent {
         const url = `${this.baseUrl}${path}`;
         const headers: Record<string, string> = {
             'Content-Type': 'application/json',
-            'x-api-key': this.apiKey,
+            ...(this.apiKey ? { 'x-api-key': this.apiKey } : {}),
             ...extraHeaders,
         };
 
@@ -784,10 +784,7 @@ export class Agent {
     // ─── Execution ───────────────────────────────────────────
 
     /**
-     * Execute a strategy via a real Soroban contract transaction on Stellar.
-     * Strategy names: flash-loan-arb, path-arbitrage, cross-dex, blend-yield, soroswap-swap
-     *
-     * @param stellarAccount - Your Stellar wallet address (required for legal consent verification)
+     * Strategy execution.
      * @deprecated Closed together with Treasury (discontinued 30 Nov 2026).
      * The node answers 410.
      */
@@ -805,8 +802,7 @@ export class Agent {
     }
 
     /**
-     * Demo execution (Soroban dry-run simulation, no TX submitted).
-     * Returns a professional market assessment message.
+     * Strategy dry run.
      * @deprecated Closed together with Treasury (discontinued 30 Nov 2026).
      * The node answers 410.
      */
@@ -895,7 +891,11 @@ export class Agent {
 
     // ─── Skills ──────────────────────────────────────────────
 
-    /** List all loaded skills (built-in + user-installed). */
+    /**
+     * List the node's strategy skills.
+     * @deprecated Closed together with Treasury (discontinued 30 Nov 2026).
+     * The node answers 410.
+     */
     async getSkills(): Promise<{ skills: Skill[]; total: number }> {
         return this.request('GET', '/api/skills');
     }
@@ -910,7 +910,11 @@ export class Agent {
         return this.request('DELETE', `/api/skills/${slug}`);
     }
 
-    /** List skills available in the marketplace. */
+    /**
+     * List the strategy skills a node could install.
+     * @deprecated Closed together with Treasury (discontinued 30 Nov 2026).
+     * The node answers 410.
+     */
     async getSkillMarketplace(): Promise<{ skills: Skill[]; total: number }> {
         return this.request('GET', '/api/skills/marketplace');
     }
@@ -925,7 +929,11 @@ export class Agent {
         return this.request('POST', `/api/skills/${slug}/actions/${action}`, { params, context });
     }
 
-    /** List available strategies (from loaded skills). */
+    /**
+     * List the node's strategies.
+     * @deprecated Closed together with Treasury (discontinued 30 Nov 2026).
+     * The node answers 410.
+     */
     async getStrategies(): Promise<{ strategies: Strategy[]; total: number; network: string }> {
         return this.request('GET', '/api/strategies');
     }

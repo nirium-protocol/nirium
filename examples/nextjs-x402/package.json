@@ -1,28 +1,33 @@
 {
   "name": "nirium-nextjs-x402-example",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test test/smoke.test.js"
+    "test": "node --test test/paid-route.test.mjs"
   },
   "dependencies": {
-    "@x402/core": "^2.24.0",
-    "@x402/express": "^2.24.0",
-    "next": "^15.1.0",
-    "nirium": "^0.19.3",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "viem": "^2.56.0"
+    "@x402/core": "^2.35.0",
+    "@x402/next": "^2.35.0",
+    "@x402/stellar": "^2.35.0",
+    "next": "^16.5.3",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
     "typescript": "^5.7.0"
+  },
+  "overrides": {
+    "axios": "^1.23.0"
   }
 }

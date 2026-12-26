@@ -37,6 +37,14 @@ test('maps the node\'s content_sha256 to contentSha256 and keeps the raw field',
     assert.equal(anchor.gatewayUrl, 'https://g/ipfs/QmTest');
 });
 
+test('no apiKey: the request carries no x-api-key header; with one, it does', async () => {
+    const calls = stubFetch({ cid: 'QmTest', content_sha256: HASH, anchoredAt: '2026-11-17T00:00:00Z' });
+    await new Agent({ baseUrl: 'https://backend.invalid' }).anchorAuditRecord({ hash: HASH });
+    await agent().anchorAuditRecord({ hash: HASH });
+    assert.equal('x-api-key' in (calls[0].init.headers as Record<string, string>), false);
+    assert.equal((calls[1].init.headers as Record<string, string>)['x-api-key'], 'test-placeholder');
+});
+
 test('leaves a contentSha256 the node already sends untouched', async () => {
     stubFetch({ cid: 'QmTest', contentSha256: HASH, anchoredAt: '2026-11-17T00:00:00Z' });
     const anchor = await agent().anchorAuditRecord({ hash: HASH });

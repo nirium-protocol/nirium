@@ -1,6 +1,6 @@
 # Build with Nirium: provenance for a model or dataset (Audit Trail, testnet)
 
-Keep the details of how a model or dataset was made **private**, and publish only a **signed public receipt** of that record. Anyone can later check that a given record is the one that was anchored and who signed it; the receipt does not prove the record is true, and its `anchoredAt` is the Nirium node's clock, not a ledger time.
+Keep the details of how a model or dataset was made **private**, and publish only a **signed public receipt** of that record. Anyone can later check that a given record is the one that was anchored and which key signed it; the receipt does not prove the record is true, and its `anchoredAt` is the Nirium node's clock, not a ledger time.
 
 - **Private record** (stays on your disk): SHA-256 of the weights or dataset file, training config, data source names, code commit.
 - **Public receipt** (IPFS, via the Nirium Audit Trail node): the SHA-256 *of that record*, a timestamp, and your Stellar testnet signature over `nirium-audit-v1:<sha256>`.
@@ -102,12 +102,12 @@ Once published, you can't take a receipt back: anyone may have copied it. Don't 
 ## What the receipt proves, and what it doesn't
 
 **It proves**
-- A record with this exact hash existed no later than the anchor time.
+- A record with this exact hash existed when it was anchored. The time is the Nirium node's clock, not a ledger time.
 - The holder of the signing key produced or endorsed that hash (`nirium-audit-v1:<sha256>`, ed25519).
 - Together with the private record, that a specific weights file, config, data source list and commit were declared together. Change any byte and a check fails.
 
 **It does not prove**
-- That the record is *true*. Nobody verified that the model was actually trained on those sources with that config, or that the commit produced the weights. It is a signed claim, fixed in time.
+- That the record is *true*. Nobody verified that the model was actually trained on those sources with that config, or that the commit produced the weights. It is a signed claim.
 - Who the signer is. A key is not an identity; you must separately tell people which key is yours. This demo uses a throwaway key.
 - That the model is good, safe, unbiased, or licensed for its data.
 - That nobody else has the same weights, or that an earlier version didn't exist. It only gives a latest-possible date.
