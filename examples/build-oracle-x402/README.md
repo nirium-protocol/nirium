@@ -117,7 +117,15 @@ by another address, or by nobody, returns an error and stores nothing).
 
 ### Paid read
 
-<!-- PAID-READ-PENDING: paste the `npm run buyer` output and the settlement tx hash here -->
+Run on 25 Dec 2026 against the contract above, with other testnet keys for the
+seller and the buyer. 0.01 USDC, transaction
+[`c045eb99...bf4d`](https://stellar.expert/explorer/testnet/tx/c045eb999629dd2dc35b4f98b0dc11c19831af5f27db7f35c84ce2c5913dbf4d):
+
+```
+$ npm run buyer
+paid answer: 28.2 C (value 2820, ledger time 1795132595)
+MATCHES contract state
+```
 
 ## What this does and doesn't prove
 

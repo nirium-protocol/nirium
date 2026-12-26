@@ -1,0 +1,37 @@
+{
+  "name": "nirium-mcp-client-spending-cap-example",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "nirium-mcp in an MCP client (Claude Code) with a testnet key and a per-payment cap: pays one x402Serve route, refuses an over-cap one.",
+  "scripts": {
+    "setup": "node --import tsx src/setup.ts",
+    "seller": "node --import tsx src/seller.ts",
+    "check": "node --import tsx src/check.ts",
+    "test": "node --import tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.27.1",
+    "@stellar/stellar-sdk": "^17.5.0",
+    "@x402/core": "^2.32.0",
+    "@x402/express": "^2.32.0",
+    "@x402/stellar": "^2.32.0",
+    "express": "^5.2.1",
+    "nirium": "^0.25.1",
+    "nirium-mcp": "0.11.1"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.19.30",
+    "tsx": "^4.23.12",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "license": "Apache-2.0",
+  "overrides": {
+    "axios": "^1.23.0"
+  }
+}

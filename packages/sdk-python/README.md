@@ -1,8 +1,8 @@
 # nirium
 
-Verifiable receipts and agentic payments (x402) for **Nirium Protocol** on Stellar/Soroban - Python client.
+Signed receipts for what the ledger can't show, and x402 payments in USDC on Stellar, from Python. For apps, backends and AI agents. Non-custodial: your key signs on your side and never leaves your process.
 
-- **Audit Trail:** anchor a SHA-256 of any event to IPFS and get back a CID that anyone can re-check, optionally signed with your agent's own Stellar key so it also proves *which key* declared it, and optionally with a post-quantum (ML-DSA-65) signature too. See [Audit Trail](#audit-trail).
+- **Audit Trail:** sign a record (what a payment was for, why one was refused, a delivery, an approval) with your own Stellar key, anchor it and get a CID that anyone can check. You can add a post-quantum (ML-DSA-65) signature. See [Audit Trail](#audit-trail).
 - **x402 payments:** pay for x402 APIs with `init_x402()` / `x402_fetch()`, or from any LangChain agent with `NiriumX402Tool`.
 
 **Status:** x402 and Audit Trail run on Stellar mainnet; MPP Charge does not work in this version; Treasury and Payouts were tested only with the team's own funds and discontinued on 30 Nov 2026. Every claim, with its network, date and transaction hash: [EVIDENCE.md](https://github.com/nirium-protocol/nirium/blob/main/EVIDENCE.md).
@@ -20,27 +20,33 @@ pip install 'nirium[langchain]'
 
 ## Quick Start
 
+Your first signed receipt, on testnet, with no account and no API key:
+
 ```python
+# receipt.py
 import asyncio
 from nirium import Agent
-
-agent = Agent(
-    api_url="https://nirium-agent.fly.dev",
-    api_key="sk_inst_your_key_here",
-)
+from stellar_sdk import Keypair
 
 async def main():
-    # Health check
-    alive = await agent.ping()
-    print(f"Agent alive: {alive}")
-
-    # Real market data from Stellar Horizon
-    market = await agent.get_market()
-    print(f"XLM Price: ${market['xlmPrice']:.4f}")
-
+    # A throwaway key is fine to try it. In production, load your own from the environment.
+    signer = Keypair.random()
+    agent = Agent(api_url="https://nirium-agent.fly.dev")   # testnet
+    receipt = await agent.anchor_audit_record(
+        record={"order": "A-12", "purpose": "October hosting", "approvedBy": "policy-v1"},
+        signer=signer,
+    )
+    print(receipt["cid"])
 
 asyncio.run(main())
 ```
+
+```bash
+python receipt.py                               # prints the CID
+npx -y nirium-cli@latest verify <the CID>       # HASH: MATCH, SIGNATURE: VALID
+```
+
+Or paste the CID at [nirium.xyz/verify](https://nirium.xyz/verify). The record is public, so don't put personal data in it: anchor its hash instead, as below. For mainnet, use `https://nirium-agent-mainnet.fly.dev`.
 
 ## Audit Trail
 
@@ -148,20 +154,20 @@ npx nirium-cli verify <cid> --hash <64-hex-sha256>
 
 `nirium verify` fetches the document from IPFS, recomputes the hash and checks the ed25519 signature against the declared Stellar key. You can also paste a CID at [nirium.xyz/verify](https://nirium.xyz/verify), with no account. More in [docs/verify-audit-cid.md](https://github.com/nirium-protocol/nirium/blob/main/docs/verify-audit-cid.md).
 
-**What a receipt adds over the ledger:** a Stellar payment is already public, so a receipt that only repeats payer, payee and amount proves nothing new; link the transaction instead. Receipts are for what the ledger doesn't hold: policy decisions (including refused payments that were never signed), what a payment was for, off-chain records, and who declared them. More in the [design FAQ](https://github.com/nirium-protocol/nirium/blob/main/docs/DESIGN-FAQ.md).
+**What a receipt adds over the ledger:** a Stellar payment is already public, so a receipt that only repeats payer, payee and amount proves nothing new; link the transaction instead. Receipts are for what the ledger doesn't hold: policy decisions (including refused payments that were never signed), what a payment was for, off-chain records, and which key declared them. More in the [design FAQ](https://github.com/nirium-protocol/nirium/blob/main/docs/DESIGN-FAQ.md).
 
 ## Real-Time Signals (Resilient WebSocket)
 
 The Python SDK includes a hardened, self-healing WebSocket signals client with exponential backoff, randomized jitter, configurable retry caps, automatic deduplication, and typed status/error channels.
 
-> There is no hosted stream: the hosted signal feed closed on 1 Dec 2026 (`wss://nirium-agent.fly.dev/ws/signals` had not accepted connections since at least 21 Nov 2026). Point the client at an agent you run yourself to use it.
+> Nirium's hosted signal feed closed on 1 Dec 2026, so there is no Nirium stream to connect to. The client stays for servers of your own that speak the same protocol.
 
 ```python
 from nirium import Agent, WebSocketMaxRetriesExceeded, WebSocketStatus
 
-agent = Agent(api_url="https://nirium-agent.fly.dev", api_key="sk_inst_...", token="eyJhbG...")
+agent = Agent(api_url="http://localhost:3002", api_key="...", token="...")   # your own server
 
-# 1. Listen for market signals
+# 1. Listen for signals
 @agent.on("signal")
 async def on_signal(data):
     print(f"Signal received: {data['signal_type']} - {data['data']['details']}")
@@ -196,12 +202,10 @@ async def start_stream():
 
 ## Authentication
 
-```python
-# API Key for REST endpoints
-agent = Agent(api_url="https://nirium-agent.fly.dev", api_key="sk_inst_...")
+Receipts, reporting and x402 payments need no key. The routes marked "API key" in the [access table](#endpoint-access-model) do; get one at [nirium.xyz/keys](https://nirium.xyz/keys).
 
-# With JWT token for WebSocket
-agent = Agent(api_url="https://nirium-agent.fly.dev", api_key="sk_inst_...", token="eyJhbG...")
+```python
+agent = Agent(api_url="https://nirium-agent.fly.dev", api_key=os.environ["NIRIUM_API_KEY"])
 ```
 
 ## Payment Protocols
@@ -236,6 +240,7 @@ Pass `policy` to `init_x402()` and every `x402_fetch()` asks your policy before 
 The policy can be a simple callable (sync or async) or an object implementing `evaluate(ctx)`:
 
 ```python
+import time
 from nirium import Agent, X402PolicyError
 
 async def policy(ctx):
@@ -266,6 +271,22 @@ except X402PolicyError as e:
 Only an `ALLOW` reaches the signer. Everything else signs nothing: `DENY`, `WAIT`, an unhandled exception (fails closed), no answer before the deadline (`policy_timeout_ms`, default 5000 ms, never more than half the payment's `maxTimeoutSeconds`), a malformed answer, or an `ALLOW` past its `expiresAt`. Without `policy`, `x402_fetch()` behaves exactly as before.
 
 **Stale ALLOW.** With `current_version` set, it is read after the `ALLOW` and right before signing, and the `ALLOW` signs only if its `policyVersion` matches. A rejected, empty or late read signs nothing. This check narrows the window to the step between the read and the signer call.
+
+**Refuse a payee that looks like a known one.** Address poisoning: an attacker sends dust from an address with the same first and last characters as one your wallet already paid, and waits for it to be copied from the history. `with_payee_lookalike_check(policy, known_payees)` answers `DENY` before anything is signed when the payee has the same first and last 4 characters as a known one but is a different address. The reason starts with `payee.lookalike` and names the address it imitates.
+
+```python
+from nirium import find_lookalike_payee, with_payee_lookalike_check
+
+agent.init_x402(
+    secret_key="S...",
+    policy=with_payee_lookalike_check(policy, ["GA22MHPW...", "GAZ3P265..."]),  # full addresses
+)
+
+find_lookalike_payee(pay_to, known_payees)           # the address it imitates, or None
+find_lookalike_payee(pay_to, known_payees, chars=6)  # match 6 characters at each end
+```
+
+It runs before your policy and reads `known_payees` once; if your list grows, call `find_lookalike_payee` inside your own policy. It is not an allowlist: an address that resembles no known payee goes on to your policy, and a match on only one end does not count.
 
 **What this does not do.** It is a check on the agent side, not account-level enforcement: code in the same process that holds the raw secret key can still sign directly, and nothing on-chain enforces the policy. It does not solve pending-capacity reservation (concurrent requests that observe the same remaining capacity): two calls evaluated at the same time can each fit a limit that together they exceed, and an aggregate cap must be held by your policy store.
 
@@ -310,9 +331,9 @@ This is not fixed in the version published today. Use x402 (`init_x402()` / `x40
 
 | Access | Endpoints |
 |---|---|
-| **Public** (no key) | `health`, `loop/status`, `skills` list |
-| **Protected** (API key) | `market`, `loop/start\|stop\|scan`, `subscriptions`, `skills/install`, `webhooks` |
-| **WebSocket** (JWT) | `/ws/signals` - signal stream. The hosted endpoint did not accept connections when checked on 21 Nov 2026; run your own agent to use it. |
+| **Public** (no key) | `audit/log` and `audit/info` (receipts), `reporting/*`, `nodes`, `tickers`, `stats/global`, `loop/status`, `/health` |
+| **Protected** (API key) | `market`, `loop/stop\|scan`, `subscriptions`, `webhooks` |
+| **Closed** (`410`) | `execute`, `loop/start`, `signals/recent`, `skills`, `strategies`. The hosted `/ws/signals` stream closed on 1 Dec 2026 |
 | **x402 Premium** | `/api/v1/premium/market` ($0.05 USDC), paid on both networks. `/premium/signals` and `/premium/execute` were closed on 1 Dec 2026 and answer `410` without charging. |
 | **MPP Charge** | `/api/v1/mpp/market` (`/mpp/signals` closed on 1 Dec 2026; testnet verified with the TypeScript client on 15 Oct 2026, mainnet untested; `mpp_fetch()` does not work in this version) |
 
@@ -328,8 +349,7 @@ Treasury and Payouts were tested only with the team's own funds and discontinued
 | Execution (closed with Treasury, 30 Nov 2026; deprecated, the node answers 410) | `execute()`, `execute_demo()` |
 | Market | `get_tickers()`, `get_market()`, `get_stats()`, `get_loop_status()`, `start_loop()` (deprecated, 410), `stop_loop()`, `trigger_scan()` |
 | Signals (the hosted signal feed closed on 1 Dec 2026) | `create_subscription()`, `get_subscriptions()`, `delete_subscription()`, `get_subscription_stats()`, `get_recent_signals()` (deprecated, 410) |
-| Skills | `get_skills()`, `install_skill()`, `uninstall_skill()`, `get_skill_marketplace()`, `execute_skill_action()` |
-| Strategies | `get_strategies()` |
+| Skills and strategies (closed with Treasury; the lists answer `410` since 24 Dec 2026) | `get_skills()`, `install_skill()`, `uninstall_skill()`, `get_skill_marketplace()`, `execute_skill_action()`, `get_strategies()` |
 | Webhooks | `register_webhook()`, `get_webhooks()`, `delete_webhook()`, `test_webhook()` |
 | Auth | `get_auth_token()`, `create_auth_key()`, `get_auth_keys()`, `revoke_auth_key()` |
 | Revenue | `get_revenue()`, `get_info()` |
@@ -341,7 +361,7 @@ Treasury and Payouts were tested only with the team's own funds and discontinued
 | Reporting | `get_reporting_summary()`, `get_reporting_export()` |
 | Admin | `configure_llm()` |
 | WebSocket | `subscribe()`, `on()` decorator |
-| x402 Payments | `init_x402()`, `x402_fetch()` |
+| x402 Payments | `init_x402()`, `x402_fetch()`; functions, not `Agent` methods: `with_payee_lookalike_check()`, `find_lookalike_payee()` |
 | LangChain | `NiriumX402Tool`, `create_nirium_x402_tool()` |
 | MPP Charge (does not work in this version, see above) | `init_mpp()`, `mpp_fetch()` |
 

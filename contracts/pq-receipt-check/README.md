@@ -72,7 +72,7 @@ sha-256 `a16a622521e7bd75963a29f22e0004567bf74603fabd802b849a4bc86c884e51`. It w
 
 To check it, build with those versions and compare `sha256sum target/wasm32v1-none/release/pq_receipt_check.wasm`
 with the hash above, or with `stellar contract fetch --id <CONTRACT> --network mainnet -o deployed.wasm`.
-Rebuilt from a fresh clone on 7 Dec 2026 with these versions: same hash. A rebuild on another machine has not been confirmed yet.
+Rebuilt from a fresh clone with these versions on 7 Dec 2026 and again on 21 Dec 2026: same hash. Both rebuilds are ours; nobody outside the team has confirmed one yet.
 
 Invoke it (hex for the byte arguments):
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 // ═══════════════════════════════════════════════════════════════
-// Nirium — Autonomous Agent CLI (v2.0.1)
+// nirium-cli — receipts and x402 payments from the terminal
 // ═══════════════════════════════════════════════════════════════
 //
 // Everything below is one flat file on purpose, not a build artifact:
@@ -40,19 +40,19 @@ const program = new Command();
 
 program
     .name('nirium')
-    .description('Nirium protocol development tool')
+    .description('Anchor and verify receipts, pay or serve an x402 API on Stellar, check an agent and export reports')
     .version(readCliVersion());
 
 // --- COMMAND: create bot ---
 program
     .command('create')
-    .argument('<type>', 'What to create: x402 (a server that charges) or bot (a signal listener)')
+    .argument('<type>', 'What to create: x402 (a server that charges) or bot (a listener for a server that speaks /ws/signals; the hosted feed closed on 1 Dec 2026)')
     .option('-n, --name <name>', 'Name of the project', 'nirium-bot-v1')
     .option('-t, --template <template>', 'Language template (ts, py) — bot only', 'ts')
     .description('Scaffold a new Nirium project')
     .action(async (type, options) => {
         if (type !== 'bot' && type !== 'x402') {
-            console.error('❌ Error: type must be "x402" (charge for your API) or "bot" (listen to signals).');
+            console.error('❌ Error: type must be "x402" (charge for your API) or "bot" (listen to a /ws/signals server).');
             process.exit(1);
         }
 
@@ -78,6 +78,9 @@ program
         }
 
         console.log(`\n✅ Project initialized in ./${options.name}`);
+        if (type === 'bot') {
+            console.log('\n⚠️  Nirium\'s hosted signal feed closed on 1 Dec 2026. Set NIRIUM_API_URL in .env to a server that speaks /ws/signals.');
+        }
         console.log(`\n🚀 Get started:`);
         console.log(`   cd ${options.name}`);
         if (options.template === 'ts') {
@@ -180,7 +183,7 @@ program
     .option('--json', 'Output result as JSON')
     .option('--hash <hex>', 'Expected sha-256 of the evidence (hex, optional sha-256: prefix), for hash-only anchors')
     .option('--evidence <file>', 'Original evidence file; its sha-256 is compared with the anchored hash')
-    .option('--allow-unsigned', 'Accept a document with no agent signature on its hash alone (integrity only: it does not say who declared it)')
+    .option('--allow-unsigned', 'Accept a document with no agent signature on its hash alone (integrity only: it does not say which key declared it)')
     .option('--require-signature', 'Default since 4.0.0 (kept so existing scripts keep working): fail unless the document carries a valid agent signature')
     .option('--require-pq', 'Fail unless the document carries a valid post-quantum signature (pq, ML-DSA-65) whose key is the first one the signer registered on their own account, before the anchor')
     .option('--seller-receipt <file>', "The seller's signed x402 receipt (JSON), to check it against the digest in the record")
@@ -194,11 +197,11 @@ program
             if (options.hash) expectedHash = normalizeHashInput(options.hash);
             if (options.evidence) expectedHash = crypto.createHash('sha256').update(fs.readFileSync(options.evidence)).digest('hex');
             if (options.sellerReceipt) {
-                try { sellerReceipt = JSON.parse(fs.readFileSync(options.sellerReceipt, 'utf8')); } catch (err) { throw new Error(`--seller-receipt: ${err.message}`); }
+                try { sellerReceipt = parseStrictJson(fs.readFileSync(options.sellerReceipt, 'utf8')); } catch (err) { throw new Error(`--seller-receipt: ${err.message}`); }
             }
             if (options.responseBody) responseBody = new Uint8Array(fs.readFileSync(options.responseBody));
         } catch (err) {
-            console.error(`❌ ${err.message}`);
+            console.error(`❌ ${printable(err.message)}`);
             process.exit(1);
         }
 
@@ -220,7 +223,8 @@ program
         }
         const result = await fetchAndVerifyCid(cid, gateways, globalThis.fetch, { expectedHash, requireSignature: !options.allowUnsigned, retries, timeoutMs, requirePq: !!options.requirePq, horizonUrl: options.horizon, sellerReceipt, responseBody });
         if (options.json) {
-            console.log(JSON.stringify(result, null, 2));
+            // Same JSON value: only how the invisible characters inside its strings are written changes.
+            console.log(JSON.stringify(result, null, 2).split('\n').map((l) => printable(l)).join('\n'));
         } else {
             console.log(formatVerifyOutput(result));
         }
@@ -502,7 +506,7 @@ import { Agent } from 'nirium';
 import 'dotenv/config';
 
 const agent = new Agent({
-  baseUrl: process.env.NIRIUM_API_URL || 'https://nirium-agent.fly.dev',
+  baseUrl: process.env.NIRIUM_API_URL || 'http://localhost:3002',
   apiKey: process.env.NIRIUM_API_KEY
 });
 
@@ -511,10 +515,10 @@ agent.subscribe((signal) => {
   // Logic to execute on signals...
 });
 
-console.log('✅ Listening for Nirium signals...');
+console.log('✅ Listening for signals...');
 `;
     fs.writeFileSync(path.join(dir, 'src', 'index.ts'), indexSrc);
-    fs.writeFileSync(path.join(dir, '.env'), 'NIRIUM_API_URL=https://nirium-agent.fly.dev\nNIRIUM_API_KEY=');
+    fs.writeFileSync(path.join(dir, '.env'), '# A server that speaks /ws/signals. Nirium\'s hosted feed closed on 1 Dec 2026.\nNIRIUM_API_URL=http://localhost:3002\nNIRIUM_API_KEY=');
     fs.writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({
         compilerOptions: {
             target: "es2022",
@@ -540,7 +544,7 @@ load_dotenv()
 
 async def main():
     agent = Agent(
-        api_url=os.getenv("NIRIUM_API_URL", "https://nirium-agent.fly.dev"),
+        api_url=os.getenv("NIRIUM_API_URL", "http://localhost:3002"),
         api_key=os.getenv("NIRIUM_API_KEY")
     )
 
@@ -550,7 +554,7 @@ async def main():
 
     @agent.on("connected")
     async def on_connect(data):
-        print("✅ Connected to Nirium Neural Loop")
+        print("✅ Connected")
 
     await agent.subscribe()
 
@@ -558,7 +562,7 @@ if __name__ == "__main__":
     asyncio.run(main())
 `;
     fs.writeFileSync(path.join(dir, 'main.py'), mainSrc);
-    fs.writeFileSync(path.join(dir, '.env'), 'NIRIUM_API_URL=https://nirium-agent.fly.dev\nNIRIUM_API_KEY=');
+    fs.writeFileSync(path.join(dir, '.env'), '# A server that speaks /ws/signals. Nirium\'s hosted feed closed on 1 Dec 2026.\nNIRIUM_API_URL=http://localhost:3002\nNIRIUM_API_KEY=');
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -1020,7 +1024,7 @@ async function executeServeCommand(options) {
             price,
             paidTo: payTo,
             timestamp: new Date().toISOString(),
-            sampleData: { signal: 'CETES_REBALANCE_OPPORTUNITY', yieldApy: '5.55%', network },
+            sampleData: { report: 'Example report', rows: [{ item: 'A', count: 3 }, { item: 'B', count: 5 }], network },
         });
     });
 
@@ -1676,12 +1680,43 @@ function formatDoctorOutput(report) {
     }
     lines.push(`--------------------------------------------------`);
     lines.push(report.ok ? `✅ All checks passed!` : `❌ Diagnostic failed. See fix suggestions above.`);
-    return lines.join('\n');
+    return lines.map((l) => printable(l)).join('\n'); // with --seller, some of this text comes from the seller
 }
 
 // ═══════════════════════════════════════════════════════════════
 // verify — independently check an audit CID's hash + agent signature
 // ═══════════════════════════════════════════════════════════════
+
+// Anyone can write a receipt, or answer as a seller, so what they say is printed through here: control characters, line breaks and
+// marks that are invisible or change the direction of the text are shown as \uXXXX. That way a value stays
+// on its own line and cannot be mistaken for a line of this program.
+const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+function printable(value, max = Infinity) {
+    const text = String(show(value)).replace(NOT_PRINTABLE, (c) => c.split('').map((u) => `\\u${u.charCodeAt(0).toString(16).padStart(4, '0')}`).join(''));
+    return text.length > max ? `${text.slice(0, max)}... (cut)` : text;
+}
+
+// JSON.parse keeps the last of two equal keys and turns a number it cannot hold into Infinity (hashed as
+// null), so a file can show a reader something other than what was signed. I-JSON (RFC 7493) forbids both.
+function parseStrictJson(text) {
+    const value = JSON.parse(text);
+    const open = []; // one Set of keys per open object, null per open array
+    let expectKey = false;
+    for (const [t] of text.matchAll(/"[^"\\]*(?:\\.[^"\\]*)*"?|-?\d[\d.eE+-]*|[{}[\],:]/g)) {
+        if (t === '{') { open.push(new Set()); expectKey = true; }
+        else if (t === '[') { open.push(null); expectKey = false; }
+        else if (t === '}' || t === ']') { open.pop(); expectKey = false; }
+        else if (t === ',') expectKey = !!open.at(-1);
+        else if (t === ':') expectKey = false;
+        else if (t[0] === '"') {
+            if (!expectKey) continue;
+            const key = JSON.parse(t);
+            if (open.at(-1).has(key)) throw new Error(`the key ${JSON.stringify(key)} appears twice in the same object`);
+            open.at(-1).add(key);
+        } else if (!Number.isFinite(Number(t))) throw new Error(`the number ${t.slice(0, 40)} is too big to be read`);
+    }
+    return value;
+}
 
 function decodeStellarPublicKey(gAddress) {
     if (!/^G[A-Z2-7]{55}$/.test(gAddress)) {
@@ -1762,8 +1797,9 @@ const PQ_REGISTRATION_KEY = 'nirium-pq-v1';
 const HORIZON_BY_NETWORK = { 'stellar:pubnet': 'https://horizon.stellar.org', 'stellar:testnet': 'https://horizon-testnet.stellar.org' };
 async function checkPqRegistration(doc, fetchFn, { horizonUrl, timeoutMs = 8000, maxPages = 25 } = {}) {
     const account = doc.agent && doc.agent.key;
-    const base = (horizonUrl || HORIZON_BY_NETWORK[doc.network] || '').replace(/\/+$/, '');
-    if (!base) return { status: 'unknown', error: `No Horizon for network "${doc.network}" - pass --horizon <url>` };
+    const known = isStr(doc.network) && Object.hasOwn(HORIZON_BY_NETWORK, doc.network) ? HORIZON_BY_NETWORK[doc.network] : '';
+    const base = (horizonUrl || known).replace(/\/+$/, '');
+    if (!base) return { status: 'unknown', error: `No Horizon for network "${show(doc.network)}" - pass --horizon <url>` };
     const want = crypto.createHash('sha256').update(Buffer.from(doc.pq.key, 'base64')).digest('base64');
     let url = `${base}/accounts/${account}/operations?order=asc&limit=200`;
     try {
@@ -1772,7 +1808,9 @@ async function checkPqRegistration(doc, fetchFn, { horizonUrl, timeoutMs = 8000,
             if (res.status === 404) return { status: 'not-found', horizon: base };
             if (!res.ok) return { status: 'unknown', horizon: base, error: `Horizon answered ${res.status}` };
             const body = await res.json();
-            const records = (body && body._embedded && body._embedded.records) || [];
+            const records = body?._embedded?.records;
+            // Without the list nothing was read, which is not the same as "not registered".
+            if (!Array.isArray(records)) return { status: 'unknown', horizon: base, error: 'Horizon answered without a list of operations' };
             const first = records.find((op) => op.type === 'manage_data' && op.name === PQ_REGISTRATION_KEY
                 && typeof op.value === 'string' && op.value !== ''
                 && op.transaction_successful !== false && op.source_account === account);
@@ -1800,7 +1838,10 @@ const LONE_SURROGATE = /\p{Cs}/u;
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 const HOST = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
 const isStr = (v) => typeof v === 'string' && v.length > 0;
+const isHex64 = (v) => isStr(v) && HEX64.test(v);
 const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+// Any JSON value as text: `${v}` throws on an object like {"toString": 1}.
+const show = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
 const onlyKeys = (o, allowed) => Object.keys(o).every((k) => allowed.includes(k));
 const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex');
 function canonicalJson(value) {
@@ -1862,7 +1903,7 @@ function x402DecisionCodeProblem(outcome, code, evidence) {
     if (!outcomes)
         return `unknown decision.code ${JSON.stringify(code)}`;
     if (!outcomes.includes(outcome))
-        return `decision.code ${code} does not go with outcome ${outcome}`;
+        return `decision.code ${code} does not go with outcome ${show(outcome)}`;
     if (code !== 'PAYTO_MISMATCH')
         return evidence === undefined ? null : `decision.evidence only goes with PAYTO_MISMATCH, not ${code}`;
     if (!isPlain(evidence))
@@ -1871,9 +1912,9 @@ function x402DecisionCodeProblem(outcome, code, evidence) {
         return 'decision.evidence has unknown fields';
     if (evidence.check !== 'x402payto1')
         return `decision.evidence.check must be x402payto1, got ${JSON.stringify(evidence.check)}`;
-    if (!ISO_UTC.test(String(evidence.fetchedAt)) || Number.isNaN(Date.parse(evidence.fetchedAt)))
+    if (!isStr(evidence.fetchedAt) || !ISO_UTC.test(evidence.fetchedAt) || Number.isNaN(Date.parse(evidence.fetchedAt)))
         return 'decision.evidence.fetchedAt must be an ISO-8601 UTC time';
-    if (!HOST.test(String(evidence.host)))
+    if (!isStr(evidence.host) || !HOST.test(evidence.host))
         return 'decision.evidence.host must be a lowercase host name';
     if (evidence.source !== 'dns' && evidence.source !== 'site')
         return 'decision.evidence.source must be dns or site';
@@ -1951,17 +1992,17 @@ function checkReceiptExtensions(record, { sellerReceipt, responseBody } = {}) {
     const isDecision = isPlain(intent) && isPlain(decision) && payment === undefined;
     add('record is one payment or one decision', isPayment || isDecision);
     if (isDecision) {
-        add('intent.attempt == attempt(intent)', intent.attempt === attempt(intent), `record=${intent.attempt} computed=${attempt(intent)}`);
+        add('intent.attempt == attempt(intent)', intent.attempt === attempt(intent), `record=${show(intent.attempt)} computed=${attempt(intent)}`);
         const problem = x402DecisionCodeProblem(decision.outcome, decision.code, decision.evidence);
         add('decision.code is known and matches the outcome', problem === null, problem ?? '');
     }
     if (isPayment) {
-        add('payment.attempt == attempt(payment)', payment.attempt === attempt(payment), `record=${payment.attempt} computed=${attempt(payment)}`);
-        add('payment.tx is a transaction hash', HEX64.test(String(payment.tx)));
+        add('payment.attempt == attempt(payment)', payment.attempt === attempt(payment), `record=${show(payment.attempt)} computed=${attempt(payment)}`);
+        add('payment.tx is a transaction hash', isHex64(payment.tx));
     }
     if (seller !== undefined) {
         const shape = isPayment && isPlain(seller) && onlyKeys(seller, ['format', 'sha256'])
-            && (seller.format === 'jws' || seller.format === 'eip712') && HEX64.test(String(seller.sha256));
+            && (seller.format === 'jws' || seller.format === 'eip712') && isHex64(seller.sha256);
         add('seller is { format: jws|eip712, sha256: 64 hex }, on a payment', shape);
         if (shape && sellerReceipt === undefined) {
             add('seller receipt digest (NOT checked: the receipt was not provided)', true, 'present, not checked');
@@ -1987,7 +2028,7 @@ function checkReceiptExtensions(record, { sellerReceipt, responseBody } = {}) {
         }
     }
     if (response !== undefined) {
-        const shape = isPayment && isPlain(response) && onlyKeys(response, ['sha256']) && HEX64.test(String(response.sha256));
+        const shape = isPayment && isPlain(response) && onlyKeys(response, ['sha256']) && isHex64(response.sha256);
         add('response is { sha256: 64 hex }, on a payment', shape);
         if (shape && responseBody === undefined)
             add('response body hash (NOT checked: the body was not provided)', true, 'present, not checked');
@@ -1999,7 +2040,7 @@ function checkReceiptExtensions(record, { sellerReceipt, responseBody } = {}) {
 
 // requireSignature defaults to true since 4.0.0 (same as the Action's
 // require-signature, nirium#569): an unsigned receipt only proves its bytes
-// match its hash, not who declared it. --allow-unsigned turns it off.
+// match its hash, not which key declared it. --allow-unsigned turns it off.
 function verifyAuditDocument(doc, cid, { expectedHash, requireSignature = true, sellerReceipt, responseBody } = {}) {
     const fail = (error) => ({ ok: false, verified: false, cid, hashMatch: false, hashStatus: 'mismatch', expectedHash: '', computedHash: '', signatureStatus: 'absent', error });
     if (!doc || typeof doc !== 'object') return fail('Invalid audit document format');
@@ -2070,7 +2111,7 @@ function verifyAuditDocument(doc, cid, { expectedHash, requireSignature = true, 
         ok, verified: ok, cid, mode, hashMatch: hashStatus === 'match', hashStatus, expectedHash: anchoredHash, computedHash, providedHash: expectedHash || '', signatureStatus, signatureScheme, signerKey, statement, declaredStatement, agentId, pqStatus, extensions,
         // Asked to check a file the record does not bind: saying "passed" would mislead.
         ...(!anyFailed && unbound ? { ok: false, verified: false, error: unbound } : {}),
-        ...(signatureMissing && !anyFailed && anyPassed ? { error: 'Not signed: the content matches its hash (integrity only), but no agent signature says who declared it. Pass --allow-unsigned to accept unsigned receipts.' } : {}),
+        ...(signatureMissing && !anyFailed && anyPassed ? { error: 'Not signed: the content matches its hash (integrity only), but no agent signature says which key declared it. Pass --allow-unsigned to accept unsigned receipts.' } : {}),
     };
 }
 
@@ -2127,8 +2168,18 @@ async function fetchAndVerifyCid(cid, gateways = 'https://gateway.pinata.cloud',
                     attempts.push({ gateway: gatewayUrl, attempt, status: 200, cidMismatch: true, error: `served bytes do not match the CID (they hash to ${served})` });
                     break;
                 }
-                const doc = JSON.parse(bytes.toString('utf8'));
-                const result = { ...verifyAuditDocument(doc, cid, opts), cidMatch: true, gateway: gatewayUrl, attempts: [...attempts, { gateway: gatewayUrl, attempt, status: 200 }] };
+                // These are the bytes of the CID: from here on, a problem is in the file, not in the gateway.
+                const source = { cidMatch: true, gateway: gatewayUrl, attempts: [...attempts, { gateway: gatewayUrl, attempt, status: 200 }] };
+                let doc, result;
+                try {
+                    doc = parseStrictJson(bytes.toString('utf8'));
+                    result = { ...verifyAuditDocument(doc, cid, opts), ...source };
+                } catch (err) {
+                    return {
+                        ok: false, verified: false, cid, hashMatch: false, expectedHash: '', computedHash: '', signatureStatus: 'absent',
+                        availability: 'unreadable', error: `The file is not a receipt that can be read: ${err?.message || err}`, ...source,
+                    };
+                }
                 if (result.pqStatus === 'valid') {
                     result.pqRegistration = await checkPqRegistration(doc, fetchFn, { horizonUrl: opts.horizonUrl, timeoutMs });
                 }
@@ -2167,6 +2218,8 @@ async function fetchAndVerifyCid(cid, gateways = 'https://gateway.pinata.cloud',
     };
 }
 
+// Long enough for every line below; a longer one is text from the receipt pushing the rest off the screen.
+const MAX_LINE = 500;
 function formatVerifyOutput(result) {
     const lines = [];
     lines.push(`🔍 Nirium Audit Verifier`);
@@ -2183,6 +2236,8 @@ function formatVerifyOutput(result) {
             ? `ℹ NOT YET AVAILABLE: ${result.error}`
             : result.availability === 'cid_mismatch' || result.availability === 'invalid_cid'
                 ? `❌ CID:              ${result.error}`
+                : result.availability === 'unreadable'
+                    ? `❌ CONTENT:          ${result.error}`
                 : `❌ GATEWAY ERROR:     ${result.error}`);
         if (Array.isArray(result.attempts) && result.attempts.length > 0) {
             lines.push(`--------------------------------------------------`);
@@ -2198,8 +2253,10 @@ function formatVerifyOutput(result) {
                 ? `❌ VERIFICATION FAILED (a gateway served content that is not this CID)`
                 : result.availability === 'invalid_cid'
                     ? `❌ VERIFICATION FAILED (not a CIDv0)`
+                    : result.availability === 'unreadable'
+                        ? `❌ VERIFICATION FAILED (these are the bytes of this CID, but not a readable receipt)`
                     : `❌ VERIFICATION FAILED (could not reach the content, not a hash mismatch)`);
-        return lines.join('\n');
+        return lines.map((l) => printable(l, MAX_LINE)).join('\n');
     }
 
     if (result.cidMatch) lines.push(`✔ CID:         MATCH (recomputed from the bytes served by ${result.gateway})`);
@@ -2223,9 +2280,10 @@ function formatVerifyOutput(result) {
     if (result.signatureStatus === 'valid') {
         lines.push(`✔ SIGNATURE:   VALID${result.signatureScheme === 'sep53' ? ' (SEP-53)' : ''} (Signed by ${result.signerKey})`);
         if (result.statement) lines.push(`   Statement:  ${result.statement}`);
-        if (result.agentId) lines.push(`   Agent ID:   ${result.agentId}`);
+        // The label is outside the signed statement, and the node keeps it to 64 characters.
+        if (result.agentId) lines.push(`   Agent ID:   ${printable(result.agentId, 64)} (a label, not signed)`);
     } else if (result.signatureStatus === 'invalid') {
-        lines.push(`❌ SIGNATURE:   INVALID (Signature check failed for key ${result.signerKey})`);
+        lines.push(`❌ SIGNATURE:   INVALID (Signature check failed for key ${show(result.signerKey)})`);
     } else {
         lines.push(`ℹ SIGNATURE:   ABSENT (No agent attestation embedded)`);
     }
@@ -2257,13 +2315,15 @@ function formatVerifyOutput(result) {
     if (result.error) {
         lines.push(`❌ ERROR:       ${result.error}`);
     } else if (result.ok) {
-        lines.push(`✅ VERIFICATION PASSED`);
+        const only = result.signatureStatus !== 'valid' ? ' (integrity only: no signature says which key declared it)'
+            : result.hashStatus === 'unchecked' ? ' (a signed hash: nothing else in the file was checked)' : '';
+        lines.push(`✅ VERIFICATION PASSED${only}`);
     } else if (result.hashStatus === 'unchecked' && result.signatureStatus === 'absent') {
         lines.push(`❌ NOTHING VERIFIED (pass --hash, --evidence, or anchor with an agent signature)`);
     } else {
         lines.push(`❌ VERIFICATION FAILED`);
     }
-    return lines.join('\n');
+    return lines.map((l) => printable(l, MAX_LINE)).join('\n');
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -2669,7 +2729,9 @@ async function findFirstPqRegistration(base, account, fetchFn, { timeoutMs = 800
             if (res.status === 404) return { status: 'no-account' };
             if (!res.ok) return { status: 'unknown', error: `Horizon answered ${res.status}` };
             const body = await res.json();
-            const records = (body && body._embedded && body._embedded.records) || [];
+            const records = body?._embedded?.records;
+            // Without the list nothing was read, which is not the same as "not registered".
+            if (!Array.isArray(records)) return { status: 'unknown', error: 'Horizon answered without a list of operations' };
             const first = records.find((op) => op.type === 'manage_data' && op.name === PQ_REGISTRATION_KEY
                 && typeof op.value === 'string' && op.value !== ''
                 && op.transaction_successful !== false && op.source_account === account);

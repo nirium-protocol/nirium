@@ -3,7 +3,7 @@
 A shipment travels through 3 or more handoffs in a supply chain (e.g., Origin Manufacturer → Freight Carrier → Distribution Depot → Destination Retailer). At each checkpoint, the receiving party inspects the shipment, hashes the scan data with location and time, and signs the receipt with its **own distinct Stellar keypair**. Only the **SHA-256 hash** and the party's cryptographic attestation (`nirium-audit-v1:<sha256>`, tag `wave11-logistics-checkpoints`) are anchored to Nirium Audit Trail.
 
 Physical shipping data, internal manifests, and private coordinates stay off-chain in private store `.checkpoints/`. Anyone with the sequence of receipts can verify:
-1. **Receipt authenticity:** `npx nirium-cli verify <CID> --hash <sha256>` validates that each receipt was signed by that party's registered Stellar key and that the hash has not been altered.
+1. **Receipt authenticity:** `npx nirium-cli verify <CID> --hash <sha256>` validates that each receipt was signed with that party's Stellar key and that the hash has not been altered.
 2. **Chain of custody integrity:** `check-chain <shipment-id>` verifies that handoffs progressed in strict sequential order (`0, 1, 2, ...`), that every handoff's `previousHandoffCid` cryptographically anchors to the prior handoff, that timestamps are non-decreasing, and that each party signed with their own key.
 3. **Broken chain detection:** If any handoff is omitted, re-ordered, signed by an unauthorized party, or tampered on disk, the verifier halts with explicit diagnostic errors.
 
@@ -12,12 +12,12 @@ Physical shipping data, internal manifests, and private coordinates stay off-cha
 ## What a Receipt Proves — and What It Doesn't
 
 A receipt (CID) proves:
-- **Tamper evidence:** The SHA-256 hash of the canonical handoff record (shipment ID, index, party ID, location label, timestamp, scan hash, and previous CID) was anchored at the stated time. If anyone tampers with a record on disk or swaps the barcode scan, the recomputed hash diverges and `nirium-cli verify` fails.
-- **Party non-repudiation:** The receiving party signed `nirium-audit-v1:<sha256>` with their own Stellar keypair. No party can sign on behalf of another party.
+- **Tamper evidence:** The SHA-256 hash of the canonical handoff record (shipment ID, index, party ID, location label, timestamp, scan hash, and previous CID) was anchored. If anyone tampers with a record on disk or swaps the barcode scan, the recomputed hash diverges and `nirium-cli verify` fails.
+- **Which key signed:** The receiving party signed `nirium-audit-v1:<sha256>` with their own Stellar keypair. The signature shows which key signed, not who was holding it: link each key to its party another way.
 - **Sequential provenance:** By embedding `previousHandoffCid`, handoff $N$ directly commits to the CID of handoff $N-1$, forming an unbroken cryptographic hash chain.
 
 It does **not** prove:
-- **Physical contents truth:** A party could scan an empty container or record an inaccurate location label. Nirium Audit Trail fixes *who stated what and when*, establishing accountability rather than physical omniscience.
+- **Physical contents truth:** A party could scan an empty container or record an inaccurate location label. The receipt fixes *what was stated and with which key*, not whether it was true.
 - **Independent ledger time:** `anchoredAt` is the Nirium Audit Trail node's timestamp when the anchor was accepted.
 - **Custody of funds:** This example anchors off-chain logistics provenance records only; it does not transfer tokens or custody on-chain.
 

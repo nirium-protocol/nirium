@@ -4,7 +4,7 @@ Model Context Protocol server for [Nirium](https://nirium.xyz) - lets any MCP-co
 
 Every receipt the `anchor_audit_record` tool returns can be re-checked by anyone with `npx nirium-cli verify <cid>` or at [nirium.xyz/verify](https://nirium.xyz/verify). Since 21 Nov 2026 the result also includes `document`, the exact JSON that was pinned: keep it, and `npx nirium-cli cid` shows a saved copy is the original.
 
-**What a receipt adds over the ledger:** a Stellar payment is already public, so a receipt that only repeats payer, payee and amount proves nothing new; link the transaction instead. Receipts are for what the ledger doesn't hold: policy decisions (including refused payments that were never signed), what a payment was for, off-chain records, and who declared them. More in the [design FAQ](https://github.com/nirium-protocol/nirium/blob/main/docs/DESIGN-FAQ.md).
+**What a receipt adds over the ledger:** a Stellar payment is already public, so a receipt that only repeats payer, payee and amount proves nothing new; link the transaction instead. Receipts are for what the ledger doesn't hold: policy decisions (including refused payments that were never signed), what a payment was for, off-chain records, and which key declared them. More in the [design FAQ](https://github.com/nirium-protocol/nirium/blob/main/docs/DESIGN-FAQ.md).
 
 > **What a receipt proves**
 > A receipt proves the record has not changed since it was anchored and which key declared it. It does not prove the content is true. The time shown (`anchoredAt`) is the anchoring node's clock, not a ledger timestamp. A receipt is tamper-evident, not tamper-proof or immutable: anyone can check whether the data still matches its CID, but nothing prevents someone from changing a local copy.
@@ -14,6 +14,14 @@ Software-only. This server never holds funds - paid tools sign per-request payme
 ## Install
 
 No install needed - run directly with `npx`, or add to your MCP client config. Also listed in the official MCP Registry as [`io.github.nirium-protocol/nirium-mcp`](https://registry.modelcontextprotocol.io/?q=io.github.nirium-protocol%2Fnirium-mcp).
+
+## Claude Code
+
+```bash
+claude mcp add nirium -e AGENT_API_URL=https://nirium-agent.fly.dev -- npx -y nirium-mcp
+```
+
+Then ask: *"Use nirium to anchor a record that order A-12 was approved, and give me the CID."* It needs no key: that receipt is unsigned, so anyone can check that it did not change, but not which key declared it. Signing and paying need `STELLAR_SECRET_KEY`: read it from your environment instead of typing it in the command, as [`examples/mcp-client-spending-cap`](https://github.com/nirium-protocol/nirium/tree/main/examples/mcp-client-spending-cap) does.
 
 ## Claude Desktop config
 
@@ -105,6 +113,8 @@ Reading a vault is free. The exits need the key and only build an unsigned XDR o
 - The day's budget counts what was signed, which can be more than what settled. It resets at 00:00 UTC and is kept in `~/.nirium/`, one file per account and network, shared by every copy of this server on the same computer.
 - Nirium does not review sellers. A payment on the ledger cannot be reversed.
 
+A full walk-through in Claude Code, with the key read from the environment, a seller you run yourself and an over-cap route that is refused: [`examples/mcp-client-spending-cap`](https://github.com/nirium-protocol/nirium/tree/main/examples/mcp-client-spending-cap).
+
 This runs on your computer and signs with your key, which never leaves it. The payment goes from your wallet to the seller you call, and no Nirium server is in between. Nirium receives money only when the seller is Nirium, as in the live check below, and takes no fee on any other payment. With receipts on, the receipt is sent to the node in `AGENT_API_URL` after the fact.
 
 Live check, 22 Dec 2026, testnet: with limits of 0.05 USDC per payment and per day, one payment settled ([`d32a020f…5645`](https://stellar.expert/explorer/testnet/tx/d32a020f5f974e3c0d3906575d2f1af802526b5efacef70836cf439ff84f5645), [receipt](https://nirium.xyz/verify?cid=QmXvinw3TjoBEQMgqPAahLyUrAyQjnr7bXEqGN1ZwMZw3J)) and, after a restart, the next one was refused for the daily limit ([receipt](https://nirium.xyz/verify?cid=QmNm7m499yQVk5uo1avJ5tDEEio5J1d93wBmy326gLDfwV)). A Nirium self-test, not third-party use.
@@ -151,11 +161,11 @@ Anchor a **hash** of your data rather than the data itself. Nobody can guarantee
 ```bash
 git clone https://github.com/nirium-protocol/nirium
 cd nirium/packages/mcp
-npm install
-STELLAR_SECRET_KEY=S... AGENT_API_URL=http://localhost:3002 npx tsx src/index.ts
+npm install --legacy-peer-deps
+AGENT_API_URL=https://nirium-agent.fly.dev npx tsx src/index.ts
 ```
 
-`viem` is a required (non-optional) peer dependency of `mppx`, which this package depends on - it's listed here as a direct dependency so a plain `npm install` resolves it without an extra manual `npm i viem` step.
+The flag is needed here because `@stellar/mpp` asks for an older `@stellar/stellar-sdk` than the one this repo uses. Installing the published package with `npx -y nirium-mcp` doesn't need it.
 
 ## License
 

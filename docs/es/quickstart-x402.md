@@ -1,227 +1,134 @@
-# Paga una API x402 en 5 Minutos
+# Paga una API con x402 en 5 minutos
 
-Esta guía de inicio rápido muestra cómo un agente o script paga un endpoint x402 de Nirium desde TypeScript. Para cobrar por tu propia API, mira [`x402Serve()` en el README](../../README.md#quickstart-charge-for-your-api). El SDK maneja la negociación x402, la firma de entradas de autorización de Stellar y el reintento pagado después de que el endpoint devuelve `402 Payment Required`.
+Un script que paga 0.05 USDC de prueba por una llamada a una API, en la red de pruebas de Stellar (testnet). Aquí no se usa dinero real.
 
-## Lo que Necesitas
+Necesitas [Node.js](https://nodejs.org) 22.12 o más nuevo. Si lo que quieres es cobrar por tu propia API, mira [`x402Serve()` en el README](../../README.md#quickstart-charge-for-your-api) (en inglés).
 
-- Node.js >=22.12.0 - `@stellar/stellar-sdk` 17.x (una dependencia de `nirium`) lo requiere; un Node más antiguo resuelve silenciosamente un SDK incompatible más antiguo en lugar de fallar.
-- Un proyecto limpio donde puedas instalar `nirium`.
-
-No uses una clave secreta de mainnet mientras pruebas este flujo.
-
-## 1. Instalar Dependencias
+## 1. Crea un proyecto
 
 ```bash
 mkdir nirium-x402-demo
 cd nirium-x402-demo
 npm init -y
-npm install nirium @stellar/stellar-sdk@17 tsx typescript dotenv
+npm install nirium @stellar/stellar-sdk
 ```
 
-## 2. Crear y Financiar una Clave Stellar
+## 2. Consigue una cuenta con USDC de prueba
 
-### Testnet (recomendado para pruebas)
+Guarda esto como `setup.mjs`. Crea una cuenta nueva de testnet, escribe su llave en `.env` y compra 2 USDC de prueba con los XLM de prueba, que son gratis:
 
-Genera una nueva clave de testnet:
-
-```bash
-node -e "const {Keypair} = require('@stellar/stellar-sdk'); const kp = Keypair.random(); console.log('Secret:', kp.secret()); console.log('Public:', kp.publicKey());"
-```
-
-Guarda la clave secreta (comienza con `S...`) en tu archivo `.env`:
-
-```bash
-cat > .env <<'EOF'
-STELLAR_SECRET_KEY=SXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
-EOF
-```
-
-Financia la cuenta con XLM para fees de transacción:
-
-```bash
-curl "https://friendbot.stellar.org?addr=<TU_DIRECCION_G>"
-```
-
-### Agregar Trustline de USDC
-
-Para recibir y enviar pagos en USDC, tu cuenta necesita una trustline al emisor de USDC.
-
-**Testnet USDC** (Circle):
-- Emisor: `GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5`
-
-Crea `add-trustline.ts`:
-
-```ts
-import { Asset, Keypair, Networks, Operation, TransactionBuilder, Horizon } from '@stellar/stellar-sdk';
-import 'dotenv/config';
+```js
+// setup.mjs
+import { writeFileSync } from 'node:fs';
+import { Asset, Horizon, Keypair, Networks, Operation, TransactionBuilder } from '@stellar/stellar-sdk';
 
 const server = new Horizon.Server('https://horizon-testnet.stellar.org');
-const keypair = Keypair.fromSecret(process.env.STELLAR_SECRET_KEY!);
-const usdcIssuer = 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5';
+const usdc = new Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5'); // USDC de Circle en testnet
+const keypair = Keypair.random();
 
-async function addUsdcTrustline() {
+writeFileSync('.env', `STELLAR_SECRET_KEY=${keypair.secret()}\n`, { flag: 'wx' }); // se detiene si ya existe .env
+await fetch(`https://friendbot.stellar.org?addr=${keypair.publicKey()}`);           // XLM de prueba, gratis
+console.log('Cuenta:', keypair.publicKey());
+
+async function send(operation) {
   const account = await server.loadAccount(keypair.publicKey());
-  const usdcAsset = new Asset('USDC', usdcIssuer);
-
-  const transaction = new TransactionBuilder(account, {
-    fee: '100000',
-    networkPassphrase: Networks.TESTNET,
-  })
-    .addOperation(Operation.changeTrust({ asset: usdcAsset }))
-    .setTimeout(180)
+  const tx = new TransactionBuilder(account, { fee: '100000', networkPassphrase: Networks.TESTNET })
+    .addOperation(operation)
+    .setTimeout(120)
     .build();
-
-  transaction.sign(keypair);
-  const result = await server.submitTransaction(transaction);
-  console.log('✓ Trustline agregada:', result.hash);
+  tx.sign(keypair);
+  await server.submitTransaction(tx);
 }
 
-addUsdcTrustline().catch(console.error);
-```
+await send(Operation.changeTrust({ asset: usdc })); // permite que la cuenta tenga USDC
 
-Ejecuta:
+try {
+  await send(Operation.pathPaymentStrictReceive({
+    sendAsset: Asset.native(),
+    sendMax: '100',
+    destination: keypair.publicKey(),
+    destAsset: usdc,
+    destAmount: '2',
+    path: [],
+  }));
+  console.log('Listo: 2 USDC de prueba');
+} catch {
+  console.log('Ahora no hay USDC de prueba a la venta. Pide en https://faucet.circle.com para la cuenta de arriba.');
+}
+```
 
 ```bash
-npx tsx add-trustline.ts
+node setup.mjs
 ```
 
-Solicita testnet USDC en el faucet de Circle: [https://faucet.circle.com](https://faucet.circle.com) (selecciona "USDC" y "Stellar Testnet").
+No subas `.env` a git. Su llave es solo para testnet.
 
-### Pubnet (producción)
+## 3. Paga una llamada
 
-Para mainnet, sigue los mismos pasos pero:
-- **No uses Friendbot** - financia la cuenta con XLM real
-- **Emisor de USDC en pubnet**: `GA5ZSEJYB37JRC5AVCIA5MOP4RHTM335X2KGX3IHOJAPP5RE34K4KZVN` (Circle oficial)
-- Usa `Networks.PUBLIC` y `https://horizon.stellar.org`
-- Usa `network: 'stellar:pubnet'` en `initX402()`
+Guarda esto como `pay.mjs`:
 
-## 3. Configurar el Cliente x402
+```js
+// pay.mjs
+import { Agent } from 'nirium';
 
-Crea `charge-agent.ts`:
+const agent = new Agent({ baseUrl: 'https://nirium-agent.fly.dev' }); // testnet
 
-```ts
-import { Agent } from "nirium";
-import "dotenv/config";
-
-const secretKey = process.env.STELLAR_SECRET_KEY;
-if (!secretKey) {
-  throw new Error("Set STELLAR_SECRET_KEY in .env before running this script.");
-}
-
-const agent = new Agent({
-  baseUrl: "https://nirium-agent.fly.dev",
-});
-
-// Inicializa x402 con un spending guard
 agent.initX402({
-  secretKey,
-  network: "stellar:testnet",
-  maxAmountPerPayment: "$1",  // Límite por pago: rechaza cualquier pago >$1 antes de firmar
+  secretKey: process.env.STELLAR_SECRET_KEY,
+  network: 'stellar:testnet',
+  maxAmountPerPayment: '$1', // un precio mayor se rechaza antes de firmar nada
 });
 
-console.log("✓ Cliente x402 inicializado");
+const response = await agent.x402Fetch('https://nirium-agent.fly.dev/api/v1/premium/market');
+if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
+
+console.log(await response.json());
+
+const settlement = JSON.parse(Buffer.from(response.headers.get('payment-response'), 'base64'));
+console.log('Pagado:', `https://stellar.expert/explorer/testnet/tx/${settlement.transaction}`);
 ```
-
-### ¿Qué es `maxAmountPerPayment`?
-
-`maxAmountPerPayment` es un **guardia de gastos** que previene pagos inesperadamente altos. El SDK rechaza cualquier solicitud de pago por encima de este límite **antes** de que algo sea firmado o enviado.
-
-- **Formato**: `"$5"`, `"5"` o `5` (monto USD)
-- **Por defecto**: `"$1"` (aplicado por `@x402/core`)
-- **Debe ser positivo**: `false` (sin límite) no es aceptado deliberadamente
-
-Si un endpoint pide más que tu límite, obtendrás un `X402SpendCapError` con el monto solicitado y tu límite configurado.
-
-## 4. Primera Llamada Pagada
-
-Agrega la llamada pagada a `charge-agent.ts`:
-
-```ts
-// ...código anterior...
-
-const premiumUrl = "https://nirium-agent.fly.dev/api/v1/premium/market";
-
-async function fetchPaidMarket() {
-  console.log(`Llamando a ${premiumUrl} (costo: $0.05 USDC)...`);
-  
-  const response = await agent.x402Fetch(premiumUrl);
-  
-  if (!response.ok) {
-    const text = await response.text();
-    throw new Error(`Paid request failed: ${response.status} ${text}`);
-  }
-
-  const payload = await response.json();
-  console.log("✓ Respuesta pagada recibida:");
-  console.log(JSON.stringify(payload, null, 2));
-}
-
-fetchPaidMarket().catch(console.error);
-```
-
-Ejecuta:
 
 ```bash
-npx tsx charge-agent.ts
+node --env-file=.env pay.mjs
 ```
 
-**Flujo x402:**
-1. Primera solicitud → `402 Payment Required` (challenge)
-2. `agent.x402Fetch()` firma la autorización de pago de Stellar automáticamente
-3. Reintenta con la prueba de pago → `200 OK` con datos pagados
+Qué pasa: la primera respuesta es `402 Payment Required` con el precio. `x402Fetch()` firma una transferencia de USDC con tu llave, repite la solicitud y te da los datos. Si el precio pasa de `maxAmountPerPayment` ($1 si no pones nada), lanza `X402SpendCapError` y no firma nada.
 
-## 5. Verificar el Pago en Testnet
+## 4. Revisa el pago
 
-Después de una llamada exitosa:
+Abre el enlace que imprimió. Los USDC van de tu cuenta a la del vendedor. La cuenta de origen de la transacción es otra, la del facilitador, que paga la comisión de la red.
 
-1. Abre tu cuenta en Stellar Expert: `https://stellar.expert/explorer/testnet/account/<TU_LLAVE_PUBLICA>`
-2. Busca la transferencia de USDC más reciente que salió de tu cuenta y abre su transacción
-3. Confirma:
-   - Cuenta de origen de la transacción: el facilitador, que paga el fee
-   - La transferencia de USDC dentro de ella: de tu cuenta al `payTo` del vendedor
-   - Monto: 0.05 USDC para `/api/v1/premium/market`
+Un `200` con datos no prueba el pago por sí solo; lo prueba la transacción liquidada.
 
-Un `200` con datos no prueba el pago por sí solo; lo prueba la transacción liquidada en el ledger.
+## Paga cualquier otra API
 
-## Errores Comunes
+Cambia la URL. Funciona igual con cualquier API que responda con x402 v2 y cobre en USDC en la red que configuraste. Para usar USDC reales, pon `network: 'stellar:pubnet'` con una cuenta de mainnet aparte, y ten en ella solo lo que estés dispuesto a gastar.
 
-| Error | Causa | Solución |
-| --- | --- | --- |
-| `x402 client not initialized` | No llamaste a `initX402()` antes de `x402Fetch()` | Llama a `agent.initX402({ secretKey, network })` primero |
-| `Set STELLAR_SECRET_KEY` | Falta la clave secreta en `.env` | Agrega `STELLAR_SECRET_KEY=S...` a tu archivo `.env` |
-| `402 Payment Required` llega a tu código | Usaste `fetch()` en lugar de `x402Fetch()` | Usa `agent.x402Fetch()` para que el SDK maneje el pago automáticamente |
-| `X402SpendCapError` | El endpoint pide más que tu `maxAmountPerPayment` | Aumenta el límite explícitamente: `initX402({ maxAmountPerPayment: "$5" })` |
-| `Transaction cannot be found` | Usando mainnet en lugar de testnet, o pago rechazado | Verifica que estás en testnet y que la trustline/balance USDC están correctos |
-| `HostError: Error(Contract, #13)` | Trustline de USDC faltante | Ejecuta `add-trustline.ts` primero, luego solicita USDC del faucet |
-| Mainnet funds at risk | Estás probando con una clave de mainnet | **DETENTE** - cambia a `network: "stellar:testnet"` y usa una clave de testnet |
+## Si algo falla
 
-## Endpoints Disponibles
+| Ves | Haz esto |
+| --- | --- |
+| `EEXIST: file already exists, open '.env'` | Ya corriste `setup.mjs`. Usa esa cuenta, o borra `.env` para crear otra |
+| `x402 client not initialized` | Llama a `agent.initX402()` antes de `agent.x402Fetch()` |
+| El `402` llega a tu código | Usa `agent.x402Fetch()`, no `fetch()`. Si ya lo usas, corre el script otra vez: el facilitador de testnet a veces falla al primer intento |
+| `X402SpendCapError` | El precio pasa de tu tope. Súbelo a propósito, por ejemplo `maxAmountPerPayment: '$5'` |
+| `HostError: Error(Contract, #13)` | La cuenta no puede tener USDC todavía. Corre `setup.mjs` otra vez con un `.env` nuevo |
 
-| Endpoint | Método | Precio | Red |
-| --- | --- | --- | --- |
-| `/api/v1/premium/market` | GET | 0.05 USDC | Testnet y pubnet |
-
-Precios leídos del reto `402` de cada endpoint en vivo el 21-dic-2026 (testnet y mainnet piden 0.05 USDC). `/premium/signals` y `/premium/execute` se archivaron el 30 nov 2026 y devuelven `410` sin cobrar.
-
-## Python / LangChain
-
-Los agentes de LangChain pueden pagar el mismo endpoint a través de `NiriumX402Tool`, que envuelve `init_x402` / `x402_fetch` y nunca expone la clave secreta de Stellar al modelo:
+## En Python
 
 ```bash
-pip install 'nirium[langchain]'
+pip install nirium
 ```
 
-Consulta [`examples/langchain-x402-agent`](../../examples/langchain-x402-agent) para un agente estilo ReAct ejecutable.
+La misma llamada se hace con `init_x402()` y `x402_fetch()`: mira el [SDK de Python](../../packages/sdk-python/README.md#x402---pay-per-request) (en inglés). Para un agente de LangChain, usa [`examples/langchain-x402-agent`](../../examples/langchain-x402-agent).
 
-## Próximos Pasos
+## Lo que sigue
 
-- Mueve la clave secreta a tu administrador de secretos normal antes de implementar en producción.
-- Agrega registro de solicitudes para que cada respuesta pagada esté vinculada a su transacción de testnet.
-- Crea una cuenta de testnet dedicada por entorno para simplificar la reconciliación.
-- Para producción (pubnet), aumenta `maxAmountPerPayment` según tus necesidades reales y monitorea el gasto.
+- Ponle a cada agente un [presupuesto diario](../../examples/x402-policy-daily-budget).
+- Guarda por qué se hizo un pago, o por qué se rechazó, con un [recibo firmado](../../README.md#quickstart-your-first-receipt).
 
 ---
 
-**🇬🇧 English version:** [quickstart-x402.md](../quickstart-x402.md)
+**🇬🇧 In English:** [quickstart-x402.md](../quickstart-x402.md)
 
-*Esta guía fue escrita como parte de Niriumtober 2026. Issue: [nirium-protocol/nirium#174](https://github.com/nirium-protocol/nirium/issues/174)*
+*La primera versión de esta guía se escribió en Niriumtober 2026 ([#174](https://github.com/nirium-protocol/nirium/issues/174)).*

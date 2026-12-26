@@ -1,9 +1,11 @@
-import { withX402Protection } from "../../../lib/x402-handler.ts";
+import { NextResponse, type NextRequest } from "next/server";
+
+import { paid } from "../../../lib/x402.ts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const ASCII_ARTS: Record<string, string> = {
+const ART: Record<string, string> = {
   cat: `
  /\\_/\\ 
 ( o.o )
@@ -29,23 +31,11 @@ const ASCII_ARTS: Record<string, string> = {
 `,
 };
 
-export const GET = withX402Protection(
-  {
-    priceUsdc: "$0.01",
-    description: "Paid ASCII Art Generator Endpoint",
-    resource: "/api/ascii",
-  },
-  async (req: Request) => {
-    const url = new URL(req.url);
-    const style = url.searchParams.get("style") || "cat";
-    const art = ASCII_ARTS[style] || ASCII_ARTS["cat"];
+// Put your own data here. It runs only after the payment is checked.
+async function ascii(request: NextRequest) {
+  const asked = request.nextUrl.searchParams.get("style") ?? "cat";
+  const style = Object.hasOwn(ART, asked) ? asked : "cat";
+  return NextResponse.json({ ok: true, style, art: ART[style] });
+}
 
-    return Response.json({
-      ok: true,
-      service: "x402 ASCII Art Generator",
-      style,
-      art,
-      timestamp: new Date().toISOString(),
-    });
-  }
-);
+export const GET = paid(ascii, "$0.01", "ASCII art");

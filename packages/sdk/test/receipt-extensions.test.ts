@@ -65,6 +65,25 @@ test('a decision and the payment it allowed carry the same attempt id; a free-fo
     assert.throws(() => x402AttemptId({ amount: '1' }), /asset must be a non-empty string/);
 });
 
+test('a value of the wrong type fails its check, and never throws', () => {
+    const record = (id: string, over: (r: any) => void) => { const r = structuredClone(byId[id].doc.record); over(r); return r; };
+    const code = 'decision.code is known and matches the outcome';
+    const cases: [any, string][] = [
+        [record('p01-payment', (r) => { r.payment.tx = [r.payment.tx]; }), 'payment.tx is a transaction hash'],
+        [record('p01-payment', (r) => { r.payment.tx = { toString: 1 }; }), 'payment.tx is a transaction hash'],
+        [record('p01-payment', (r) => { r.payment.attempt = { toString: 1 }; }), 'payment.attempt == attempt(payment)'],
+        [record('d01-deny-amount', (r) => { r.intent.attempt = { toString: 1 }; }), 'intent.attempt == attempt(intent)'],
+        [record('p11-response', (r) => { r.response.sha256 = [r.response.sha256]; }), 'response is { sha256: 64 hex }, on a payment'],
+        [record('p04-seller-jws', (r) => { r.seller.sha256 = [r.seller.sha256]; }), 'seller is { format: jws|eip712, sha256: 64 hex }, on a payment'],
+        [record('d03-deny-payto-mismatch', (r) => { r.decision.evidence.host = [r.decision.evidence.host]; }), code],
+        [record('d03-deny-payto-mismatch', (r) => { r.decision.evidence.fetchedAt = [r.decision.evidence.fetchedAt]; }), code],
+        [record('d03-deny-payto-mismatch', (r) => { r.decision.outcome = { toString: 1 }; }), code],
+    ];
+    for (const [r, name] of cases) {
+        assert.deepEqual(checkReceiptExtensions(r).checks.filter((c: any) => !c.ok).map((c: any) => c.name), [name]);
+    }
+});
+
 const PAYER = Keypair.random().publicKey();
 const SELLER = Keypair.random().publicKey();
 const ATTACKER = Keypair.random().publicKey();
