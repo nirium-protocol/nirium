@@ -1,0 +1,63 @@
+{
+  "summary": {
+    "node": "reporting",
+    "period": {
+      "from": "2026-02-01T00:00:00Z",
+      "to": "2026-02-02T00:00:00Z"
+    },
+    "network": "testnet",
+    "payroll": {
+      "settledRuns": 0,
+      "recipientsPaid": 0,
+      "totalsByAsset": {},
+      "lastSettledAt": null
+    },
+    "payments": {
+      "count": 0,
+      "totalUsdc": "0.00",
+      "byGateway": {}
+    },
+    "anchors": {
+      "count": 0,
+      "lastAnchoredAt": null
+    },
+    "generatedAt": "2026-12-26T18:48:49.707Z",
+    "disclaimer": "Institutional-format export generated from anchored receipts and on-chain records. This is not certified regulatory reporting; filings presented to any authority remain the sole responsibility of the client."
+  },
+  "payments": {
+    "type": "payments",
+    "period": {
+      "from": "2026-02-01T00:00:00Z",
+      "to": "2026-02-02T00:00:00Z"
+    },
+    "network": "testnet",
+    "rowCount": 0,
+    "rows": [],
+    "generatedAt": "2026-12-26T18:48:49.706Z",
+    "disclaimer": "Institutional-format export generated from anchored receipts and on-chain records. This is not certified regulatory reporting; filings presented to any authority remain the sole responsibility of the client."
+  },
+  "payroll": {
+    "type": "payroll",
+    "period": {
+      "from": "2026-02-01T00:00:00Z",
+      "to": "2026-02-02T00:00:00Z"
+    },
+    "network": "testnet",
+    "rowCount": 0,
+    "rows": [],
+    "generatedAt": "2026-12-26T18:48:49.735Z",
+    "disclaimer": "Institutional-format export generated from anchored receipts and on-chain records. This is not certified regulatory reporting; filings presented to any authority remain the sole responsibility of the client."
+  },
+  "anchors": {
+    "type": "anchors",
+    "period": {
+      "from": "2026-02-01T00:00:00Z",
+      "to": "2026-02-02T00:00:00Z"
+    },
+    "network": "testnet",
+    "rowCount": 0,
+    "rows": [],
+    "generatedAt": "2026-12-26T18:48:49.681Z",
+    "disclaimer": "Institutional-format export generated from anchored receipts and on-chain records. This is not certified regulatory reporting; filings presented to any authority remain the sole responsibility of the client."
+  }
+}
