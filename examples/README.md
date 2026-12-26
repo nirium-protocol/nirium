@@ -28,6 +28,7 @@ New here? Start with [build-private-receipt](./build-private-receipt) for receip
 |---|---|---|
 | [build-everyday-receipts](./build-everyday-receipts) | TypeScript | Eleven cases between two parties that don't share a database: quotes, bookings, tickets |
 | [build-private-receipt](./build-private-receipt) | TypeScript | Keep the document and publish only its hash |
+| [build-audit-hub](./build-audit-hub) | TypeScript | A signed receipt for every file in a folder, and a check that shows which files changed |
 | [build-accepted-terms](./build-accepted-terms) | TypeScript | Which version of the terms a customer agreed to before paying |
 | [build-proof-of-delivery](./build-proof-of-delivery) | TypeScript | The photo and details stay private, only the hash is public |
 | [build-logistics-checkpoints](./build-logistics-checkpoints) | TypeScript | Each party signs its own handoff, so a missing or reordered step shows up |
