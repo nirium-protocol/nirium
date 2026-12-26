@@ -189,7 +189,7 @@ npx nirium-cli verify <cid> --hash <64-hex-sha256>
 | Post-quantum (preview) | `pqKeygen()`, `pqKeyId()`, `attestPq()`, `verifyPq()`, `pqKeyRegistrationOperation()`, `findFirstPqKeyRegistration()`, `checkPqKeyRegistration()`, `findPqKeyRegistration()` |
 | Admin | `configureLLM()` |
 | WebSocket | `subscribe()`, `onLog()`, `disconnect()` |
-| x402 Payments | `initX402()`, `x402Fetch()`; functions, not `Agent` methods: `withPayeeLookalikeCheck()`, `findLookalikePayee()` |
+| x402 Payments | `initX402()`, `x402Fetch()`; functions, not `Agent` methods: `withPayeeLookalikeCheck()`, `findLookalikePayee()`, `withExpectedAssetCheck()`, `findUnexpectedAsset()` |
 | MPP Charge client (experimental, see below) | `initMpp()`, `mppFetch()` |
 
 ## Authentication
@@ -360,6 +360,23 @@ x402AttemptId(doc.record.payment);   // recompute the attempt id yourself
 ```
 
 `present: false` means the record does not declare `ext: "nirium-receipt-extensions-v1"`, so nothing was checked and it reads as it always did. This checks the record's own fields only: the hash, the signature and the anchor are what `nirium verify <cid>` adds on top. The seller's own signature on its receipt is not checked.
+
+#### Refuse an asset or network you did not expect
+
+The seller's 402 names the asset contract and the network. Anyone can issue a token whose symbol is USDC, so check the contract address, not the name. `withExpectedAssetCheck(policy, expected)` answers `DENY` before anything is signed when the `(network, asset contract)` pair is not on your list: `asset.unexpected` for another contract, `network.unexpected` for a network with nothing on the list.
+
+```ts
+import { withExpectedAssetCheck, USDC_TESTNET } from 'nirium';
+
+agent.initX402({
+  secretKey: process.env.STELLAR_SECRET,
+  policy: withExpectedAssetCheck(myPolicy, [USDC_TESTNET]), // testnet USDC and nothing else
+});
+```
+
+Without a list it accepts USDC on testnet **and** on mainnet, so pass one pair to keep an agent on one network. It runs before your policy and reads the list once. `findUnexpectedAsset({ network, asset }, expected)` is the check on its own.
+
+**What `x402Fetch()` already does.** Before your policy runs, `@x402/core` refuses any asset but USDC, so listing another token here does not make it payable. The network in `initX402()` does not limit which network a seller can ask for: a 402 for the other one normally fails while the payment is simulated, because your RPC does not have that contract. This rule does not depend on that, but it only runs once the payment is built.
 
 #### Payout proofs before signing (draft)
 
