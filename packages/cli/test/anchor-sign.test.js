@@ -202,7 +202,7 @@ test('--sign with --key-env pointing at an unset variable fails locally with a c
 });
 
 test('--sign without --key-env and no secretKey in the config store fails with guidance, never reaches the network', async () => {
-    const r = await run(['anchor', '--url', agentBase, '--hash', HASH, '--sign', '--json'], { HOME: '/nonexistent-home-dir-for-test' });
+    const r = await run(['anchor', '--url', agentBase, '--hash', HASH, '--sign', '--json'], { HOME: '/nonexistent-home-dir-for-test', USERPROFILE: '/nonexistent-home-dir-for-test' });
     assert.equal(r.code, 1);
     const json = JSON.parse(r.stdout);
     assert.equal(json.ok, false);

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
 import { WebSocketServer, WebSocket } from 'ws';
 import { ResilientSignalClient } from '../src/resilient-ws.ts';
 
@@ -124,5 +125,28 @@ test('ResilientSignalClient: survives forced disconnect and reconnects automatic
   assert.ok(tokenRefreshCount >= 2, 'Token refresh hook should have run before reconnecting');
 
   client.close();
+  closeWss(wss);
+});
+
+test('ResilientSignalClient: a process with nothing else to do stays up and reconnects', async () => {
+  const wss = new WebSocketServer({ port: 0 });
+  let connections = 0;
+  const cameBack = new Promise<string>((resolve) => {
+    wss.on('connection', (ws) => {
+      if (++connections === 1) ws.terminate();
+      else resolve('reconnected');
+    });
+  });
+
+  const module = new URL('../src/resilient-ws.ts', import.meta.url).href;
+  const child = spawn(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', `
+    import { ResilientSignalClient } from ${JSON.stringify(module)};
+    new ResilientSignalClient({ url: 'ws://localhost:${(wss.address() as any).port}', initialBackoffMs: 100 }).connect();
+  `], { stdio: 'ignore' });
+  const exited = new Promise<string>((resolve) => child.on('exit', () => resolve('exited')));
+
+  assert.equal(await Promise.race([cameBack, exited]), 'reconnected');
+  child.kill();
+  await exited;
   closeWss(wss);
 });

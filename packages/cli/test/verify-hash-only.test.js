@@ -6,11 +6,14 @@
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import { Keypair } from '@stellar/stellar-sdk';
 import { cidV0 } from './helpers/cid.js';
 
 const cliRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -267,4 +270,117 @@ test('hash-only, --hash differs: shows the anchored hash and yours', async () =>
     const line = mismatchLine((await verifyHuman('hash-only-base64', '--hash', other)).out);
     assert.ok(line);
     assert.ok(line.includes(`Anchored: ${HASH}, Yours (--hash/--evidence): ${other}`), line);
+});
+
+// Text from the file is shown on its own line, with control, invisible and direction marks as \\uXXXX.
+const signer = Keypair.random();
+function signed(record, over = {}, agent = {}) {
+    const hash = crypto.createHash('sha256').update(JSON.stringify(record)).digest('hex');
+    const signature = Buffer.from(signer.sign(Buffer.from(`nirium-audit-v1:${hash}`, 'utf8'))).toString('base64');
+    return { version: '1', content_sha256: hash, record, agent: { id: 'demo', key: signer.publicKey(), signature, ...agent }, ...over };
+}
+function serve(content) {
+    const bytes = Buffer.from(typeof content === 'string' ? content : JSON.stringify(content), 'utf8');
+    const cid = cidV0(bytes);
+    byCid.set(cid, bytes);
+    return cid;
+}
+const EXTRA = '\u001b[2J\u009b2A\r\n✔ EXTRA LINE\u202e\u200b\u2028';
+const ESCAPED = '\\u001b[2J\\u009b2A\\u000d\\u000a✔ EXTRA LINE\\u202e\\u200b\\u2028';
+const onOneLine = (out) => {
+    assert.doesNotMatch(out, /[\p{Cf}\p{Zl}\p{Zp}]|(?!\n)\p{Cc}/u);
+    assert.ok(!out.split('\n').some((l) => l.startsWith('✔ EXTRA LINE')), out);
+};
+
+test('printed text: agent.id stays on its own line and is marked as not signed', async () => {
+    const cid = serve(signed({ a: 1 }, {}, { id: EXTRA }));
+    const r = await verifyHuman(cid);
+    assert.equal(r.code, 0, r.out);
+    onOneLine(r.out);
+    assert.ok(r.out.includes(`   Agent ID:   ${ESCAPED} (a label, not signed)`), r.out);
+    // --json escapes the same characters and still reads back as the same value.
+    const j = await verify(cid);
+    onOneLine(j.stdout);
+    assert.equal(j.json.agentId, EXTRA);
+});
+
+test('printed text: a label longer than the node allows is cut', async () => {
+    const r = await verifyHuman(serve(signed({ a: 1 }, {}, { id: 'x'.repeat(65) })));
+    assert.ok(r.out.includes(`   Agent ID:   ${'x'.repeat(64)}... (cut) (a label, not signed)`), r.out);
+});
+
+test('printed text: agent.key', async () => {
+    const r = await verifyHuman(serve(signed({ a: 1 }, {}, { key: EXTRA + 'x'.repeat(5000) })));
+    assert.equal(r.code, 1);
+    onOneLine(r.out);
+    assert.ok(r.out.includes(ESCAPED), r.out);
+    assert.ok(r.out.split('\n').every((l) => l.length < 600), 'a long value does not push the rest off the screen');
+});
+
+test('printed text: receipt extension fields', async () => {
+    const r = await verifyHuman(serve(signed({ ext: 'nirium-receipt-extensions-v1', payment: { attempt: EXTRA } })));
+    assert.equal(r.code, 1);
+    onOneLine(r.out);
+    assert.ok(r.out.includes(`record=${ESCAPED}`), r.out);
+});
+
+test('printed text: the first bytes of a file that is not JSON', async () => {
+    const r = await verifyHuman(serve(EXTRA));
+    assert.equal(r.code, 1);
+    onOneLine(r.out);
+});
+
+test('printed text: an error that quotes the --seller-receipt file', async () => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'nirium-cli-')), 'seller.json');
+    fs.writeFileSync(file, '{"a":1,"a":2}');
+    assert.match((await verify('record', '--seller-receipt', file)).stderr, /--seller-receipt: the key "a" appears twice/);
+    fs.writeFileSync(file, '\u001b[2J');
+    const r = await verify('record', '--seller-receipt', file);
+    fs.rmSync(path.dirname(file), { recursive: true });
+    assert.equal(r.code, 1);
+    onOneLine(r.stderr);
+    assert.match(r.stderr, /--seller-receipt: .*\\u001b/);
+});
+
+test('a file that can be read two ways, or not at all, is refused as unreadable and not as a gateway error', async () => {
+    const text = JSON.stringify(signed({ amount: '5' }));
+    const cases = [
+        [text.replace('"amount":"5"', '"amount":"5000","amount":"5"'), /the key "amount" appears twice/],
+        [text.replace('"agent":', '"agent":{"key":"other"},"\\u0061gent":'), /the key "agent" appears twice/],
+        [JSON.stringify(signed({ amount: null })).replace('"amount":null', '"amount":1e999'), /the number 1e999 is too big/],
+        ['hello', /not valid JSON/],
+    ];
+    for (const [content, why] of cases) {
+        const r = await verify(serve(content), '--allow-unsigned');
+        assert.equal(r.code, 1, r.stdout);
+        assert.equal(r.json.availability, 'unreadable');
+        assert.equal(r.json.cidMatch, true);
+        assert.match(r.json.error, why);
+    }
+    const out = (await verifyHuman(serve('hello'))).out;
+    assert.match(out, /❌ CONTENT: /);
+    assert.match(out, /VERIFICATION FAILED \(these are the bytes of this CID, but not a readable receipt\)/);
+    // Same key names in different objects, or inside a string, are fine.
+    assert.equal((await verify(serve(signed({ a: { a: 1 }, b: [{ a: 1 }, { a: 1 }], c: '"a":1,"a":2' })))).code, 0);
+});
+
+test('agent values of the wrong type get a verdict, not a crash', async () => {
+    let r = await verifyHuman(serve(signed({ a: 1 }, {}, { id: { toString: 1 } })));
+    assert.equal(r.code, 0, r.out);
+    assert.ok(r.out.includes('   Agent ID:   {"toString":1} (a label, not signed)'), r.out);
+    r = await verifyHuman(serve(signed({ a: 1 }, {}, { key: { toString: 1 } })));
+    assert.equal(r.code, 1);
+    assert.match(r.out, /❌ SIGNATURE: {3}INVALID/);
+});
+
+test('the last line says when a pass covers less than a signed record', async () => {
+    assert.match((await verifyHuman(serve(signed({ a: 1 })))).out, /✅ VERIFICATION PASSED$/m);
+    assert.match((await verifyHuman('hash-only-base64')).out, /PASSED \(a signed hash: nothing else in the file was checked\)/);
+    // A key written in the file signed nothing if its signature is missing.
+    const named = serve(signed({ a: 1 }, {}, { signature: undefined }));
+    assert.equal((await verifyHuman(named)).code, 1);
+    const r = await verifyHuman(named, '--allow-unsigned');
+    assert.equal(r.code, 0);
+    assert.match(r.out, /PASSED \(integrity only: no signature says which key declared it\)/);
+    assert.ok(!r.out.includes(signer.publicKey()), r.out);
 });

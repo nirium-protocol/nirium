@@ -180,3 +180,11 @@ test('a history longer than maxPages throws instead of saying "not registered"',
     await assert.rejects(() => findPqKeyRegistration(account, pqKeygen(SEED).publicKey, { fetchImpl, maxPages: 2 }), /longer than 2 pages/);
     assert.equal(urls.length, 2);
 });
+
+test('an answer without the list of operations throws instead of saying "not registered"', async () => {
+    const account = Keypair.random().publicKey();
+    for (const body of ['{}', 'null', '{"_embedded":{"records":{}}}']) {
+        const fetchImpl = (async () => new Response(body, { status: 200 })) as typeof fetch;
+        await assert.rejects(() => checkPqKeyRegistration(account, pqKeygen(SEED).publicKey, { fetchImpl }), /without a list of operations/);
+    }
+});

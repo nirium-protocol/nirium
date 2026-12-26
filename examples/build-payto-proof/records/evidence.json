@@ -1,0 +1,27 @@
+{
+  "network": "stellar:testnet",
+  "tag": "wave12-payto-proof",
+  "host": "2f41c189cdce03.app.lhr.life",
+  "accounts": {
+    "seller": "GAMUPTGFHM4LFRPDWZJPEHDDKPJOTVYJEASGHAQMVOXF6LGQNSU6JOI4",
+    "buyer": "GBTJGGPJFQQKAJ2CO2LURERLTB657HZQ5EMAUK5V4DIHRSBXUQ5KQHQ2",
+    "decoy": "GBMFOY3LX7DRJTKKNC4AWERUNFBM35NQLGATJ26HVCQ446SYPINH3L6Q"
+  },
+  "payment": {
+    "url": "https://2f41c189cdce03.app.lhr.life/report",
+    "tx": "91ae87ddff6ab2922490cb0aa41e9dacc75e8fd87236e3630511b828440a6afc",
+    "explorer": "https://stellar.expert/explorer/testnet/tx/91ae87ddff6ab2922490cb0aa41e9dacc75e8fd87236e3630511b828440a6afc",
+    "cid": "QmSSs9MLxXN3qfiTrgLLpXs6zpiPPDTBKzzhyPG69NsMDN"
+  },
+  "refusal": {
+    "url": "https://2f41c189cdce03.app.lhr.life/report-swapped",
+    "code": "PAYTO_MISMATCH",
+    "evidence": {
+      "check": "x402payto1",
+      "fetchedAt": "2026-12-23T15:42:25.057Z",
+      "host": "2f41c189cdce03.app.lhr.life",
+      "source": "site"
+    },
+    "cid": "QmXjMi3TiRkZBanRiTFHVnGKMESvtus6hu9dj4nMUztm7m"
+  }
+}

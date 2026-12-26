@@ -20,10 +20,9 @@ Confirmed against `GET /api/audit/info` on the public nodes:
   (`stellar:testnet` on `https://nirium-agent.fly.dev`, `stellar:pubnet` on
   `https://nirium-agent-mainnet.fly.dev`). A `network` field in the request body
   is ignored.
-- Pricing is **free during beta**, rate-limited. A Nirium API key is optional for
-  this path; the TypeScript `Agent` constructor still requires an `apiKey`
-  string field, so pass `process.env.NIRIUM_API_KEY ?? ''` (or omit the header
-  and call `POST /api/audit/log` yourself).
+- Pricing is **free during beta**, rate-limited. This path needs no Nirium API
+  key. The example passes `process.env.NIRIUM_API_KEY ?? ''`, which works with
+  every version of the package, with or without a key.
 
 Anchor a **hash**, not personal data: nobody can guarantee that something is deleted from IPFS, since anyone with the CID may have kept a copy.
 
@@ -202,7 +201,7 @@ curl -s https://nirium-agent-mainnet.fly.dev/api/audit/info
 2. Fetch the IPFS document and check `content_sha256` against your original hex:
 
 ```bash
-curl -s "https://gateway.pinata.cloud/ipfs/<CID>"
+curl -s "https://nirium.myfilebase.com/ipfs/<CID>"
 ```
 
 3. Or use the CLI (hash-only anchors need `--hash` if you want the hash checked):
@@ -221,7 +220,7 @@ the ed25519 signature against `agent.key`. See also
 | --- | --- |
 | `AUDIT_SIGNER_SECRET` | Dedicated Stellar secret used **only** to sign audit statements. Never reuse a pay-to / treasury key. |
 | `NIRIUM_BASE_URL` | Audit node (`https://nirium-agent.fly.dev` or `https://nirium-agent-mainnet.fly.dev`) |
-| `NIRIUM_API_KEY` | Optional during free beta; still accepted by `Agent` |
+| `NIRIUM_API_KEY` | Not needed for receipts during the free beta |
 | `AUDIT_TAG` / `AUDIT_AGENT_ID` | Optional labels on the anchored document |
 
 Never commit real secrets. Use env vars / your platform's secret store only.

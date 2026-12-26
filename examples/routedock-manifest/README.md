@@ -1,126 +1,65 @@
-# RouteDock manifest for Nirium's x402 signals endpoint
+# RouteDock manifest for an x402 route
 
-> **Update, 2 Dec 2026:** the hosted `/api/v1/premium/signals` endpoint was closed on 1 Dec 2026 and answers `410`. The manifest pattern below still applies; point it at `/api/v1/premium/market` ($0.05 USDC) or at your own `x402Serve()` route.
+An agent that uses [RouteDock](https://github.com/winsznx/routedock) can pay an API it has never seen, as long as the API publishes a signed manifest that says what it costs and who gets paid. This example adds that manifest to a route that already charges with `x402Serve()`.
 
-Serves a signed [RouteDock](https://github.com/winsznx/routedock) discovery
-manifest (`GET /.well-known/routedock.json`) for Nirium's real x402 endpoint:
+> **Rewritten on 25 Dec 2026.** The first version described a Nirium endpoint that closed on 1 Dec 2026, and carried a copy of RouteDock's source because its npm package had no manifest signing yet. This one uses the published `@routedock/routedock` and a route of its own.
 
-```
-GET https://nirium-agent.fly.dev/api/v1/premium/signals   ($0.02 USDC, Stellar testnet)
-```
-
-With this manifest served on the same origin, a RouteDock client needs zero
-Nirium-specific code - `client.pay('https://nirium-agent.fly.dev/api/v1/premium/signals')`
-auto-discovers the manifest, sees `modes: ["x402"]`, and pays it.
-
-## This is discovery only - `x402Serve()` is unmodified
-
-[`src/server.ts`](src/server.ts) mounts two independent things:
-
-1. `x402Serve()` from the `nirium` package, imported and called exactly as
-   documented in `packages/sdk/src/index.ts` - unmodified, still the thing
-   that verifies and settles every payment.
-2. `GET /.well-known/routedock.json` - a read-only route that *describes*
-   endpoint (1). It never touches payment verification or settlement.
-
-Both routes are signed by / paid to the same account. On the real deployment
-that account is Nirium's production payee; here it's whichever secret
-`NIRIUM_ROUTEDOCK_PAYEE_SECRET` points at.
-
-## Manifest field provenance
-
-Every field in [`src/manifest.ts`](src/manifest.ts) is sourced from Nirium's
-or RouteDock's own real code/config, not guessed:
-
-| Field | Source |
-| --- | --- |
-| `pricing.x402.facilitator` | `X402_FACILITATORS` in `packages/sdk/src/index.ts` (`x402Serve()`'s own default) |
-| `asset_contract` | `USDC_TESTNET_ADDRESS` / `USDC_PUBNET_ADDRESS` exported by `@x402/stellar` - the same library `x402Serve()` loads at runtime |
-| `endpoints.signals.path`, `pricing.x402.amount` | `examples/nextjs-x402/app/api/premium/signals/route.ts` (`$0.02`, `/api/v1/premium/signals`) - confirmed live: a probe of `GET https://nirium-agent.fly.dev/api/v1/premium/signals` returns a real `402` whose `payment-required` header decodes to `amount: "200000"` (0.02 USDC, 7dp) on the exact same asset contract above |
-| `payee` | `x402Serve()`'s `payTo` config - read from `NIRIUM_ROUTEDOCK_PAYEE_SECRET` at startup, never hardcoded |
-
-## Setup
+## Run it
 
 ```bash
 npm install
-cp .env.example .env
+cp .env.example .env    # PAYEE_SECRET and X402_FACILITATOR_API_KEY
+npm run dev
 ```
+
+```bash
+curl http://localhost:3403/.well-known/routedock.json    # the signed manifest
+curl -i http://localhost:3403/paid/report                # 402, with the price
+```
+
+A RouteDock client needs only the URL:
+
+```ts
+import { RouteDockClient } from '@routedock/routedock';
+
+const client = new RouteDockClient({
+    wallet: process.env.BUYER_SECRET!,
+    network: 'testnet',
+    expectedPayee: 'G...', // the seller's account, from a source you trust
+});
+const { data, txHash } = await client.pay('http://localhost:3403/paid/report', { maxAmount: '0.05' });
+```
+
+Set `expectedPayee`. The manifest names its own payee and is signed by that same key, so on its own the signature does not say whose key it is.
+
+## How it works
+
+| File | What it does |
+| --- | --- |
+| [`src/server.ts`](src/server.ts) | `x402Serve()` charges for `GET /paid/report`. Next to it, `GET /.well-known/routedock.json` serves the manifest, signed once at startup. |
+| [`src/manifest.ts`](src/manifest.ts) | The manifest: network, USDC contract, price, payee and route. |
+
+- RouteDock requires the account that gets paid to sign the manifest, so the server needs that account's secret key. `x402Serve()` alone needs only the address.
+- RouteDock's client 0.7.0 looks for the x402 headers under other names (`X-Payment-Requirements`, `X-Payment-Response`). The server sends each header under both names. Without that, the client stops at the 402.
+
+## Test it
 
 ```bash
 npm run typecheck
 npm test
 ```
 
-`npm test` runs against a real local HTTP server (loopback only) covering:
-manifest discovery (`fetchManifest`), ajv validation against RouteDock's
-*actual* published schema (`@routedock/routedock/schema`, not a local copy),
-Ed25519 signature verification (`verifyManifestSignature`) including
-rejection of a substituted payee and a tampered field, and RouteDock's
-mode/pricing resolution (`RouteDockClient.estimateCost`).
+The tests need no keys and no internet: the signature, RouteDock's own schema check, the price its client reads, a payee that does not match, and the 402.
 
-`RouteDockClient.pay()`'s x402 path builds a Soroban `invoke_contract`
-transaction that RouteDock's own client simulates against a live Soroban RPC
-endpoint before signing - there's no seam to mock that without reimplementing
-Soroban RPC, and Nirium's own `x402serve-smoke.test.ts` draws the same line
-(mocking the chain-signing modules rather than exercising them). So `pay()`
-itself is proven for real, against real Stellar testnet, below.
-
-## Real testnet run (not this endpoint's production key - see "Scope" below)
+To pay for real on testnet, set the three secrets in `.env` and run:
 
 ```bash
-node -e "console.log(require('@stellar/stellar-sdk').Keypair.random().secret())"   # → NIRIUM_ROUTEDOCK_PAYEE_SECRET
-node -e "console.log(require('@stellar/stellar-sdk').Keypair.random().secret())"   # → BUYER_SECRET
+npm run testnet-proof:setup    # test XLM and USDC trustlines for both accounts
+npm run testnet-proof          # starts the server and pays it once
 ```
 
-Fill in `.env`, get a free `FACILITATOR_API_KEY` at
-<https://channels.openzeppelin.com/testnet/gen>, then:
+In between, get test USDC for the buyer at <https://faucet.circle.com> (Stellar Testnet).
 
-```bash
-npm run testnet-proof:setup   # funds both accounts + opens USDC trustlines (real testnet txs)
-```
+Last run, 25 Dec 2026: 0.02 USDC, testnet transaction [`e0ea67eb…`](https://stellar.expert/explorer/testnet/tx/e0ea67eb70e09dce2530d465b8bc970fdcf0e092a576dfd199ba61c8e76af396). The first version was paid on testnet too: [`5e042131…`](https://stellar.expert/explorer/testnet/tx/5e042131847a2260ae3150359807ce43f56d8180ce1956413c63b2b8c1d66693).
 
-`setup-testnet-accounts.ts` can't get the buyer actual testnet USDC itself -
-Circle's public faucet (<https://faucet.circle.com>, network "Stellar
-Testnet") gates that behind reCAPTCHA, so request 20 USDC there for the
-buyer address the setup script prints. Then:
-
-```bash
-npm run testnet-proof
-```
-
-This starts the example server for real, fetches and ajv-validates the
-manifest, calls `verifyManifestSignature()`, then runs a real
-`RouteDockClient.pay()` - settling through the real OpenZeppelin Channels
-testnet facilitator - and prints the resulting Stellar testnet transaction
-hash with a `stellar.expert` link.
-
-**Already run for this PR:** transaction
-[`5e042131847a2260ae3150359807ce43f56d8180ce1956413c63b2b8c1d66693`](https://stellar.expert/explorer/testnet/tx/5e042131847a2260ae3150359807ce43f56d8180ce1956413c63b2b8c1d66693)
-- `successful: true` per Horizon, and the demo payee's USDC balance moved
-from `0` to exactly `0.0200000`, matching the manifest's declared price to
-the last digit. Getting this far required one real, documented patch to the
-vendored client - see "Patches on top of the verbatim copy" in
-`vendor/routedock/PROVENANCE.md`: RouteDock's client reads the wrong 402
-header name and cannot complete a payment against any standard
-`@x402/core`-based server (including this one) without it.
-
-## Scope: what a Nirium maintainer still needs to do
-
-RouteDock requires the manifest to be signed by the account that actually
-receives the money (`sign.ts`'s trust model) - an external contributor can't
-hold that key. Everything in this PR runs against a demo payee I generated
-myself; the code is otherwise byte-for-byte what production needs. To go
-live on `nirium-agent.fly.dev`, a maintainer:
-
-1. Mounts `GET /.well-known/routedock.json` (this package's route) on the
-   existing service, next to the unmodified `x402Serve()` call.
-2. Sets `NIRIUM_ROUTEDOCK_PAYEE_SECRET` to the same secret already configured
-   as `x402Serve()`'s `payTo` account (`NIRIUM_X402_PAY_TO`'s keypair).
-
-No other change to the live endpoint is required or made.
-
-## Out of scope
-
-- `mpp-charge` / `mpp-session` modes for Nirium (not implemented here).
-- Mainnet (this targets testnet per the issue; `network: 'mainnet'` is
-  supported by `buildSignalsManifest()` but not exercised).
+Not covered: RouteDock's MPP modes, and a payment on mainnet.

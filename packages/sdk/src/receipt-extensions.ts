@@ -22,7 +22,10 @@ const HEX64 = /^[0-9a-f]{64}$/;
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 const HOST = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
 const isStr = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
+const isHex64 = (v: unknown): v is string => isStr(v) && HEX64.test(v);
 const isPlain = (v: unknown): v is Record<string, any> => v !== null && typeof v === 'object' && !Array.isArray(v);
+// Any JSON value as text: `${v}` throws on an object like {"toString": 1}.
+const show = (v: unknown): string | undefined => (typeof v === 'string' ? v : JSON.stringify(v));
 const onlyKeys = (o: object, allowed: string[]) => Object.keys(o).every((k) => allowed.includes(k));
 const sha256 = (v: string | Uint8Array) => createHash('sha256').update(v).digest('hex');
 
@@ -68,13 +71,13 @@ export function x402DecisionCodeProblem(outcome: unknown, code: unknown, evidenc
     if (code === undefined) return evidence === undefined ? null : 'decision.evidence without decision.code';
     const outcomes = isStr(code) && Object.hasOwn(X402_DECISION_CODES, code) ? X402_DECISION_CODES[code as X402DecisionCode] : undefined;
     if (!outcomes) return `unknown decision.code ${JSON.stringify(code)}`;
-    if (!(outcomes as readonly unknown[]).includes(outcome)) return `decision.code ${code} does not go with outcome ${outcome}`;
+    if (!(outcomes as readonly unknown[]).includes(outcome)) return `decision.code ${code} does not go with outcome ${show(outcome)}`;
     if (code !== 'PAYTO_MISMATCH') return evidence === undefined ? null : `decision.evidence only goes with PAYTO_MISMATCH, not ${code}`;
     if (!isPlain(evidence)) return 'PAYTO_MISMATCH needs decision.evidence';
     if (!onlyKeys(evidence, ['check', 'fetchedAt', 'host', 'source'])) return 'decision.evidence has unknown fields';
     if (evidence.check !== 'x402payto1') return `decision.evidence.check must be x402payto1, got ${JSON.stringify(evidence.check)}`;
-    if (!ISO_UTC.test(String(evidence.fetchedAt)) || Number.isNaN(Date.parse(evidence.fetchedAt))) return 'decision.evidence.fetchedAt must be an ISO-8601 UTC time';
-    if (!HOST.test(String(evidence.host))) return 'decision.evidence.host must be a lowercase host name';
+    if (!isStr(evidence.fetchedAt) || !ISO_UTC.test(evidence.fetchedAt) || Number.isNaN(Date.parse(evidence.fetchedAt))) return 'decision.evidence.fetchedAt must be an ISO-8601 UTC time';
+    if (!isStr(evidence.host) || !HOST.test(evidence.host)) return 'decision.evidence.host must be a lowercase host name';
     if (evidence.source !== 'dns' && evidence.source !== 'site') return 'decision.evidence.source must be dns or site';
     return null;
 }
@@ -252,17 +255,17 @@ export function checkReceiptExtensions(
     const isDecision = isPlain(intent) && isPlain(decision) && payment === undefined;
     add('record is one payment or one decision', isPayment || isDecision);
     if (isDecision) {
-        add('intent.attempt == attempt(intent)', intent.attempt === attempt(intent), `record=${intent.attempt} computed=${attempt(intent)}`);
+        add('intent.attempt == attempt(intent)', intent.attempt === attempt(intent), `record=${show(intent.attempt)} computed=${attempt(intent)}`);
         const problem = x402DecisionCodeProblem(decision.outcome, decision.code, decision.evidence);
         add('decision.code is known and matches the outcome', problem === null, problem ?? '');
     }
     if (isPayment) {
-        add('payment.attempt == attempt(payment)', payment.attempt === attempt(payment), `record=${payment.attempt} computed=${attempt(payment)}`);
-        add('payment.tx is a transaction hash', HEX64.test(String(payment.tx)));
+        add('payment.attempt == attempt(payment)', payment.attempt === attempt(payment), `record=${show(payment.attempt)} computed=${attempt(payment)}`);
+        add('payment.tx is a transaction hash', isHex64(payment.tx));
     }
     if (seller !== undefined) {
         const shape = isPayment && isPlain(seller) && onlyKeys(seller, ['format', 'sha256'])
-            && (seller.format === 'jws' || seller.format === 'eip712') && HEX64.test(String(seller.sha256));
+            && (seller.format === 'jws' || seller.format === 'eip712') && isHex64(seller.sha256);
         add('seller is { format: jws|eip712, sha256: 64 hex }, on a payment', shape);
         if (shape && sellerReceipt === undefined) {
             add('seller receipt digest (NOT checked: the receipt was not provided)', true, 'present, not checked');
@@ -277,7 +280,7 @@ export function checkReceiptExtensions(
         }
     }
     if (response !== undefined) {
-        const shape = isPayment && isPlain(response) && onlyKeys(response, ['sha256']) && HEX64.test(String(response.sha256));
+        const shape = isPayment && isPlain(response) && onlyKeys(response, ['sha256']) && isHex64(response.sha256);
         add('response is { sha256: 64 hex }, on a payment', shape);
         if (shape && responseBody === undefined) add('response body hash (NOT checked: the body was not provided)', true, 'present, not checked');
         else if (shape) add('sha256(response body) == response.sha256', sha256(bodyBytes(responseBody)) === response.sha256);
