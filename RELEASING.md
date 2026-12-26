@@ -51,11 +51,13 @@ release would fail because npm already has it.
 
 ## Set up npm (once per package, by an owner of the npm packages)
 
-Do this after `npm-publish.yml` is on `main`, and on a day with a release ready: npm
-deletes a new trusted publisher that has no successful publish within 2 days.
-
-1. On npmjs.com, open the package's **Settings** and add a trusted publisher for GitHub
-   Actions. npm does not check these values when you save them, and they are case-sensitive:
+1. In this repository, open **Settings > Environments**, create the `npm` environment and
+   add required reviewers. Without them, anyone who can create a release can publish.
+   Rehearsals ask for the approval too.
+2. On npmjs.com, open the package's **Settings** and add a trusted publisher for GitHub
+   Actions. Do this after `npm-publish.yml` is on `main`, and on a day with a release
+   ready: npm deletes a new trusted publisher that has no successful publish within 2 days.
+   npm does not check these values when you save them, and they are case-sensitive:
 
    | Field | Value |
    |---|---|
@@ -65,9 +67,6 @@ deletes a new trusted publisher that has no successful publish within 2 days.
    | Environment name | `npm` |
    | Allowed actions | also allow `npm publish` (new publishers only allow `npm stage publish`) |
 
-2. In this repository, open **Settings > Environments > npm** and add required reviewers.
-   Without them, anyone who can create a release can publish. Rehearsals ask for the
-   approval too.
 3. After the first release works, set **Publishing access** on npmjs.com to "Require
    two-factor authentication and disallow tokens", and revoke the old tokens.
 
