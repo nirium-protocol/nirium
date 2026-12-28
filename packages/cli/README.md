@@ -488,7 +488,7 @@ Each line is pass or fail:
 ## Reporting: summaries and exports
 
 ```bash
-nirium report summary [--from <date>] [--to <date>] [--network <testnet|mainnet>] [--json]
+nirium report summary [--from <date>] [--to <date>] [--network <testnet|mainnet>] [--check] [--json]
 nirium report export anchors|payments|payroll [--from <date>] [--to <date>] [--limit <n>] [--csv out.csv] [--json]
 ```
 
@@ -525,10 +525,42 @@ for the period, plus the Payouts history block. `report export
 | `-u, --url <url>` | agent URL | `https://nirium-agent.fly.dev` |
 | `--json` | machine-readable full response | off |
 
+| Option (`summary` only) | Purpose | Default |
+|---|---|---|
+| `--check` | download the three exports for the same period and compare them with the summary | off |
+
 | Option (`export` only) | Purpose | Default |
 |---|---|---|
 | `--limit <n>` | max rows (server caps at 1000) | server default |
 | `--csv <file>` | write the CSV export here instead of printing rows | off |
+
+### Check that the summary and the exports agree
+
+```bash
+nirium report summary --check --network testnet --from 2026-10-21T12:00:00Z --to 2026-10-24T12:00:00Z
+```
+
+`--check` adds up the rows of `export payments`, `export payroll` and `export
+anchors`, and compares them with the summary for the same period and network:
+
+- **Payments:** how many, and the USDC, in total and for each gateway.
+- **Payroll:** runs, recipients, and the total for each asset.
+- **Anchors:** how many.
+
+It prints each difference with both numbers. It exits `0` only if everything was
+compared and agrees. With `--json`, the result is in `check`: `ok`, `differences` and
+`notCompared`.
+
+The server sends at most 1000 rows per export and doesn't say when it left some out. An
+export with 1000 rows is reported as not compared, and the exit code is `1`: use a
+shorter period.
+
+A date with no time is midnight UTC, so `--from 2026-12-22 --to 2026-12-23` covers only
+the 22nd.
+
+What it does not check: both answers come from the same node, so a payment missing from
+both is not noticed. It doesn't look at the ledger, match payments to receipts, or
+compare the dates of the last payroll and the last anchor.
 
 ## Manage stored credentials
 

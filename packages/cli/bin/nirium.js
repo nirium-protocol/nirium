@@ -375,6 +375,7 @@ reportCommand
     .option('--from <date>', 'ISO date, start of period (default: a 30-day window)')
     .option('--to <date>', 'ISO date, end of period')
     .option('--network <network>', 'testnet or mainnet (default: all)')
+    .option('--check', 'Download the exports for the same period and fail unless they add up to the summary')
     .option('-u, --url <url>', 'Agent URL', 'https://nirium-agent.fly.dev')
     .option('--json', 'Output as JSON')
     .action(async (options) => {
@@ -2884,6 +2885,95 @@ async function fetchReportJson(url, fail) {
     return data;
 }
 
+// The most rows the server puts in one export. It does not say when it left some out.
+const REPORT_EXPORT_CAP = 1000;
+
+// Amounts are added as integers of 7 decimals, like the ledger, not as floats.
+function amountToUnits(amount) {
+    const match = /^(\d+)(?:\.(\d{1,7}))?$/.exec(String(amount));
+    if (!match) throw new Error(`the node sent an amount that cannot be read: ${JSON.stringify(amount)}`);
+    return BigInt(match[1] + (match[2] || '').padEnd(7, '0'));
+}
+
+function unitsToAmount(units) {
+    const digits = String(units).padStart(8, '0');
+    return `${digits.slice(0, -7)}.${digits.slice(-7)}`.replace(/0{1,5}$/, '');
+}
+
+// Row count and total amount per group: { x402: { count, units } }
+function addUpRows(rows, groupKey, amountKey) {
+    const groups = {};
+    for (const row of rows) {
+        const group = (groups[row[groupKey]] ??= { count: 0, units: 0n });
+        group.count += 1;
+        group.units += amountToUnits(row[amountKey]);
+    }
+    return groups;
+}
+
+// Compares a summary with the JSON exports ({ payments, payroll, anchors }) for the same period.
+function compareSummaryWithExports(summary, exports) {
+    const differences = [];
+    const notCompared = [];
+    const compare = (what, inSummary, inExports) => {
+        if (inSummary !== inExports) differences.push({ what, summary: inSummary, exports: inExports });
+    };
+    const compareAmount = (what, inSummary, units) => compare(what, unitsToAmount(amountToUnits(inSummary)), unitsToAmount(units));
+    const comparableRows = (type) => {
+        const { rows } = exports[type];
+        if (rows.length < REPORT_EXPORT_CAP) return rows;
+        notCompared.push({ type, reason: `the export has ${rows.length} rows, the most the server sends, so it may be cut off. Try a shorter --from/--to.` });
+        return null;
+    };
+
+    const payments = comparableRows('payments');
+    if (payments) {
+        const { count, totalUsdc, byGateway } = summary.payments;
+        const groups = addUpRows(payments, 'gateway', 'amount_usdc');
+        compare('payments', count, payments.length);
+        for (const gateway of new Set([...Object.keys(byGateway), ...Object.keys(groups)])) {
+            compare(`payments (${gateway})`, byGateway[gateway]?.count ?? 0, groups[gateway]?.count ?? 0);
+            // A float in the summary, such as 21.390000000000022.
+            compareAmount(`USDC paid (${gateway})`, Number(byGateway[gateway]?.totalUsdc ?? 0).toFixed(7), groups[gateway]?.units ?? 0n);
+        }
+        // The summary rounds this total to cents, so up to half a cent is not a difference.
+        const units = Object.values(groups).reduce((sum, group) => sum + group.units, 0n);
+        const gap = amountToUnits(totalUsdc) - units;
+        if (gap > 50_000n || gap < -50_000n) compareAmount('USDC paid', totalUsdc, units);
+    }
+
+    const payroll = comparableRows('payroll');
+    if (payroll) {
+        const { settledRuns, recipientsPaid, totalsByAsset } = summary.payroll;
+        const groups = addUpRows(payroll, 'asset', 'total_amount');
+        compare('payroll runs', settledRuns, payroll.length);
+        compare('payroll recipients', recipientsPaid, payroll.reduce((sum, row) => sum + row.recipient_count, 0));
+        for (const asset of new Set([...Object.keys(totalsByAsset), ...Object.keys(groups)])) {
+            compareAmount(`payroll ${asset}`, totalsByAsset[asset] ?? 0, groups[asset]?.units ?? 0n);
+        }
+    }
+
+    const anchors = comparableRows('anchors');
+    if (anchors) compare('anchors', summary.anchors.count, anchors.length);
+
+    return { ok: differences.length === 0 && notCompared.length === 0, differences, notCompared };
+}
+
+async function checkReportSummary(summary, options, fail) {
+    // The period the node resolved, so that both sides end at the same instant without --to.
+    const { from, to } = summary.period;
+    const exports = {};
+    await Promise.all([...REPORT_EXPORT_TYPES].map(async (type) => {
+        const qs = buildQueryString({ type, format: 'json', from, to, limit: REPORT_EXPORT_CAP, network: options.network });
+        exports[type] = await fetchReportJson(`${options.url}/api/reporting/export${qs}`, (error) => fail(`export ${type}: ${error}`));
+    }));
+    try {
+        return compareSummaryWithExports(summary, exports);
+    } catch (err) {
+        fail(`--check could not read the node's answer: ${err.message}`);
+    }
+}
+
 async function executeReportSummaryCommand(options) {
     const fail = (error) => {
         if (options.json) {
@@ -2898,8 +2988,11 @@ async function executeReportSummaryCommand(options) {
     const data = await fetchReportJson(`${options.url}/api/reporting/summary${qs}`, fail);
     if (!data) return; // fail() already exited
 
+    const check = options.check ? await checkReportSummary(data, options, fail) : undefined;
+    if (check && !check.ok) process.exitCode = 1;
+
     if (options.json) {
-        console.log(JSON.stringify(data, null, 2));
+        console.log(JSON.stringify({ ...data, check }, null, 2));
         return;
     }
 
@@ -2920,6 +3013,14 @@ async function executeReportSummaryCommand(options) {
     if (Array.isArray(data.warnings) && data.warnings.length > 0) {
         console.log('   ⚠ Warnings:');
         for (const w of data.warnings) console.log(`      - ${w}`);
+    }
+    if (check) {
+        const verdict = check.ok ? '✅ the exports add up to this summary'
+            : check.differences.length > 0 ? '❌ the exports do not add up to this summary'
+                : '⚠ not everything could be compared';
+        console.log(`   Check:    ${verdict}`);
+        for (const d of check.differences) console.log(`             ${d.what}: ${d.summary} in the summary, ${d.exports} in the export`);
+        for (const n of check.notCompared) console.log(`             ${n.type}: not compared, ${n.reason}`);
     }
     console.log(`\n   ${data.disclaimer || ''}`);
 }

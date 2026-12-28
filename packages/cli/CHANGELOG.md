@@ -2,6 +2,10 @@
 
 All notable changes to the `nirium-cli` package are documented here.
 
+## Unreleased
+
+- New: `nirium report summary --check` downloads the payments, payroll and anchors exports for the same period and network, adds them up and prints any difference with the summary. It exits `0` only if everything was compared and agrees: an export with 1000 rows, the server's maximum, may be cut off and is reported as not compared.
+
 ## 4.4.1 - 2026-12-25
 
 - `nirium create bot` no longer points a new project at Nirium's hosted signal feed, which closed on 1 Dec 2026: the project it made could not connect to anything. It now asks for a server that speaks `/ws/signals` and says so when it finishes.
