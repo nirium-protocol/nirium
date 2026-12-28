@@ -288,6 +288,19 @@ find_lookalike_payee(pay_to, known_payees, chars=6)  # match 6 characters at eac
 
 It runs before your policy and reads `known_payees` once; if your list grows, call `find_lookalike_payee` inside your own policy. It is not an allowlist: an address that resembles no known payee goes on to your policy, and a match on only one end does not count.
 
+**Refuse an asset or network you did not expect.** Anyone can issue a token whose symbol is USDC, so check the contract address, not the name. `with_expected_asset_check(policy, expected)` answers `DENY` before anything is signed when the `(network, asset contract)` pair is not on your list: `asset.unexpected` for another contract, `network.unexpected` for a network with nothing on the list.
+
+```python
+from nirium import USDC_TESTNET, with_expected_asset_check
+
+agent.init_x402(
+    secret_key="S...",
+    policy=with_expected_asset_check(policy, [USDC_TESTNET]),  # testnet USDC and nothing else
+)
+```
+
+Without a list it accepts USDC on testnet **and** on mainnet. For another token add `("stellar:pubnet", "C...")`. `find_unexpected_asset(network, asset, expected)` is the check on its own. `x402_fetch` already refuses a network other than the one in `init_x402()`, and any asset but USDC unless `approve` says yes; this rule still applies after that yes.
+
 **What this does not do.** It is a check on the agent side, not account-level enforcement: code in the same process that holds the raw secret key can still sign directly, and nothing on-chain enforces the policy. It does not solve pending-capacity reservation (concurrent requests that observe the same remaining capacity): two calls evaluated at the same time can each fit a limit that together they exceed, and an aggregate cap must be held by your policy store.
 
 ### LangChain tool - pay x402 from any agent

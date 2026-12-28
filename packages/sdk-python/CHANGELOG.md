@@ -2,6 +2,10 @@
 
 All notable changes to the `nirium` (PyPI) package are documented here.
 
+## Unreleased
+
+- New, opt-in: `with_expected_asset_check(policy, expected)` refuses a payment, before signing, in an asset contract or network that is not on your list. DENY, with a reason that starts with `asset.unexpected` or `network.unexpected`. The default list is USDC on testnet and on mainnet; pass `[USDC_TESTNET]` or `[USDC_PUBNET]` to keep an agent on one network. `find_unexpected_asset(network, asset, expected)` is the check on its own. Same rules as the TypeScript SDK.
+
 ## 0.15.3 - 2026-12-25
 
 - `get_strategies()`, `get_skills()` and `get_skill_marketplace()` raise a `DeprecationWarning`: their node routes answer `410` since 24 Dec 2026, like the other routes closed with Treasury.
