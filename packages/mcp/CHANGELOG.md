@@ -2,6 +2,10 @@
 
 All notable changes to the `nirium-mcp` package are documented here.
 
+## Unreleased
+
+- `get_reporting_summary` describes the real default period: the node starts at 2026-01-01, not 30 days ago.
+
 ## 0.11.1 - 2026-12-23
 
 - `zod` 3 to 4, clears [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) (memory use when validating very long lists). No tool of this server takes a list, so it was not exposed through them. Same 11 tools, names and arguments.

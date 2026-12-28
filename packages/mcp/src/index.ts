@@ -419,7 +419,7 @@ export function createNiriumMcpServer(options: NiriumMcpOptions = {}): McpServer
         'Institutional-format summary of x402 payment receipts and IPFS anchors for a period. '
         + 'Not certified regulatory reporting — filings remain the client\'s responsibility. Free.',
         {
-            from: z.string().optional().describe('ISO start date, e.g. 2026-07-01 (defaults to last 30 days)'),
+            from: z.string().optional().describe('ISO start date, e.g. 2026-07-01 (default: set by the node, currently 2026-01-01; the answer\'s period says which dates it used)'),
             to: z.string().optional().describe('ISO end date'),
             network: z.enum(['testnet', 'mainnet']).optional().describe('Filter by network; omit for all'),
         },

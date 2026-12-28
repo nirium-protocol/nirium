@@ -520,7 +520,7 @@ for the period, plus the Payouts history block. `report export
 
 | Option (both subcommands) | Purpose | Default |
 |---|---|---|
-| `--from <date>` / `--to <date>` | ISO date period | 30-day window |
+| `--from <date>` / `--to <date>` | ISO date period | set by the node, currently from 2026-01-01 to now; the answer's `period` says which dates it used |
 | `--network <testnet\|mainnet>` | restrict to one network | all |
 | `-u, --url <url>` | agent URL | `https://nirium-agent.fly.dev` |
 | `--json` | machine-readable full response | off |

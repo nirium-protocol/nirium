@@ -372,7 +372,7 @@ const reportCommand = program
 reportCommand
     .command('summary')
     .description('Aggregate payroll, payments, and anchors for a period')
-    .option('--from <date>', 'ISO date, start of period (default: a 30-day window)')
+    .option('--from <date>', 'ISO date, start of period (default: set by the node, currently 2026-01-01)')
     .option('--to <date>', 'ISO date, end of period')
     .option('--network <network>', 'testnet or mainnet (default: all)')
     .option('--check', 'Download the exports for the same period and fail unless they add up to the summary')
@@ -386,7 +386,7 @@ reportCommand
     .command('export')
     .argument('<type>', 'anchors, payments, or payroll')
     .description('Export rows for a period - "export anchors" prints when and on which network each anchor was made (no CIDs: a CID belongs to whoever anchored it)')
-    .option('--from <date>', 'ISO date, start of period (default: a 30-day window)')
+    .option('--from <date>', 'ISO date, start of period (default: set by the node, currently 2026-01-01)')
     .option('--to <date>', 'ISO date, end of period')
     .option('--limit <n>', 'Max rows (server caps at 1000)')
     .option('--network <network>', 'testnet or mainnet (default: all)')
