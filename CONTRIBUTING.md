@@ -119,6 +119,8 @@ Dependabot (`.github/dependabot.yml`) opens update PRs every Monday for `package
 
 These PRs are reviewed like any other PR: by the code owner of the path (CODEOWNERS requests @M0nsxx for `packages/sdk` and `packages/cli`), and otherwise by a maintainer (@Eras256). Nothing is auto-merged. Before approving, the reviewer checks that the package builds and its tests pass, and, for majors or the Stellar/x402 group, reads the changelog and the peer-dependency note in `.github/workflows/sdk-test.yml`.
 
+`.github/workflows/sdk-deps-canary.yml` covers what a lockfile hides: every Monday it installs the newest versions that `packages/sdk/package.json` allows, runs the SDK tests, and opens an issue if they fail. It never changes the repo. It only catches what those tests cover, which does not include a real MPP payment.
+
 ### Code Style
 
 - **TypeScript:** strict mode, explicit types for all public APIs
