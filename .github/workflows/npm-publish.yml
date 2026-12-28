@@ -1,0 +1,87 @@
+# Issue #225: publish nirium, nirium-cli and nirium-mcp to npm from a GitHub release.
+# npm trusts this workflow file (trusted publishing over OIDC), so there is no npm token
+# to keep, and npm adds the provenance by itself. Steps and setup: RELEASING.md.
+#
+# A release tagged <package>@<version> publishes that package. A prerelease, or a tag such
+# as nirium-cli@4.3.4-rc.1, does everything except the upload.
+#
+# Renaming this file or the environment breaks publishing: both are part of the trusted
+# publisher configured on npmjs.com.
+name: Publish to npm
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  pack:
+    # Python and contract releases use other tags.
+    if: >-
+      startsWith(github.event.release.tag_name, 'nirium@') ||
+      startsWith(github.event.release.tag_name, 'nirium-cli@') ||
+      startsWith(github.event.release.tag_name, 'nirium-mcp@')
+    runs-on: ubuntu-latest
+    outputs:
+      dry_run: ${{ steps.target.outputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # to check that the tag is on main
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false # never use a cache in a release build
+      - id: target
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: .github/scripts/release-target.sh "$TAG" "$PRERELEASE" | tee -a "$GITHUB_OUTPUT"
+        shell: bash # with pipefail, so a refused tag stops the job
+      - name: Install, build, test and pack
+        working-directory: ${{ steps.target.outputs.dir }}
+        run: |
+          # --legacy-peer-deps: see sdk-test.yml
+          npm ci --no-audit --no-fund --legacy-peer-deps
+          npm run prepublishOnly
+          npm test
+          if [ -f scripts/clean-install-check.mjs ]; then node scripts/clean-install-check.mjs; fi
+          mkdir "$RUNNER_TEMP/package"
+          npm pack --pack-destination "$RUNNER_TEMP/package"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: package
+          path: ${{ runner.temp }}/package/*.tgz
+          if-no-files-found: error
+
+  # Separate job: only this one can ask for an npm credential, and it runs no code from
+  # the package or its dependencies.
+  publish:
+    needs: pack
+    runs-on: ubuntu-latest # trusted publishing needs a GitHub-hosted runner
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24 # its npm supports trusted publishing (11.5.1 or later)
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: package
+      - name: Rehearse (nothing is published)
+        if: needs.pack.outputs.dry_run != 'false'
+        shell: bash
+        run: |
+          npm publish ./package/*.tgz --dry-run --loglevel verbose 2>&1 | tee publish.log
+          # npm asks for the credential in a dry run too, but does not fail without it.
+          if grep -q 'oidc Successfully retrieved' publish.log; then
+            echo "::notice::npm accepted the trusted publisher. Nothing was published."
+          else
+            echo "::warning::npm did not accept the trusted publisher, so a real release would fail. See RELEASING.md. Nothing was published."
+          fi
+      - name: Publish
+        if: needs.pack.outputs.dry_run == 'false'
+        run: npm publish ./package/*.tgz
