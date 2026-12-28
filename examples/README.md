@@ -65,6 +65,7 @@ New here? Start with [build-private-receipt](./build-private-receipt) for receip
 | Example | Language | What it shows |
 |---|---|---|
 | [express-x402](./express-x402) | TypeScript | One paid route in Express |
+| [build-pay-per-call](./build-pay-per-call) | TypeScript | An API that charges per call, and an agent that pays it until its daily budget says no |
 | [nextjs-x402](./nextjs-x402) | TypeScript | One paid Route Handler in Next.js |
 | [deploy-x402-vercel](./deploy-x402-vercel) | TypeScript | A template you deploy to Vercel with one click |
 | [fastapi-x402-seller](./fastapi-x402-seller) | Python | One paid route in FastAPI |
