@@ -275,4 +275,4 @@ Experimental software. Not financial advice, not an investment product, and no g
 
 ## License
 
-Apache-2.0: see [LICENSE](./LICENSE).
+Apache-2.0: see [LICENSE](./LICENSE). You can use, change and share this code and its docs. When you share them, changed or not, keep the license and the credit in [NOTICE](./NOTICE).

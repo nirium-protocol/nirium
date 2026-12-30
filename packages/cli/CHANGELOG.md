@@ -4,6 +4,7 @@ All notable changes to the `nirium-cli` package are documented here.
 
 ## Unreleased
 
+- The package now ships the full `LICENSE` text and a `NOTICE` file with the credit to keep.
 - New: `nirium report summary --check` downloads the payments, payroll and anchors exports for the same period and network, adds them up and prints any difference with the summary. It exits `0` only if everything was compared and agrees: an export with 1000 rows, the server's maximum, may be cut off and is reported as not compared.
 
 ## 4.4.1 - 2026-12-25

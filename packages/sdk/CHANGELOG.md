@@ -5,6 +5,7 @@ All notable changes to the `nirium` package are documented here.
 ## Unreleased
 
 - New, opt-in: `withExpectedAssetCheck(policy, expected)` refuses a payment, before signing, in an asset contract or network that is not on your list. DENY, with a reason that starts with `asset.unexpected` (code `ASSET_NOT_ALLOWED`) or `network.unexpected`. The default list is USDC on testnet and on mainnet; pass `[USDC_TESTNET]` or `[USDC_PUBNET]` to keep an agent on one network. `findUnexpectedAsset({ network, asset }, expected)` is the check on its own.
+- The package now ships the full `LICENSE` text and a `NOTICE` file with the credit to keep.
 
 ## 0.25.4 - 2026-12-25
 

@@ -635,4 +635,4 @@ Treasury and Payouts were tested only with the team's own funds and discontinued
 
 ## License
 
-Apache 2.0 - Nirium Protocol
+Apache 2.0 - Nirium Protocol. You can use, change and share this code and its docs. When you share them, changed or not, keep the license and the credit in [NOTICE](https://github.com/nirium-protocol/nirium/blob/main/NOTICE).
