@@ -5,7 +5,7 @@
 // ═══════════════════════════════════════════════════════════════
 //
 // Everything below is one flat file on purpose, not a build artifact:
-// "files" in package.json ships only bin/ + README.md, so any command
+// "files" in package.json ships bin/ and text files only, so any command
 // implemented in a separate compiled module never reaches npm unless
 // dist/ is added to that list too. Inlining avoids depending on a build
 // step existing at publish time at all.

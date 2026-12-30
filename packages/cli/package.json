@@ -59,7 +59,8 @@
   },
   "files": [
     "bin",
-    "README.md"
+    "README.md",
+    "NOTICE"
   ],
   "repository": {
     "type": "git",
