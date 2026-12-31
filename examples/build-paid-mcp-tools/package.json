@@ -1,0 +1,31 @@
+{
+  "name": "nirium-build-paid-mcp-tools-example",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Paid MCP tools over x402 on Stellar testnet with signed Nirium Audit Trail receipts.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test test/*.test.ts",
+    "server": "node --import tsx src/server.ts",
+    "client": "node --import tsx src/client.ts",
+    "check-call": "node --import tsx src/check-call.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.27.1",
+    "@stellar/stellar-sdk": "^17.4.0",
+    "@x402/core": "2.32.0",
+    "@x402/mcp": "2.32.0",
+    "@x402/stellar": "2.32.0",
+    "dotenv": "^17.2.3",
+    "nirium": "^0.20.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.9",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": { "node": ">=22.12.0" },
+  "license": "Apache-2.0"
+}
