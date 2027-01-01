@@ -58,7 +58,7 @@ export async function proposeIfMet(
     // Signers have a day to review; an old proposal cannot be replayed later.
     .setTimebounds(0, Math.floor(now.getTime() / 1000) + 24 * 3600)
     .build();
-  const hash = tx.hash().toString('hex');
+  const hash = Buffer.from(tx.hash()).toString('hex');
   return {
     evidence: result.evidence,
     proposal: {

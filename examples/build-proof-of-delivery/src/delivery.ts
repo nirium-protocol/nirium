@@ -17,7 +17,7 @@ export function niriumAnchorer(baseUrl: string, apiKey = ''): Anchorer {
 export function attest(sha256: string, keypair: Keypair, id = 'courier-app'): AgentAttestationInput {
   return {
     key: keypair.publicKey(),
-    signature: keypair.sign(Buffer.from(statementFor(sha256), 'utf8')).toString('base64'),
+    signature: Buffer.from(keypair.sign(Buffer.from(statementFor(sha256), 'utf8'))).toString('base64'),
     id,
   };
 }

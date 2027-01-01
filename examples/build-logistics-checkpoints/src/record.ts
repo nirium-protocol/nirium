@@ -81,7 +81,7 @@ export function statementFor(sha256: string): string {
 export function attest(sha256: string, keypair: Keypair, partyId = 'logistics-party'): AgentAttestationInput {
   return {
     key: keypair.publicKey(),
-    signature: keypair.sign(Buffer.from(statementFor(sha256), 'utf8')).toString('base64'),
+    signature: Buffer.from(keypair.sign(Buffer.from(statementFor(sha256), 'utf8'))).toString('base64'),
     id: partyId,
   };
 }

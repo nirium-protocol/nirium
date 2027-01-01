@@ -30,7 +30,7 @@ export function assertMatchesProposal(p: Proposal): Transaction {
   const parsed = TransactionBuilder.fromXDR(p.xdr, p.networkPassphrase);
   if (!(parsed instanceof Transaction)) throw new Error('fee-bump envelopes are not accepted');
   const tx = parsed;
-  if (tx.hash().toString('hex') !== p.hash) throw new Error('proposal hash does not match its XDR');
+  if (Buffer.from(tx.hash()).toString('hex') !== p.hash) throw new Error('proposal hash does not match its XDR');
   if (tx.source !== p.details.dao) throw new Error('transaction source is not the DAO account');
   const [op, ...rest] = tx.operations;
   if (!op || rest.length > 0 || op.type !== 'payment') throw new Error('proposal must be exactly one payment');
@@ -50,7 +50,7 @@ export function signProposal(p: Proposal, secret: string, dao: DaoState): Propos
   const weight = dao.signers.find((s) => s.key === kp.publicKey())?.weight ?? 0;
   if (weight < 1) throw new Error(`${kp.publicKey()} is not a signer of the DAO account`);
   if (p.signatures.some((s) => s.signer === kp.publicKey())) throw new Error('this signer already signed');
-  const signature = kp.sign(tx.hash()).toString('base64');
+  const signature = Buffer.from(kp.sign(tx.hash())).toString('base64');
   return { ...p, signatures: [...p.signatures, { signer: kp.publicKey(), signature }] };
 }
 

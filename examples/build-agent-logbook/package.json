@@ -13,8 +13,8 @@
   "dependencies": {
     "@stellar/stellar-sdk": "^17.4.0",
     "dotenv": "^17.2.3",
-    "nirium": "^0.19.6",
-    "nirium-cli": "^3.2.4"
+    "nirium": "^0.25.1",
+    "nirium-cli": "^4.3.2"
   },
   "devDependencies": {
     "@types/node": "^20.19.30",
@@ -24,5 +24,9 @@
   "engines": {
     "node": ">=22.12.0"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "overrides": {
+    "axios": "^1.23.0",
+    "ws": "^8.23.2"
+  }
 }
