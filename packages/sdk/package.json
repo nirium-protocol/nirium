@@ -59,7 +59,11 @@
       "zod": "^4.6.6",
       "ws": "^8.23.1"
     },
-    "cross-spawn": "^7.1.2"
+    "cross-spawn": "^7.1.2",
+    "glob": "^15.0.5",
+    "test-exclude": {
+      "glob": "^7.1.4"
+    }
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
