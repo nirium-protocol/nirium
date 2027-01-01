@@ -5,6 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -98,4 +99,25 @@ test('asking to check a file the record does not bind fails, it is never ignored
     }
     fs.writeFileSync(file, 'not json');
     assert.match((await run(vectors[0].cid, '--seller-receipt', file)).out, /--seller-receipt: /);
+});
+
+test('a value of the wrong type fails its check, like in the SDK', async () => {
+    // Same cases as packages/sdk/test/receipt-extensions.test.ts. The record is not signed: only the extension is looked at.
+    const cases = [
+        ['p01-payment', (r) => { r.payment.tx = [r.payment.tx]; }, 'payment.tx is a transaction hash'],
+        ['p01-payment', (r) => { r.payment.attempt = { toString: 1 }; }, 'payment.attempt == attempt(payment)'],
+        ['p11-response', (r) => { r.response.sha256 = [r.response.sha256]; }, 'response is { sha256: 64 hex }, on a payment'],
+        ['p04-seller-jws', (r) => { r.seller.sha256 = [r.seller.sha256]; }, 'seller is { format: jws|eip712, sha256: 64 hex }, on a payment'],
+        ['d03-deny-payto-mismatch', (r) => { r.decision.evidence.host = [r.decision.evidence.host]; }, 'decision.code is known and matches the outcome'],
+        ['d03-deny-payto-mismatch', (r) => { r.decision.outcome = { toString: 1 }; }, 'decision.code is known and matches the outcome'],
+    ];
+    for (const [id, change, name] of cases) {
+        const { record } = structuredClone(vectors.find((v) => v.id === id).doc);
+        change(record);
+        const bytes = Buffer.from(JSON.stringify({ content_sha256: createHash('sha256').update(JSON.stringify(record)).digest('hex'), record }));
+        byCid.set(cidV0(bytes), bytes);
+        const { code, out } = await run(cidV0(bytes), '--allow-unsigned', '--json');
+        assert.equal(code, 1, out);
+        assert.deepEqual(JSON.parse(out).extensions?.checks.filter((c) => !c.ok).map((c) => c.name), [name]);
+    }
 });

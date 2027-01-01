@@ -1,0 +1,25 @@
+{
+  "number": "INV-2026-001",
+  "issueDate": "2026-12-22",
+  "currency": "USD",
+  "issuer": {
+    "name": "Sample Design Studio (example)",
+    "address": "12 Example Street, Springfield"
+  },
+  "customer": {
+    "name": "Acme Testing Co.",
+    "address": "400 Placeholder Ave, Shelbyville"
+  },
+  "lines": [
+    {
+      "description": "Logo design",
+      "quantity": 1,
+      "unitPrice": "450.00"
+    },
+    {
+      "description": "Brand guide, per page",
+      "quantity": 12,
+      "unitPrice": "35.00"
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+# A receipt covers exact bytes: never convert line endings in the sample.
+sample-docs/** -text

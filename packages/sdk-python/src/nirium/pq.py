@@ -45,8 +45,10 @@ def _mldsa():
 def _to_bytes(v: Union[bytes, bytearray, str], label: str) -> bytes:
     if isinstance(v, (bytes, bytearray)):
         return bytes(v)
-    if isinstance(v, str) and v and len(v) % 4 == 0 and _B64.match(v):
-        return base64.b64decode(v)
+    # The node, the CLI and the TypeScript SDK read base64 with or without its padding: same verdict here.
+    if isinstance(v, str) and _B64.fullmatch(v):
+        data = v.rstrip("=")
+        return base64.b64decode(data + "=" * (-len(data) % 4))
     raise ValueError(f"{label} must be bytes or base64")
 
 
@@ -151,15 +153,19 @@ async def find_first_pq_key_registration(
     url: Optional[str] = f"{base}/accounts/{account}/operations?order=asc&limit=200"
     async with aiohttp.ClientSession() as session:
         for _ in range(max_pages):
-            if not url:
-                return None
+            if not url:  # a full page with no next one: the rest was not read
+                break
             async with session.get(url) as resp:
                 if resp.status == 404:
                     return None
                 if resp.status >= 400:
                     raise RuntimeError(f"Horizon {resp.status} for {url}")
                 body = await resp.json()
-            records = (body.get("_embedded") or {}).get("records") or []
+            embedded = body.get("_embedded") if isinstance(body, dict) else None
+            records = embedded.get("records") if isinstance(embedded, dict) else None
+            # Without the list nothing was read, which is not the same as "not registered".
+            if not isinstance(records, list):
+                raise RuntimeError(f"Horizon answered without a list of operations for {url}")
             for op in records:
                 if (
                     op.get("type") == "manage_data"

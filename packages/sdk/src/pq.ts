@@ -193,7 +193,9 @@ export async function findFirstPqKeyRegistration(account: string, opts: HorizonO
         if (res.status === 404) return null;
         if (!res.ok) throw new Error(`Horizon ${res.status} for ${url}`);
         const body = (await res.json()) as { _embedded?: { records?: any[] }; _links?: { next?: { href?: string } } };
-        const records = body._embedded?.records ?? [];
+        const records = body?._embedded?.records;
+        // Without the list nothing was read, which is not the same as "not registered".
+        if (!Array.isArray(records)) throw new Error(`Horizon answered without a list of operations for ${url}`);
         for (const op of records) {
             if (op.type === 'manage_data' && op.name === PQ_REGISTRATION_KEY && typeof op.value === 'string' && op.value !== ''
                 && op.transaction_successful !== false && op.source_account === account) {

@@ -1,68 +1,33 @@
-import { ResilientSignalClient, Signal } from 'nirium';
+import { ResilientSignalClient } from 'nirium';
 
-const WS_URL = process.env.NIRIUM_WS_URL || 'wss://nirium-agent.fly.dev/ws/signals';
-const JWT_TOKEN = process.env.NIRIUM_JWT_TOKEN || '';
+const url = process.env.WS_URL || 'ws://localhost:3002/ws/signals';
+const token = process.env.WS_TOKEN;
+const refreshUrl = process.env.WS_TOKEN_REFRESH_URL;
 
-console.log('⚡ Resilient Nirium Signals Client Example');
-console.log(`Target WebSocket: ${WS_URL}`);
-console.log('Connecting...\n');
+const log = (text: string) => console.log(`${new Date().toISOString()}  ${text}`);
 
 const client = new ResilientSignalClient({
-  url: WS_URL,
-  token: JWT_TOKEN,
+  url,
+  token,
   initialBackoffMs: 1000,
   maxBackoffMs: 30000,
   maxReconnectAttempts: 10,
-  onTokenRefresh: async () => {
-    // Hook for fetching a fresh JWT before reconnecting
-    if (process.env.NIRIUM_JWT_REFRESH_URL) {
-      const res = await fetch(process.env.NIRIUM_JWT_REFRESH_URL);
-      const data = await res.json() as { token: string };
-      return data.token;
-    }
-    return JWT_TOKEN;
-  },
+  // Called before every connection, so an expired token can be replaced.
+  onTokenRefresh: refreshUrl
+    ? async () => ((await (await fetch(refreshUrl)).json()) as { token: string }).token
+    : undefined,
 });
 
-client.onStatus((info) => {
-  const timestamp = new Date().toISOString();
-  switch (info.status) {
-    case 'connecting':
-      console.log(`[${timestamp}] 🟡 Connecting to WebSocket signal feed...`);
-      break;
-    case 'connected':
-      console.log(`[${timestamp}] 🟢 Connected & listening for live market signals.`);
-      break;
-    case 'reconnecting':
-      console.log(
-        `[${timestamp}] 🔄 Disconnected. Reconnecting (attempt ${info.attempt}, retrying in ${info.delayMs}ms)...`
-      );
-      break;
-    case 'disconnected':
-      console.log(`[${timestamp}] 🔴 Connection lost. ${info.error?.message || ''}`);
-      break;
-  }
+client.onStatus(({ status, attempt, delayMs }) => {
+  if (status !== 'reconnecting') log(status);
+  else if (attempt) log(`reconnecting: attempt ${attempt}, in ${delayMs} ms`);
 });
-
-client.onSignal((signal: Signal) => {
-  const timestamp = new Date().toISOString();
-  console.log(`\n--------------------------------------------------`);
-  console.log(`⚡ [SIGNAL] Received at ${timestamp}`);
-  console.log(`   ID:       ${signal.id || 'N/A'}`);
-  console.log(`   Type:     ${signal.signal_type}`);
-  console.log(`   Pair:     ${signal.pair}`);
-  console.log(`   Payload:  ${JSON.stringify(signal.data)}`);
-  console.log(`--------------------------------------------------`);
-});
-
-client.onError((error) => {
-  console.error(`[ERROR] WebSocket client error:`, error.message);
-});
+client.onSignal((signal) => log(`${signal.id}  ${signal.signal_type}  ${signal.pair}  ${JSON.stringify(signal.data)}`));
+client.onError((error) => log(`error: ${error.message}`));
 
 client.connect();
 
 process.on('SIGINT', () => {
-  console.log('\nShutting down signal client gracefully...');
   client.close();
   process.exit(0);
 });

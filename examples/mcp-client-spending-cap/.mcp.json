@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "nirium": {
+      "command": "npx",
+      "args": ["-y", "nirium-mcp@0.11.1"],
+      "env": {
+        "STELLAR_SECRET_KEY": "${STELLAR_SECRET_KEY}",
+        "STELLAR_NETWORK": "testnet",
+        "NIRIUM_PAY_MAX_PER_PAYMENT": "0.10",
+        "NIRIUM_PAY_MAX_PER_DAY": "0.50",
+        "NIRIUM_PAY_ALLOWED_HOSTS": "localhost:4021"
+      }
+    }
+  }
+}

@@ -414,18 +414,7 @@ class Agent:
         params: Optional[Dict[str, Any]] = None,
         stellar_account: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """Execute a strategy via real Soroban contract transaction on Stellar.
-
-        Strategies: flash-loan-arb, path-arbitrage, cross-dex, blend-yield, soroswap-swap
-
-        Args:
-            strategy: Strategy name (maps to a NiriumVault contract function)
-            asset: Base asset symbol (e.g. 'XLM')
-            params: Optional dict — supports 'amount' in stroops (default 1000)
-            stellar_account: Your Stellar wallet address. Required for legal consent verification.
-
-        Deprecated: the node answers 410.
-        """
+        """Strategy execution. Deprecated: the node answers 410."""
         _warn_closed("execute", _STRATEGIES_CLOSED)
         extra: Dict[str, str] = {}
         if stellar_account:
@@ -436,13 +425,7 @@ class Agent:
         return await self._post("/api/execute", payload, extra_headers=extra)
 
     async def execute_demo(self, strategy: str, asset: str) -> Dict[str, Any]:
-        """Execute a strategy in demo mode (Soroban dry-run, no TX submitted).
-
-        Returns a professional market assessment message.
-        Response keys: success, simulated_profit, gas_consumed, message
-
-        Deprecated: the node answers 410.
-        """
+        """Strategy dry run. Deprecated: the node answers 410."""
         _warn_closed("execute_demo", _STRATEGIES_CLOSED)
         return await self._post("/api/execute-demo", {
             "strategy": strategy,
@@ -473,13 +456,15 @@ class Agent:
         return await self._get("/api/subscriptions/stats")
 
     async def get_strategies(self) -> Dict[str, Any]:
-        """List available strategies from loaded skills."""
+        """List available strategies from loaded skills. Deprecated: the node answers 410."""
+        _warn_closed("get_strategies", _STRATEGIES_CLOSED)
         return await self._get("/api/strategies")
 
     # ─── Skills ──────────────────────────────────────────────
 
     async def get_skills(self) -> Any:
-        """List all loaded skills (built-in + user-installed)."""
+        """List all loaded skills (built-in + user-installed). Deprecated: the node answers 410."""
+        _warn_closed("get_skills", _STRATEGIES_CLOSED)
         return await self._get("/api/skills")
 
     async def install_skill(self, source: str) -> Dict[str, Any]:
@@ -491,7 +476,8 @@ class Agent:
         return await self._delete(f"/api/skills/{slug}")
 
     async def get_skill_marketplace(self) -> Dict[str, Any]:
-        """List skills available in the marketplace."""
+        """List the strategy skills a node could install. Deprecated: the node answers 410."""
+        _warn_closed("get_skill_marketplace", _STRATEGIES_CLOSED)
         return await self._get("/api/skills/marketplace")
 
     async def execute_skill_action(

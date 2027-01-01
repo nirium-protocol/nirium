@@ -48,7 +48,7 @@ if (shouldAnchor(settleRes)) {
 }
 ```
 
-Don't put personal data in the record: what is pinned to IPFS is not deleted.
+Don't put personal data in the record: once it is public, someone may keep a copy.
 Hash request and response bodies instead of storing them.
 
 ## Run it

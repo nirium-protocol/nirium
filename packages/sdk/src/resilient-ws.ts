@@ -193,20 +193,19 @@ export class ResilientSignalClient {
 
     this.reconnectAttempt++;
     const jitter = Math.random() * 500;
-    const delayMs = Math.min(
+    const delayMs = Math.round(Math.min(
       this.initialBackoffMs * Math.pow(2, this.reconnectAttempt - 1) + jitter,
       this.maxBackoffMs
-    );
+    ));
 
     this.updateStatus('reconnecting', { attempt: this.reconnectAttempt, delayMs });
 
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    // Not unref'd: with the socket gone this timer can be all that keeps the
+    // process alive, and without it Node exits instead of reconnecting.
     this.reconnectTimer = setTimeout(() => {
       this.initiateConnection();
     }, delayMs);
-    if (this.reconnectTimer && typeof this.reconnectTimer.unref === 'function') {
-      this.reconnectTimer.unref();
-    }
   }
 
   private startHeartbeat(): void {

@@ -1,20 +1,14 @@
-import React from "react";
+import type { ReactNode } from "react";
 
 export const metadata = {
-  title: "x402 Vercel API Template — Nirium",
-  description: "One-click Vercel deployment template for x402 pay-per-request APIs",
+  title: "A paid API on Vercel",
+  description: "Charge USDC on Stellar for an API route with x402",
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body style={{ fontFamily: "sans-serif", margin: 0, padding: "2rem", backgroundColor: "#0f172a", color: "#f8fafc" }}>
-        {children}
-      </body>
+      <body style={{ fontFamily: "sans-serif", margin: 0, padding: "2rem" }}>{children}</body>
     </html>
   );
 }

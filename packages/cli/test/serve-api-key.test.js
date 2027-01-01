@@ -18,7 +18,7 @@ const PAY_TO = Keypair.random().publicKey();
 // Resolves on exit, or as soon as the server reports it is listening (then kills it).
 function serve(args, { stdin, env: extra = {} } = {}) {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'nirium-cli-home-'));
-    const env = { ...process.env, HOME: home, ...extra };
+    const env = { ...process.env, HOME: home, USERPROFILE: home, ...extra };
     if (!('FACILITATOR_API_KEY' in extra)) delete env.FACILITATOR_API_KEY;
     return new Promise((resolve) => {
         const child = spawn(process.execPath, [cli, 'serve', '--pay-to', PAY_TO, '--port', '0', ...args],
@@ -82,7 +82,7 @@ test('no key anywhere exits 1 with the missing-key message', async () => {
 
 test('an open stdin that never closes times out and exits 1 with the missing-key error', async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'nirium-cli-home-'));
-    const env = { ...process.env, HOME: home, NIRIUM_STDIN_TIMEOUT_MS: '1500' };
+    const env = { ...process.env, HOME: home, USERPROFILE: home, NIRIUM_STDIN_TIMEOUT_MS: '1500' };
     delete env.FACILITATOR_API_KEY;
     const started = Date.now();
     const r = await new Promise((resolve) => {

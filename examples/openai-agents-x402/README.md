@@ -17,8 +17,8 @@ A `@function_tool` for the **OpenAI Agents SDK** (Python) that lets an agent pay
 nirium==0.12.7
 openai-agents==0.25.0
 python-dotenv==1.0.0
-pytest==8.3.0
-pytest-asyncio==0.24.0
+pytest==9.2.0
+pytest-asyncio==1.5.0
 ```
 
 ## Files

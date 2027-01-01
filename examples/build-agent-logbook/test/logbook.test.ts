@@ -75,7 +75,8 @@ test('personal data never leaves the machine: only hash, tag and signature are s
     const b = JSON.parse(c.body);
     assert.deepEqual(Object.keys(b).sort(), ['agent', 'hash', 'tag']);
     assert.match(b.hash, /^[0-9a-f]{64}$/);
-    for (const secret of ['maria', 'lopez', '555', '0134', 'example.com', 'invoice', 'Redact']) {
+    // The phone number is matched whole: short digit runs also turn up inside a random hash or signature.
+    for (const secret of ['maria', 'lopez', '555 0134', 'example.com', 'invoice', 'Redact']) {
       assert.ok(!c.body.toLowerCase().includes(secret.toLowerCase()), `request body leaked "${secret}"`);
     }
   }

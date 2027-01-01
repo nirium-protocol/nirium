@@ -1,0 +1,2 @@
+# Hashed byte for byte: same line endings on every system.
+files/* text eol=lf

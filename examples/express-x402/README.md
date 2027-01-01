@@ -1,63 +1,60 @@
-﻿# Express x402 example
+# Charge for an Express route with x402
 
-This example starts a small Express API with one x402-protected route for Stellar testnet.
+One Express route that costs $0.02 in USDC per request, on Stellar testnet. Without a payment it answers `402` with the price. With one, it answers with the data.
 
-The route returns HTTP `402 Payment Required` until a client pays with x402. After a valid payment is supplied, the same route returns `200` with a JSON response.
-
-## Files
-
-- `src/server.ts` - Express app and x402 middleware setup.
-- `.env.example` - local configuration template.
-- `package.json` - example-only scripts and dependencies.
-
-## Run
+## Run it
 
 ```bash
-cd examples/express-x402
-cp .env.example .env
 npm install
+cp .env.example .env    # PAY_TO and X402_FACILITATOR_API_KEY
 npm run dev
 ```
 
-The server starts on `http://localhost:3402` by default.
-
-## Configuration
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `PORT` | `3402` | Local Express port. |
-| `X402_PRICE` | `0.02` | Price for the protected request, in USDC. |
-| `X402_NETWORK` | `stellar:testnet` | x402 network identifier. |
-| `X402_SELLER_ADDRESS` | demo testnet address | Seller destination address for payments. Replace this with a funded Stellar testnet address you control before real testing. |
-| `X402_FACILITATOR_URL` | package default | Optional facilitator override. |
-
-No private key is required on the server side. The seller address is public configuration.
-
-## Check the unpaid response
+- `PAY_TO` is your Stellar address (`G...`), with a USDC trustline. The server needs no secret key.
+- `X402_FACILITATOR_API_KEY` is free: <https://channels.openzeppelin.com/testnet/gen>. The facilitator checks and settles the payments. It is an independent service, run by OpenZeppelin.
 
 ```bash
-curl -i http://localhost:3402/paid/market-summary
+curl -i http://localhost:3402/paid/report
 ```
 
-Expected result before payment: HTTP `402 Payment Required` with x402 payment requirements.
+You get `402 Payment Required`, and the price in the `payment-required` header.
 
-## Paid client smoke test
+## Pay for it
 
-Use an x402 client configured for Stellar testnet and retry the same route with payment. For example, a client can initialize the Nirium SDK x402 helper with a testnet secret key, then call the protected route:
+Put a second testnet key, one that holds test USDC (<https://faucet.circle.com>, Stellar Testnet), in `STELLAR_SECRET_KEY`, and in another terminal:
 
-```ts
-import { Agent } from 'nirium'
-
-const agent = new Agent({ apiKey: 'demo', baseUrl: 'http://localhost:3402' })
-agent.initX402({
-  secretKey: process.env.STELLAR_TESTNET_SECRET_KEY!,
-  network: 'stellar:testnet',
-})
-
-const response = await agent.x402Fetch('http://localhost:3402/paid/market-summary')
-console.log(response.status, await response.json())
+```bash
+npm run pay
 ```
 
-Expected paid result: HTTP `200` and the protected JSON response.
+```
+200 { report: 'Example report', rows: [ ... ] }
+transaction: d68f0777...
+```
 
-Keep testnet secrets outside this repo and never commit `.env`.
+Last run, 25 Dec 2026: 0.02 USDC, testnet transaction [`d68f0777…`](https://stellar.expert/explorer/testnet/tx/d68f07777bbd98f0248e42f4214de26860b6db7bbd8ae7317c55d4a1d7e525d8).
+
+## Make it yours
+
+[`src/app.ts`](src/app.ts) is the whole integration: `x402Serve()` in front, your own route behind it.
+
+| Variable | Default | |
+| --- | --- | --- |
+| `PAY_TO` | | Where the payments land |
+| `X402_FACILITATOR_API_KEY` | | One key per network |
+| `X402_PRICE` | `$0.02` | Price per request, in USDC |
+| `X402_NETWORK` | `stellar:testnet` | `stellar:pubnet` for mainnet, with a key from <https://channels.openzeppelin.com/gen> |
+| `PORT` | `3402` | |
+
+By default `x402Serve()` does not stop a payment from being sent twice, and it does not limit requests. For that, add a [`guard`](../../packages/sdk/README.md#x402serve-charging-your-own-api), as [deploy-x402-vercel](../deploy-x402-vercel) does.
+
+## Test it
+
+```bash
+npm run typecheck
+npm test
+```
+
+The tests run the middleware against a local facilitator, so they need no keys and no internet.
+
+> **Rewritten on 25 Dec 2026.** The version before it set no facilitator key and did not say it needed one.

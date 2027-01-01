@@ -12,7 +12,7 @@ payments, reads an SDP database, or takes custody of funds.
 
 ## Requirements
 
-- Node.js >=22.12.0 (`@stellar/stellar-sdk` 16.x requires it)
+- Node.js >=22.12.0 (`@stellar/stellar-sdk` 17.x requires it)
 - A completed batch identified by transaction hashes or a distribution account
   and UTC time window
 - Testnet only
@@ -173,7 +173,7 @@ from IPFS, recomputed its content hash, and re-read all three transactions from
 Horizon. No receiver email, SDP receiver ID or destination address is included
 in the audit record or in this evidence.
 
-- CID: [`QmPBR9r3ax7u9smk6H7w7AjSciNh2AZKHwUB5sTyxwCSQD`](https://gateway.pinata.cloud/ipfs/QmPBR9r3ax7u9smk6H7w7AjSciNh2AZKHwUB5sTyxwCSQD)
+- CID: [`QmPBR9r3ax7u9smk6H7w7AjSciNh2AZKHwUB5sTyxwCSQD`](https://nirium.xyz/verify?cid=QmPBR9r3ax7u9smk6H7w7AjSciNh2AZKHwUB5sTyxwCSQD)
 - Recomputed content SHA-256:
   `7c7e6ad1ed8d13e6fafb4e9757046bb58889df661fd126b12b226edb95629f24`
 - Payment operations: 3

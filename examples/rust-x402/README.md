@@ -56,7 +56,7 @@ tests/
 - **Signing** uses official Stellar crates (`stellar-xdr` v27, `stellar-strkey`, `stellar-rpc-client` v27, `ed25519-dalek` v3) to build a real Soroban `TransactionEnvelope` auth entry with correct source account, fee, seq_num, and conditions.
 - **Fees sponsored** - the exact scheme requires `areFeesSponsored: true`; the facilitator is the transaction source and pays the real fee. The client never spends a sequence number.
 
-## Acceptance criteria (from GrantFox issue #40)
+## What is checked
 
 - [x] Parses `payment-required` header into structured challenge
 - [x] Selects exact Stellar requirement for testnet
@@ -86,7 +86,7 @@ tests/
 
 ## References
 
-- x402 spec: <https://github.com/nirium-protocol/nirium/blob/main/README.md>
+- x402 spec: <https://github.com/x402-foundation/x402/tree/main/specs>
 - x402 v2 facilitator: <https://channels.openzeppelin.com/x402/testnet>
 - USDC SAC (testnet): `CBIELTK6YBZJU5UP2WWQEUCYKLPU6AUNZ2BQ4WWFEIE3USCIHMXQDAMA`
 - Dev docs: <https://nirium.xyz/developers>

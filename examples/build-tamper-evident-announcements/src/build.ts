@@ -313,7 +313,7 @@ function pageHTML(title: string, content: string): string {
 ${content}
 <footer class="muted">
   <p>A receipt proves the announcement has not changed since it was anchored
-  and who signed it. It does not prove the announcement is true, and
+  and which key signed it. It does not prove the announcement is true, and
   <code>anchoredAt</code> is the Nirium node's clock, not a ledger time.</p>
   <p>Demo on Stellar testnet. Verify independently at
   <a href="https://nirium.xyz/verify">nirium.xyz/verify</a> or with

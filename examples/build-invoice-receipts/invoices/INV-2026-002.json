@@ -1,0 +1,25 @@
+{
+  "number": "INV-2026-002",
+  "issueDate": "2026-12-22",
+  "currency": "USD",
+  "issuer": {
+    "name": "Sample Design Studio (example)",
+    "address": "12 Example Street, Springfield"
+  },
+  "customer": {
+    "name": "Globex Sample Ltd.",
+    "address": "7 Fictional Road, Capital City"
+  },
+  "lines": [
+    {
+      "description": "Website mockups",
+      "quantity": 3,
+      "unitPrice": "220.00"
+    },
+    {
+      "description": "Revisions (hourly)",
+      "quantity": 5,
+      "unitPrice": "60.50"
+    }
+  ]
+}

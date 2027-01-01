@@ -79,7 +79,7 @@ In JavaScript, `JSON.stringify(doc.record)` on the parsed document gives the rig
 
 ## 3. Verify the Agent Signature (Optional)
 
-If the audit document includes an `agent` block with a signature, verify that the agent signed the reconstructed statement.
+If the audit document includes an `agent` block with a signature, verify that its key signed the reconstructed statement.
 
 The agent signs over:
 
@@ -162,7 +162,7 @@ npm install -g nirium-cli
 nirium verify QmSSZdtt3dQ8BqUm62zrKQ85E4BUHYiVfvDgZmHfJsqU1U --json
 ```
 
-**Output** (`nirium-cli` 3.2.4, `attempts` trimmed):
+**Output** (`nirium-cli` 4.3.1, run on 21 Dec 2026, `attempts` trimmed):
 
 ```json
 {
@@ -174,12 +174,20 @@ nirium verify QmSSZdtt3dQ8BqUm62zrKQ85E4BUHYiVfvDgZmHfJsqU1U --json
   "hashStatus": "match",
   "expectedHash": "ab44f8883af819f7496f2cef29eaea0651f6d97af78aa8088fd8ef4dc4b753c9",
   "computedHash": "ab44f8883af819f7496f2cef29eaea0651f6d97af78aa8088fd8ef4dc4b753c9",
+  "providedHash": "",
   "signatureStatus": "valid",
   "signatureScheme": "ed25519",
   "signerKey": "GD5AFNPTKVZPNWZWKLOULOE7BN4E7ZC73WV5YMBCULYQXWFCGDESUNOZ",
   "statement": "nirium-audit-v1:ab44f8883af819f7496f2cef29eaea0651f6d97af78aa8088fd8ef4dc4b753c9",
   "declaredStatement": "nirium-audit-v1:ab44f8883af819f7496f2cef29eaea0651f6d97af78aa8088fd8ef4dc4b753c9",
   "agentId": "arcusx-dispute-resolver",
+  "pqStatus": "absent",
+  "extensions": {
+    "present": false,
+    "ok": true,
+    "checks": []
+  },
+  "cidMatch": true,
   "gateway": "https://nirium.myfilebase.com"
 }
 ```
@@ -196,7 +204,7 @@ Or pass `--evidence <file>` to compute the hash from a local file:
 nirium verify QmHashOnlyCID --evidence ./original-evidence.json --json
 ```
 
-Since nirium-cli 4.0.0 (and the Action since nirium#569) an unsigned document fails by default: its hash proves the content did not change, not who declared it. To accept unsigned receipts on their hash alone, pass `--allow-unsigned` (Action: `require-signature: "false"`). Both the CLI (4.0.0) and the Action (nirium#568) also recompute the CID from the bytes the gateway serves, so a gateway cannot hand them a different document.
+Since nirium-cli 4.0.0 (and the Action since nirium#569) an unsigned document fails by default: its hash proves the content did not change, not which key declared it. To accept unsigned receipts on their hash alone, pass `--allow-unsigned` (Action: `require-signature: "false"`). Both the CLI (4.0.0) and the Action (nirium#568) also recompute the CID from the bytes the gateway serves, so a gateway cannot hand them a different document.
 
 ```bash
 nirium verify <CID> --allow-unsigned --json
@@ -227,7 +235,7 @@ is exactly what was pinned; any reformatting changes the CID.
 ## What This Proves
 
 - **Hash match**: The record has not been altered since anchoring.
-- **Valid signature** (if present): The agent with the specified Stellar public key declared this specific content hash at anchor time.
+- **Valid signature** (if present): The Stellar key named in the document signed this exact content hash.
 - **Content addressing**: The CID is derived from the document's bytes, so a changed document gets a different CID. The change shows; it is not prevented (tamper-evident, not tamper-proof).
 
 ## What This Does NOT Prove

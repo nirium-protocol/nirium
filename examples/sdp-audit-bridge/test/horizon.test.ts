@@ -110,7 +110,6 @@ test('normalizes every SAC transfer balance change and ignores non-payment chang
 test('normalizes issued SAC fields and muxed destinations exactly as Horizon exposes them', () => {
   const muxedRecipient = encodeMuxedAccountToAddress(
     encodeMuxedAccount(RECIPIENT_A, '123'),
-    true,
   );
   const operation = paymentOperation(TX_A, {
     type: 'invoke_host_function',
@@ -144,7 +143,6 @@ test('normalizes issued SAC fields and muxed destinations exactly as Horizon exp
 
   const contradictoryMuxedRecipient = encodeMuxedAccountToAddress(
     encodeMuxedAccount(RECIPIENT_B, '999'),
-    true,
   );
   assert.throws(
     () => normalizePaymentOperation(paymentOperation(TX_A, {

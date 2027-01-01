@@ -1,106 +1,58 @@
-# x402-Protected API Template (Deploy to Vercel)
+# A paid API on Vercel
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fnirium-protocol%2Fnirium%2Ftree%2Fmain%2Fexamples%2Fdeploy-x402-vercel&env=PAY_TO,NETWORK&envDescription=Stellar%20public%20key%20(G...)%20to%20receive%20payments%20and%20network&envLink=https%3A%2F%2Fnirium.xyz%2Fdocs)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fnirium-protocol%2Fnirium%2Ftree%2Fmain%2Fexamples%2Fdeploy-x402-vercel&env=PAY_TO,X402_FACILITATOR_API_KEY&envDescription=The%20Stellar%20account%20that%20gets%20paid%2C%20and%20a%20free%20facilitator%20key&envLink=https%3A%2F%2Fgithub.com%2Fnirium-protocol%2Fnirium%2Ftree%2Fmain%2Fexamples%2Fdeploy-x402-vercel%23before-you-deploy)
 
-A minimal, zero-config template for deploying pay-per-request APIs protected by the **x402 protocol** and **Nirium SDK** on Vercel.
+An API route that costs 0.01 USDC on Stellar testnet, ready for Vercel. The buyer pays with [x402](https://www.x402.org) and the USDC goes straight to your account.
 
----
+It uses [`@x402/next`](https://www.npmjs.com/package/@x402/next), the official x402 wrapper for Next.js. The payment is checked before your code runs, and settles only if your code answers without an error.
 
-## What Just Happened?
+> Rewritten on 25 Dec 2026. The version before it answered `503` to every request, so nobody could pay it.
 
-1. **One-Click Deployment**: Clicking the button above deploys a live Next.js API server directly to your Vercel account.
-2. **Environment Configuration**: Prompts only for your Stellar wallet address (`PAY_TO`) and Stellar network (`NETWORK`).
-3. **Automated Monetization**: The `/api/ascii` endpoint immediately enforces $0.01 USDC x402 micropayments per request without database or complex middleware setups.
+## Before you deploy
 
----
+The button asks for two values. Both are free on testnet:
 
-## Demo Route
+- **`PAY_TO`**: the account that gets paid. Only its public key (`G...`), and it needs a USDC trustline. The script in the [payment guide](../../docs/quickstart-x402.md) makes one.
+- **`X402_FACILITATOR_API_KEY`**: open [channels.openzeppelin.com/testnet/gen](https://channels.openzeppelin.com/testnet/gen) and copy it.
 
-- **`GET /api/ascii`**: A fun ASCII art generator (Cat, Owl, Robot, Rocket) behind x402 payment protection.
-- **Rules out financial data**: This template is designed purely for utility/demo services and contains no investment, trading, or market signal logic.
+## Try it
 
----
-
-## Replay/rate-limit protection (on by default in this template)
-
-`x402Serve()` on its own verifies and settles a payment; it does not stop the same payment proof from being replayed, and it does not rate-limit callers - see [nirium-protocol/nirium#91](https://github.com/nirium-protocol/nirium/issues/91). This template turns both on via `x402Serve()`'s `guard` config, using `lib/x402-guard-memory-store.ts` (a plain in-memory store):
-
-```ts
-const serveMiddleware = x402Serve({
-  payTo, network,
-  routes: { [resource]: { price: priceUsdc, description } },
-  guard: {
-    store: defaultGuardStore,                    // in-memory here, swap for Upstash below
-    rateLimit: { max: 30, windowMs: 60_000 },     // 30 req/min per IP
-  },
-});
-```
-
-A reused `PAYMENT-SIGNATURE` header against the same route gets `409 payment_replayed`; too many requests from one IP get `429 rate_limited`; if the guard's store is down, requests with a payment proof get `503` rather than being let through unprotected.
-
-**The in-memory store is a demo convenience, not production-durable**: Vercel serverless functions aren't guaranteed to reuse the same process between requests, so a replay hitting a different instance than the original won't be caught. For real production use, swap it for Upstash (the store `nirium` ships a reference adapter for):
-
-```ts
-import { createUpstashX402GuardStore } from "nirium";
-
-const store = createUpstashX402GuardStore({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
-```
-
-Pass `guard: false` in a route's config to disable it entirely, or set `GUARD_STORE=none` to disable the template's default in-memory store globally.
-
----
-
-## Testing Your Live Deployment
-
-### 1. Request without payment (402 Payment Required)
+Without a payment it answers `402 Payment Required`:
 
 ```bash
-curl -i https://<your-vercel-domain>.vercel.app/api/ascii
+curl -i https://your-domain.vercel.app/api/ascii
 ```
 
-**Response:** HTTP `402` with a `PAYMENT-REQUIRED` header: base64-encoded JSON in the x402 v2 format. Decode it with:
+The `PAYMENT-REQUIRED` header holds the price and the account to pay, as base64 JSON. To read it:
 
 ```bash
-curl -s -D - -o /dev/null https://<your-vercel-domain>.vercel.app/api/ascii \n  | grep -i '^payment-required:' | cut -d' ' -f2 | tr -d '' | base64 -d
+curl -s -D - -o /dev/null https://your-domain.vercel.app/api/ascii \
+  | grep -i '^payment-required:' | cut -d' ' -f2 | tr -d '\r' | base64 -d
 ```
 
-It holds `x402Version: 2`, the `resource`, and an `accepts` list with `scheme` (`exact`), `network` (`stellar:testnet`), `amount` in USDC base units (7 decimals, so `$0.01` is `"100000"`), `asset` (the USDC contract address), `payTo` and `maxTimeoutSeconds`.
+To pay it, use `pay.mjs` from the [payment guide](../../docs/quickstart-x402.md) with your URL. It prints the drawing.
 
-### 2. Request with x402 payment (200 OK)
+## Used payments and too many requests
 
-Using Nirium CLI or TypeScript SDK to settle payment:
+The template answers `409` to a payment that was already used, and `429` to more than 30 requests a minute from one IP. Both are in `lib/guard.ts`.
+
+By default it keeps that record in memory. Vercel can run several copies of your function and each one has its own memory, so a used payment could pass in another copy. Before real use, create a free [Upstash](https://upstash.com) Redis database and set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`. The template then uses it, through the store that comes with [`nirium`](../../packages/sdk/README.md#replay-and-rate-limit-guard-optional).
+
+## Make it yours
+
+| File | What it does |
+| --- | --- |
+| `app/api/ascii/route.ts` | The paid route. Put your own data here, and the price |
+| `lib/x402.ts` | `paid(handler, price, description)`, which you can use on any other route |
+
+`X402_NETWORK=stellar:pubnet` charges real USDC. It needs a mainnet account and a [mainnet key](https://channels.openzeppelin.com/gen).
+
+## Run it on your computer
 
 ```bash
-# Using Nirium CLI
-nirium pay https://<your-vercel-domain>.vercel.app/api/ascii?style=cat
-
-# Or attaching a valid PAYMENT-SIGNATURE header via x402 client
-curl -i -H "PAYMENT-SIGNATURE: <valid_payment_signature>" https://<your-vercel-domain>.vercel.app/api/ascii?style=cat
-```
-
-**Response:**
-```http
-HTTP/2 200 OK
-content-type: application/json
-
-{
-  "ok": true,
-  "service": "x402 ASCII Art Generator",
-  "style": "cat",
-  "art": "\n /\\_/\\ \n( o.o )\n > ^ < \n",
-  "timestamp": "2026-08-23T18:00:00.000Z"
-}
-```
-
----
-
-## Running Locally
-
-```bash
+cd examples/deploy-x402-vercel
 npm install
-npm run test    # Run smoke tests
-npm run dev     # Start Next.js local server on http://localhost:3000
+cp .env.example .env.local   # fill in both values
+npm run dev                  # http://localhost:3000/api/ascii
+npm test                     # a local facilitator, no keys and no network (Node 22.18 or later)
 ```

@@ -109,7 +109,7 @@ export function buildChargeRecord(
 /** The statement the Nirium node checks: `nirium-audit-v1:<sha256(JSON.stringify(record))>`. */
 export function signRecord(record: Record<string, unknown>, seller: Keypair, id = 'x402-seller') {
   const contentSha256 = sha256Hex(JSON.stringify(record));
-  const signature = seller.sign(Buffer.from(`nirium-audit-v1:${contentSha256}`, 'utf8')).toString('base64');
+  const signature = Buffer.from(seller.sign(Buffer.from(`nirium-audit-v1:${contentSha256}`, 'utf8'))).toString('base64');
   return { contentSha256, agent: { key: seller.publicKey(), signature, id } };
 }
 

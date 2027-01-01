@@ -1,14 +1,39 @@
 # nirium-cli
 
-Scaffold Stellar agent projects, including one that charges for itself.
+Nirium from the terminal: anchor and verify signed receipts, pay or serve an x402 API on Stellar, check a seller before you pay it, and export reports. Non-custodial: your key signs on your machine and is never sent.
+
+## Try it in 30 seconds
+
+Check a real mainnet receipt (an invoice we signed ourselves on 20 Dec 2026). No install, no account, no key:
+
+```bash
+npx -y nirium-cli@latest verify QmZn36Bo99JnzfRGcuTtSbVbcE1WTj7egDdLWtM75eUTTU
+```
+
+It downloads the receipt from IPFS, recomputes its CID and its hash, and checks the ed25519 signature on your computer. `VERIFICATION PASSED` means the bytes are the ones that key signed. The same check in a browser: [nirium.xyz/verify](https://nirium.xyz/verify?cid=QmZn36Bo99JnzfRGcuTtSbVbcE1WTj7egDdLWtM75eUTTU).
+
+Now make one of your own, on testnet. Any Stellar secret key works, funded or not ([create one](https://lab.stellar.org/account/create)):
 
 ```bash
 npm install -g nirium-cli
+nirium config set secretKey        # hidden prompt, stored on your machine
+nirium anchor --record '{"order":"A-12","purpose":"October hosting"}' --sign --save receipt.json
 ```
 
-Audit Trail receipts: anchor a sha-256 hash (optionally signed with ed25519) to IPFS, and anyone can independently verify it with `nirium verify` or at [nirium.xyz/verify](https://nirium.xyz/verify) - no account, no trust in this CLI's own output required.
+| I want to | Command |
+|---|---|
+| Anchor a record or a file's hash | [`nirium anchor`](#anchor-a-record) |
+| Check a receipt | [`nirium verify`](#verify-an-audit-record) |
+| Charge for my API | [`nirium create x402`](#charge-for-your-api-in-five-minutes) |
+| Pay an x402 API | [`nirium pay`](#pay-an-x402-endpoint-from-the-terminal) |
+| Test a client against a local seller | [`nirium serve`](#spin-up-a-local-x402-test-server) |
+| Check a seller, or my own setup | [`nirium doctor`](#diagnose-your-x402-setup) |
+| Export what was paid and anchored | [`nirium report`](#reporting-summaries-and-exports) |
 
-**What a receipt adds over the ledger:** a Stellar payment is already public, so a receipt that only repeats payer, payee and amount proves nothing new; link the transaction instead. Receipts are for what the ledger doesn't hold: policy decisions (including refused payments that were never signed), what a payment was for, off-chain records, and who declared them. More in the [design FAQ](https://github.com/nirium-protocol/nirium/blob/main/docs/DESIGN-FAQ.md).
+**What a receipt adds over the ledger:** a Stellar payment is already public, so a receipt that only repeats payer, payee and amount proves nothing new; link the transaction instead. Receipts are for what the ledger doesn't hold: policy decisions (including refused payments that were never signed), what a payment was for, off-chain records, and which key declared them. More in the [design FAQ](https://github.com/nirium-protocol/nirium/blob/main/docs/DESIGN-FAQ.md).
+
+> **What a receipt proves**
+> A receipt proves the record has not changed since it was anchored and which key declared it. It does not prove the content is true. The time shown (`anchoredAt`) is the anchoring node's clock, not a ledger timestamp. A receipt is tamper-evident, not tamper-proof or immutable: anyone can check whether the data still matches its CID, but nothing prevents someone from changing a local copy.
 
 ## Anchor a record
 
@@ -22,14 +47,15 @@ Anchors a sha-256 hash (or a small JSON object, up to 8KB) to IPFS via an
 Audit Trail node's `POST /api/audit/log`, and prints back the CID.
 
 - `--file <path>` computes the sha-256 of the file locally and sends only
-  the hash - the file's contents are never uploaded. IPFS cannot delete
-  anything once pinned, so hashing locally means raw evidence never
-  leaves your machine.
+  the hash - the file's contents are never uploaded. Nobody can guarantee
+  that something is deleted from IPFS, so hashing locally keeps your raw
+  evidence on your machine.
 - `--hash <hex>` sends a sha-256 you already have (64 hex chars, optional
   `sha-256:` prefix).
 - `--record <json>` anchors a small JSON object verbatim (max 8KB,
   enforced here before the request, not just by the server). Don't put
-  personal data in it - an anchored record can never be deleted.
+  personal data in it: the record is public, and nobody can guarantee that
+  it is ever deleted.
 
 Exactly one of the three is required. `--tx <hash>` and `--tag <label>`
 are optional and attached to the anchor as-is. There is no `--network`
@@ -71,7 +97,7 @@ with `ipfs add --cid-version=0 receipt.json` (or any pinning service) and you
 get the same CID back. Don't reformat the file: a changed space or a trailing
 newline gives a different CID.
 
-### Attesting who produced an anchor
+### Attesting which key produced an anchor
 
 ```bash
 nirium config set secretKey          # hidden prompt, stored in ~/.niriumrc.json
@@ -81,7 +107,7 @@ NIRIUM_KEY=S... nirium anchor --hash <64-hex> --sign --key-env NIRIUM_KEY
 ```
 
 The CID alone proves the anchored fact wasn't altered; `--sign` proves
-*who* declared it. The secret key signs `nirium-audit-v1:<content_sha256>`
+*which key* declared it, not who holds that key. The secret key signs `nirium-audit-v1:<content_sha256>`
 locally with ed25519 - only the resulting signature and the derived
 public key (`G...`) ever leave this process, never the secret itself. If
 the node rejects the signature, nothing is anchored (`400`, exit non-zero).
@@ -193,7 +219,7 @@ was verified, so `verify` prints `NOTHING VERIFIED`, exits non-zero, and
 sets `verified: false` in `--json`, instead of reporting a pass.
 
 Since 4.0.0 an unsigned document fails by default ("Not signed ...
-integrity only"): its hash proves the content did not change, not who
+integrity only"): its hash proves the content did not change, not which key
 declared it, and someone could change a record, re-hash it and drop the
 signature. Pass `--allow-unsigned` to accept unsigned receipts on their
 hash alone. Same rule as the `require-signature` input of the
@@ -204,6 +230,14 @@ only reads a document whose bytes match it (`cidMatch` in `--json`), so a
 gateway cannot hand it a different document. A gateway that serves
 anything else is skipped; if none matches, it fails with
 `availability: "cid_mismatch"`.
+
+A file that matches its CID but is not JSON, writes the same key twice in
+one object, or holds a number too big to be read fails with
+`availability: "unreadable"`: a person reading it could see something
+other than what was signed. Text that comes from the receipt is printed
+on its own line, with control, invisible and direction marks as `\uXXXX`.
+`agent.id` is shown as "a label, not signed": the signature does not
+cover it.
 
 
 ### Receipt extensions
@@ -268,7 +302,7 @@ Fill two values in the generated `.env`:
 | Variable | Where it comes from |
 |---|---|
 | `STELLAR_PAY_TO` | the Stellar account that receives payments (`G...`) |
-| `X402_FACILITATOR_API_KEY` | free at [channels.openzeppelin.com/gen](https://channels.openzeppelin.com/gen) |
+| `X402_FACILITATOR_API_KEY` | free, one per network: [testnet](https://channels.openzeppelin.com/testnet/gen) (what the template uses) or [mainnet](https://channels.openzeppelin.com/gen) |
 
 The API key is not optional. The facilitator rejects unauthenticated servers
 on testnet as well as mainnet, so without it your routes never get as far as
@@ -278,12 +312,12 @@ offering a 402.
 npm run dev
 ```
 
-Everything under `/premium` now bills before it answers. A caller without
+`GET /premium/report` now charges before it answers. A caller without
 payment gets a 402 carrying the terms; one that pays gets the data, and the
 transfer settles on Stellar before your handler returns. No subscription, no
 card, no invoice, no human in the middle.
 
-The generated server is about ten lines, because `x402Serve()` from the
+The generated server is one short file, because `x402Serve()` from the
 [`nirium`](https://www.npmjs.com/package/nirium) SDK carries the facilitator
 client, the scheme registration and the route shape.
 
@@ -295,23 +329,23 @@ network, the number of routes or requests, the SDK version, and a short hash
 of your `X402_FACILITATOR_API_KEY` (the first 16 characters of its SHA-256,
 never the key itself). The ping never blocks, delays or fails a charge, and
 it does not authorize or gate anything. Leave the variable unset and nothing
-is sent. (Checked against the real `dist/` shipped in `nirium` 0.19.0 - same behavior as before, only the version citation was stale.)
+is sent.
 
-## Listen to protocol signals
+### Options of `nirium create`
 
-```bash
-nirium create bot --name my-agent          # TypeScript
-nirium create bot --name my-agent -t py    # Python
-```
+| Option | Values | Default |
+|---|---|---|
+| `-n, --name <name>` | project directory name | `nirium-bot-v1` |
+| `-t, --template <template>` | `ts` or `py` (`bot` only) | `ts` |
 
-Scaffolds a project that connects to a Nirium agent and prints incoming
-signals, which the autonomous loop produces on testnet. Defaults to `https://nirium-agent.fly.dev` (testnet); set
-`NIRIUM_API_URL` and `NIRIUM_API_KEY` in `.env` to point somewhere else.
+`nirium create bot` scaffolds a WebSocket listener for a server that speaks
+`/ws/signals`. Nirium's hosted signal feed closed on 1 Dec 2026, so set
+`NIRIUM_API_URL` in its `.env` to a server of your own.
 
 ## Pay an x402 endpoint from the terminal
 
 ```bash
-NIRIUM_SECRET_KEY=S... nirium pay https://your-api.example.com/premium/signals
+NIRIUM_SECRET_KEY=S... nirium pay https://your-api.example.com/premium/report
 ```
 
 Signs and settles a real x402 payment against any endpoint that returns a
@@ -365,7 +399,7 @@ as `create x402`: get a free key at
 |---|---|---|
 | `-P, --pay-to <address>` | Stellar `G...` address that receives payments | required |
 | `-p, --price <price>` | e.g. `$0.02` | `$0.02` |
-| `-port, --port <port>` | | `3000` |
+| `--port <port>` | port to listen on | `3000` |
 | `-r, --route <route>` | path to protect | `/api/v1/data` |
 | `-n, --network <network>` | `stellar:testnet` or `stellar:pubnet` | `stellar:testnet` |
 
@@ -411,8 +445,8 @@ pasted in the wrong field, a real mistake this catches), the facilitator
 API key authenticates against `channels.openzeppelin.com`, the Soroban RPC
 endpoint for your target network is reachable, `STELLAR_SECRET_KEY` (if
 set) is validly formatted, and MPP config (if set) is internally
-consistent. The MPP check only validates the values in your config; Nirium
-does not charge MPP payments on mainnet today. Reads from `.env` in the current directory by default.
+consistent. The MPP check only validates the values in your config: it pays
+nothing and contacts no server. Reads from `.env` in the current directory by default.
 
 | Option | Purpose |
 |---|---|
@@ -427,8 +461,8 @@ deploy.
 ### Check a remote seller
 
 ```bash
-nirium doctor --seller https://your-api.example.com/premium/signals
-nirium doctor --seller https://your-api.example.com/premium/signals --json
+nirium doctor --seller https://your-api.example.com/premium/report
+nirium doctor --seller https://your-api.example.com/premium/report --json
 ```
 
 `--seller` does not read `.env` and does not run the local checks above. It
@@ -454,7 +488,7 @@ Each line is pass or fail:
 ## Reporting: summaries and exports
 
 ```bash
-nirium report summary [--from <date>] [--to <date>] [--network <testnet|mainnet>] [--json]
+nirium report summary [--from <date>] [--to <date>] [--network <testnet|mainnet>] [--check] [--json]
 nirium report export anchors|payments|payroll [--from <date>] [--to <date>] [--limit <n>] [--csv out.csv] [--json]
 ```
 
@@ -486,15 +520,47 @@ for the period, plus the Payouts history block. `report export
 
 | Option (both subcommands) | Purpose | Default |
 |---|---|---|
-| `--from <date>` / `--to <date>` | ISO date period | 30-day window |
+| `--from <date>` / `--to <date>` | ISO date period | set by the node, currently from 2026-01-01 to now; the answer's `period` says which dates it used |
 | `--network <testnet\|mainnet>` | restrict to one network | all |
 | `-u, --url <url>` | agent URL | `https://nirium-agent.fly.dev` |
 | `--json` | machine-readable full response | off |
+
+| Option (`summary` only) | Purpose | Default |
+|---|---|---|
+| `--check` | download the three exports for the same period and compare them with the summary | off |
 
 | Option (`export` only) | Purpose | Default |
 |---|---|---|
 | `--limit <n>` | max rows (server caps at 1000) | server default |
 | `--csv <file>` | write the CSV export here instead of printing rows | off |
+
+### Check that the summary and the exports agree
+
+```bash
+nirium report summary --check --network testnet --from 2026-10-21T12:00:00Z --to 2026-10-24T12:00:00Z
+```
+
+`--check` adds up the rows of `export payments`, `export payroll` and `export
+anchors`, and compares them with the summary for the same period and network:
+
+- **Payments:** how many, and the USDC, in total and for each gateway.
+- **Payroll:** runs, recipients, and the total for each asset.
+- **Anchors:** how many.
+
+It prints each difference with both numbers. It exits `0` only if everything was
+compared and agrees. With `--json`, the result is in `check`: `ok`, `differences` and
+`notCompared`.
+
+The server sends at most 1000 rows per export and doesn't say when it left some out. An
+export with 1000 rows is reported as not compared, and the exit code is `1`: use a
+shorter period.
+
+A date with no time is midnight UTC, so `--from 2026-12-22 --to 2026-12-23` covers only
+the 22nd.
+
+What it does not check: both answers come from the same node, so a payment missing from
+both is not noticed. It doesn't look at the ledger, match payments to receipts, or
+compare the dates of the last payroll and the last anchor.
 
 ## Manage stored credentials
 
@@ -513,13 +579,6 @@ them repeated on every invocation. Command-line flags and environment
 variables still take priority when present. `list` and `get` mask secret
 values in their output; the raw file is never printed.
 
-## Options
-
-| Option | Values | Default |
-|---|---|---|
-| `-n, --name <name>` | project directory name | `nirium-bot-v1` |
-| `-t, --template <template>` | `ts` or `py` (`bot` only) | `ts` |
-
 ## Links
 
 - [nirium.xyz](https://nirium.xyz)
@@ -528,4 +587,4 @@ values in their output; the raw file is never printed.
 
 ## License
 
-Apache 2.0, Nirium Protocol
+Apache 2.0, Nirium Protocol. You can use, change and share this code and its docs. When you share them, changed or not, keep the license and the credit in [NOTICE](https://github.com/nirium-protocol/nirium/blob/main/NOTICE).

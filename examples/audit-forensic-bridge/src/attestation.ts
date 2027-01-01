@@ -20,7 +20,7 @@ export function signAuditRecord(record: Record<string, unknown>, secretKey: stri
   const keypair = Keypair.fromSecret(secretKey);
   const contentSha256 = computeRecordSha256(record);
   const message = buildDomainMessage(contentSha256);
-  const signature = keypair.sign(message).toString('base64');
+  const signature = Buffer.from(keypair.sign(message)).toString('base64');
   return {
     contentSha256,
     signature,

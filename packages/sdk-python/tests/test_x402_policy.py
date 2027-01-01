@@ -178,12 +178,8 @@ def make_policy_agent(monkeypatch):
         monkeypatch.setattr(agent, "_x402_read_payload", fake_read)
         monkeypatch.setattr(agent, "_x402_store_settlement", lambda h: None)
 
-        agent.init_x402(
-            SECRET,
-            network="stellar:testnet",
-            policy=policy,
-            **init_kwargs,
-        )
+        init_kwargs.setdefault("network", "stellar:testnet")
+        agent.init_x402(SECRET, policy=policy, **init_kwargs)
         return agent, session, signer_calls
 
     return _make

@@ -99,7 +99,7 @@ test('valid Ed25519 attestation signs the recomputed domain-separated statement'
     record: anchoredRecord,
     agent: {
       key: signer.publicKey(),
-      signature: signer.sign(Buffer.from(statement)).toString('base64'),
+      signature: Buffer.from(signer.sign(Buffer.from(statement))).toString('base64'),
       statement,
     },
   };
@@ -179,9 +179,9 @@ test('statement-substitution attack is rejected even when the declared hash matc
   const original = record();
   const originalHash = hashAuditRecord(original);
   const signer = Keypair.random();
-  const signature = signer
-    .sign(Buffer.from(`nirium-audit-v1:${originalHash}`))
-    .toString('base64');
+  const signature = Buffer.from(
+    signer.sign(Buffer.from(`nirium-audit-v1:${originalHash}`)),
+  ).toString('base64');
   const tampered = { ...original, totalAmount: '999.0000000' };
   const document = {
     content_sha256: hashAuditRecord(tampered),

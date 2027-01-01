@@ -16,7 +16,7 @@ A receipt (CID) proves two things:
 
 - **The entry hasn't changed since it was anchored.** `check-task` recomputes the
   hash from the stored entry; any edit makes it differ from the anchored one.
-- **Who signed it.** The agent signed `nirium-audit-v1:<sha256>` with its own
+- **Which key signed it.** The agent signed `nirium-audit-v1:<sha256>` with its own
   Stellar key; `nirium verify` checks that signature against the public key.
 
 It does **not** prove:
@@ -29,7 +29,7 @@ It does **not** prove:
 - anything about payments — this example anchors off-chain records only.
 
 This is the kind of fact the chain can't show on its own: a private, off-chain
-record of what an agent did, plus who declared it.
+record of what an agent did, plus which key declared it.
 
 ## Layout
 

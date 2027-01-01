@@ -17,7 +17,7 @@ const cli = path.join(cliRoot, 'bin/nirium.js');
 
 function run(args, { stdin } = {}) {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'nirium-cli-home-'));
-    const env = { ...process.env, HOME: home };
+    const env = { ...process.env, HOME: home, USERPROFILE: home };
     delete env.NIRIUM_SECRET_KEY;
     return new Promise((resolve) => {
         const child = spawn(process.execPath, [cli, ...args], { env, stdio: ['pipe', 'pipe', 'pipe'] });

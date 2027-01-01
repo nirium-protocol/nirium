@@ -1,0 +1,3 @@
+# Hashed or compared byte for byte: same bytes on every system.
+*.pdf binary
+records/* text eol=lf

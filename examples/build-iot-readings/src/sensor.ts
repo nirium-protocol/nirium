@@ -71,7 +71,7 @@ export class SimulatedSensor {
             recordedAt,
         };
         const payload = Buffer.from(canonicalJson(reading), 'utf8');
-        const signature = this.keypair.sign(payload).toString('base64');
+        const signature = Buffer.from(this.keypair.sign(payload)).toString('base64');
         return { reading, signature };
     }
 }

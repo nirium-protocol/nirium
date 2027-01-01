@@ -17,8 +17,8 @@ A `FunctionTool` for **Google Agent Development Kit (ADK)** (Python, with a Gemi
 nirium==0.12.9
 google-adk==2.15.0
 python-dotenv==1.0.0
-pytest==8.3.0
-pytest-asyncio==0.24.0
+pytest==9.2.0
+pytest-asyncio==1.5.0
 ```
 
 Gemini model: `gemini-3.6-flash`. Google ADK version: `2.15.0`.

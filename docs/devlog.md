@@ -1,6 +1,31 @@
 # Devlog
 
-Real findings from running Nirium in production. No marketing copy here, just what broke, how we found it, and where it stands.
+What broke while running Nirium, how we found it and where it stands, including the claims we got wrong. Entries stay as they were written; when something changed later, a dated update says so.
+
+| Date | Entry |
+|---|---|
+| 21 Dec 2026 | [Our contract rebuilds byte for byte, and still can't carry the "verified" mark](#2026-12-21-our-contract-rebuilds-byte-for-byte-and-still-cant-carry-the-verified-mark) |
+| 7 Dec 2026 | [An outside review found receipts that could be read two ways](#2026-12-07-an-outside-review-found-receipts-that-could-be-read-two-ways) |
+| 29 Nov 2026 | [An upgrade broke our MPP client](#2026-11-29-an-upgrade-broke-our-mpp-client) |
+| 25 Nov 2026 | [What a full read of our own pages turned up](#2026-11-25-what-a-full-read-of-our-own-pages-turned-up) |
+| 21 Nov 2026 | [Our Reporting count included refused payments](#2026-11-21-our-reporting-count-included-refused-payments) |
+| 20 Nov 2026 | [An outside reviewer found a receipt our CLI accepted and our Action rejected](#2026-11-20-an-outside-reviewer-found-a-receipt-our-cli-accepted-and-our-action-rejected) |
+| 19 Nov 2026 | [We called receipts "immutable". They are tamper-evident](#2026-11-19-we-called-receipts-immutable-they-are-tamper-evident) |
+| 17 Nov 2026 | [A receipt over on-chain fields proves nothing new](#2026-11-17-a-receipt-over-on-chain-fields-proves-nothing-new) |
+| 17 Nov 2026 | [`anchorAuditRecord()` never returned its own hash](#2026-11-17-anchorauditrecord-never-returned-its-own-hash) |
+| 26 Oct 2026 | [Four more fixes merged into x402](#2026-10-26-four-more-fixes-merged-into-x402) |
+| 15 Oct 2026 | [We said MPP was billing in production. It wasn't](#2026-10-15-we-said-mpp-was-billing-in-production-it-wasnt) |
+| 11 Sep 2026 | [A month-long mainnet outage traced to a stale RPC URL](#2026-09-11-relayer-plugin-x402-facilitator47-resolved---a-month-long-mainnet-outage-traced-to-a-stale-rpc-url) |
+| 10 Sep 2026 | [Two mainnet constants that were never valid addresses](#2026-09-10-a-real-fix-mainnet-only-merged-the-same-day-it-was-filed) |
+| 9 Sep 2026 | [A closed bug, and a month-long silence finally broken](#2026-09-09-a-closed-bug-and-a-month-long-silence-finally-broken) |
+| 20 Aug 2026 | [Independent corroboration of the facilitator outage](#2026-08-20-independent-corroboration-on-oz47-and-the-cors-fix-confirmed-closed) |
+| 20 Aug 2026 | [A real fix to someone else's code, and knowing when not to write one](#2026-08-20-a-real-fix-to-someone-elses-code-and-knowing-when-not-to-write-one) |
+| 19 Aug 2026 | [A CORS bug, and an open question to OpenZeppelin](#2026-08-19-a-cors-bug-an-ecosystem-corroboration-and-an-open-question-to-openzeppelin) |
+| 15 Aug 2026 | [Nirium added to Stellar's skills catalog](#2026-08-15-nirium-added-to-stellars-official-developer-skills-catalog) |
+| 15 Aug 2026 | [Three more upstream findings from running x402 and MPP](#2026-08-15-three-more-upstream-findings-from-running-x402-and-mpp-in-production) |
+| 13 Aug 2026 | [A rejected x402 payment settled anyway](#2026-08-13-a-rejected-x402-payment-settled-anyway-upstream-facilitator) |
+
+What each upstream report turned into, in one table: [upstream contributions](upstream-contributions.md).
 
 ## 2026-08-13: A rejected x402 payment settled anyway (upstream facilitator)
 
@@ -17,6 +42,8 @@ https://github.com/x402-foundation/x402/issues/3148
 
 **Update, 17 November 2026: still open.** The endpoint now reports 37 on-chain payments and 39 logged receipts, so even the totals don't agree. One of the 37 is a Trustless Work escrow release, not an x402 payment; we haven't traced the rest of the difference yet. Matching one to one still needs the settlement hash recorded on the paid path.
 
+**Update, 25 December 2026: the mainnet totals agree.** The endpoint reports 44 on-chain payments and 43 receipts, and the extra one is that escrow release. The difference we couldn't trace came from counting refused attempts as payments, fixed on 21 November (see that entry). Matching one to one still needs the settlement hash.
+
 ## 2026-08-15: Three more upstream findings from running x402 and MPP in production
 
 **Production patterns proposed back to the Stellar agentic-payments skill.** Kaan Kaçar had closed an earlier PR of ours against the same skill ([stellar/stellar-dev-skill#14](https://github.com/stellar/stellar-dev-skill/pull/14)) because the files it targeted had been restructured out from under it, and invited a fresh, smaller PR against whichever of those patterns were still missing. Re-verified each one against what's actually running in production rather than copy the old diff, and opened [stellar/stellar-dev-skill#97](https://github.com/stellar/stellar-dev-skill/pull/97) with four: multi-route pricing, recipient resolution that fails open instead of crashing, an optional dual-intent server, and a discovery endpoint. Open, awaiting review.
@@ -28,6 +55,8 @@ https://github.com/x402-foundation/x402/issues/3148
 **Update, 17 August 2026: fixed, by someone else.** [JasonColapietro](https://github.com/JasonColapietro), unaffiliated with this team, opened [PR #3180](https://github.com/x402-foundation/x402/pull/3180) treating a missing/null `accepted` as no match instead of letting it throw, with end-to-end regression coverage for it. Maintainer [phdargen](https://github.com/phdargen) reviewed and approved it - *"Thanks for the patch @JasonColapietro, LGTM 🚀"* - before merging at commit [`ab1a31a`](https://github.com/x402-foundation/x402/commit/ab1a31ab56ef8656908562d5c2b691772c5a85a2), 55/55 tests passing. GitHub closed the issue automatically two seconds later. Closed, fixed upstream.
 
 **OpenZeppelin's `fee-abstraction` module: an expiration check that checks the wrong thing.** Read closely because it's the module backing our facilitator's fee-sponsor mechanism. In `Lazy` approval mode, when an existing token allowance is already large enough, the crate validates that the caller's newly passed `expiration_ledger` parameter is in the future, but that value is never actually applied to the real, on-chain allowance, which keeps whatever expiration a prior `approve()` call set. The crate's own test suite demonstrates the resulting false rejection: a fee collection against a genuinely still-valid allowance panics anyway, purely because of the unrelated parameter. Filed: [OpenZeppelin/stellar-contracts#840](https://github.com/OpenZeppelin/stellar-contracts/issues/840). Open, awaiting response.
+
+**Update, 7 September 2026: closed. We had misread it.** The maintainer explained that `expiration_ledger` limits how long the signed call itself is valid, not the allowance, so refusing an expired one is the expected result.
 
 ## 2026-08-15: Nirium added to Stellar's official developer skills catalog
 
@@ -41,6 +70,8 @@ Nirium is listed in Stellar's official developer skills catalog (skills.stellar.
 
 **Filed a question to OpenZeppelin, not a fix - status: open, no response yet.** Our facilitator sponsor account (`GA5SXMFJ...`) went silent for 205+ hours; a different account (`GD6ZLGJJ...`) appeared active on pubnet 3 days later with a matching activity pattern, but we have no way to confirm ownership from the outside. Filed [OpenZeppelin/relayer-plugin-x402-facilitator#47](https://github.com/OpenZeppelin/relayer-plugin-x402-facilitator/issues/47) as an open question, not a claim: if the new account is theirs, it's a config fix on our side (we're pointed at a retired account); if it's not, the outage is broader than just us. **Open, awaiting OpenZeppelin's response.**
 
+**Update: fixed on 11 September 2026** (see that entry).
+
 ## 2026-08-20: A real fix to someone else's code, and knowing when not to write one
 
 **Confirmed root cause independently before touching either issue - same discipline as the original reports, applied backward.** Before writing a fix for #3148 or #840, re-verified both from scratch against live sources instead of trusting our own prior write-ups. That split them into two different situations.
@@ -48,6 +79,8 @@ Nirium is listed in Stellar's official developer skills catalog (skills.stellar.
 **#3148: there was no code bug left to fix.** Re-read the full thread live. We had already retracted the original finding on 14 August - the repro was broken, not the SDK, and the mechanism to distinguish a rejected payment from an unpaid one already exists (it's just base64-encoded inside `PAYMENT-REQUIRED`). What's actually open is a DX request for a stable reason-code vocabulary, which is a protocol design decision for the x402-foundation maintainers, not something we can code and PR unilaterally. Posted a concrete starting proposal instead of another PR - a five-value enum, with the two design constraints the original reviewer already raised (stable codes, not raw internals; organized around retry semantics, not exhaustiveness) - explicit that a PR only gets written if there's rough agreement on the shape. [Comment](https://github.com/x402-foundation/x402/issues/3148#issuecomment-5358178949). Open, no PR intended yet.
 
 **#840: root cause confirmed twice, independently, before writing the fix.** First ran the crate's own cited test against `main` at the exact commit the issue names (`fbfde38`) - it panics with `Error(Contract, #5006)`, and the diagnostic log shows the real allowance was `100`, genuinely sufficient and non-expired, at the moment of the false rejection. Then wrote two new, isolated tests - not just re-running theirs - to check both directions the issue describes separately: a real allowance valid for 99 more ledgers still gets rejected on an unrelated parameter, and an arbitrary expiration value nowhere near the real allowance's actual expiration gets accepted just as readily. Both held up against real, compiled, run code. Only then wrote the fix: [OpenZeppelin/stellar-contracts#844](https://github.com/OpenZeppelin/stellar-contracts/pull/844), implementing option (a) from the issue's own suggested directions (drop the check - the SAC's own `transfer_from` expiry enforcement already covers the real allowance) over option (b) (real tightening via a conditional `approve()`), with the fork documented explicitly in the PR description in case the maintainers want the other one instead. 22/22 tests passing, `cargo clippy -D warnings` clean, `cargo +nightly fmt --check` clean. Open, awaiting review.
+
+**Update, 7 September 2026: closed without merging.** The behavior was intended, as the update in the 15 August entry says.
 
 Both outcomes came from the same rule: confirm root cause with real, run evidence first, and let what you find decide whether there's a fix to write at all.
 
@@ -60,6 +93,8 @@ Both outcomes came from the same rule: confirm root cause with real, run evidenc
 **The #3148 vocabulary proposal now has five real scenarios behind it, not two.** [Follow-up comment](https://github.com/x402-foundation/x402/issues/3148#issuecomment-5358378643), grounding the enum shape proposed the day before in measurements from another integrator running x402 against multiple pubnet sellers in production - credited without a name, no public link exists for the raw data. Three of the five we'd already confirmed ourselves (`No matching payment requirements`, `invalid_exact_stellar_payload_malformed`, the empty-`{}` facilitator-down case); two are new. The new ones matter more than the old ones: an undecodable payment header lands in the same branch as no payment at all, which is the mechanism behind why our original #3148 repro proved nothing - and, sharper, a JSON payload missing `x402Version` hits an uncaught `throw` in `findMatchingRequirements`, so **whether a caller catches it decides whether the client sees a 402 with a reason or a bare 500** - two different pubnet sellers on the same protocol version producing two different HTTP status codes for identical malformed input. That's not a documentation gap, it's proof the DX ask isn't hypothetical.
 
 **#97 and #103, status update.** [stellar/stellar-dev-skill#97](https://github.com/stellar/stellar-dev-skill/pull/97) (the 15 August entry above) had picked up a real merge conflict against `upstream/main`, which had independently restructured the same file this PR touches. Resolved by rebase, keeping both sides' additions rather than picking one - `gh pr view` now reports `mergeStateStatus: CLEAN`. [#103](https://github.com/stellar/stellar-dev-skill/pull/103), a separate small fix (27 of 28 `ECOSYSTEM_CARDS` entries pointed at a GitHub blob HTML page instead of raw content, so `llms.txt` was shipping a rendered-HTML URL to any agent that fetched it), is also open and mergeable, no dependency on #97. Both flagged to the reviewer in one comment. Awaiting a maintainer review on all three PRs in this entry - nothing left on our side.
+
+**Update: #103 was merged on 28 August 2026 and #97 on 5 September 2026.**
 
 ## 2026-09-09: A closed bug, and a month-long silence finally broken
 
@@ -138,3 +173,21 @@ Two earlier ones never made it into this log: [x402#3228](https://github.com/x40
 - Our Restricted Jurisdictions policy (v1.4), the Terms and the disclaimers stated legal conclusions that no lawyer has reviewed, such as "lawful in most of the world".
 
 **What we changed.** /stats, /verify, the example README ([#538](https://github.com/nirium-protocol/nirium/pull/538)) and the policy (v1.5) were corrected and checked live the same day; v1.5 is anchored on mainnet as our own notice. The /docs, Terms, disclaimers and API fixes went live on 27 Nov 2026 (policy now v1.6). The example reviews now compare every hash in a README with its receipt.
+
+## 2026-11-29: An upgrade broke our MPP client
+
+**What broke.** `nirium` 0.20.0 (23 Nov) moved to `@stellar/stellar-sdk` 17. `@stellar/mpp` 0.7.1, the latest on npm, still targets an older one, so `mppFetch()` fails with `prepared.toEnvelope(...).v1 is not a function`. x402, receipts and Reporting are not affected.
+
+**Where it stands.** Upstream already moved its main branch to 17 but hasn't published it. Until then, use `nirium@0.19.8` with `@stellar/stellar-sdk@16` for MPP: that version paid our testnet endpoint on 23 Nov ([tx](https://stellar.expert/explorer/testnet/tx/4495861d68c78baae41f969ead2b0d8b79cfdf34055f7f908cb8beecdfcebecb)). The [SDK README](../packages/sdk/README.md#mpp-charge-experimental) says so.
+
+## 2026-12-07: An outside review found receipts that could be read two ways
+
+**What broke.** Aldo Hernández (AION / KINEGuard) published a [scoped adversarial review](https://github.com/VerifywithAION/aion-proof-lab/blob/main/docs/evidence/external/nirium/INDEPENDENT_ADVERSARIAL_REVIEW_20261207.md) of our post-quantum verification. A decision receipt on the other chains could carry a `pq` or `slh` field that its format doesn't support, and our verifiers didn't say what they had done with it.
+
+**Fix.** Those receipts are now refused, in [Avalanche #52](https://github.com/nirium-protocol/nirium-avalanche/pull/52), [Base #9](https://github.com/nirium-protocol/nirium-base/pull/9), [Arbitrum #9](https://github.com/nirium-protocol/nirium-arbitrum/pull/9) and [Solana #38](https://github.com/nirium-protocol/nirium-solana/pull/38). In his words the review is not a formal audit or a certification. He also signed a letter of intent with us, and he did not rerun his tests after the fixes.
+
+## 2026-12-21: Our contract rebuilds byte for byte, and still can't carry the "verified" mark
+
+**What we found.** We rebuilt [`pq-receipt-check`](../contracts/pq-receipt-check) from a fresh clone and got the same wasm that runs on mainnet, byte for byte. Then we tried the Stellar Registry's attested build ([#646](https://github.com/nirium-protocol/nirium/pull/646)), which is what gives a contract the "verified" mark on Stellar Expert. It adds three labels to the wasm, so the hash is different: `72abb6f9…0062` against the deployed `a16a6225…4e51`. The code is the same.
+
+**Where it stands.** A contract already on chain can't get those labels, so this one shows no mark. Anyone can check it by [rebuilding it](../contracts/pq-receipt-check#rebuild-the-deployed-wasm). Getting the mark would mean deploying a new contract, and we haven't.

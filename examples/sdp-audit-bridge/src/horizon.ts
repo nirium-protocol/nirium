@@ -93,7 +93,7 @@ function paymentDestination(values: JsonObject, valueName: string): string {
   };
   const encodeDestination = (id: string): string => {
     try {
-      return encodeMuxedAccountToAddress(encodeMuxedAccount(to, id), true);
+      return encodeMuxedAccountToAddress(encodeMuxedAccount(to, id));
     } catch {
       throw new Error(`${valueName} has an invalid muxed destination`);
     }

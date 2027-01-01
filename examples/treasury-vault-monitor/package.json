@@ -11,11 +11,14 @@
   },
   "dependencies": {
     "dotenv": "^17.2.3",
-    "nirium": "^0.19.3"
+    "nirium": "^0.25.1"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "tsx": "^4.21.0",
     "typescript": "^5.7.0"
+  },
+  "overrides": {
+    "axios": "^1.21.0"
   }
 }

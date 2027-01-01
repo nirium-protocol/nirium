@@ -85,7 +85,7 @@ const mockPaidFetch: typeof fetch = async (input, init) => {
     return createMockResponse({ paid: true, facilitator: 'mock-signer', signals: [{ token: 'USDC' }] });
 };
 
-// All 16 registered tools with sample valid arguments for testing
+// All 18 registered tools with sample valid arguments for testing
 const TOOL_DEFINITIONS: Record<string, { validArgs: Record<string, unknown>; invalidArgs: Record<string, unknown> }> = {
     get_market_state: {
         validArgs: {},
@@ -118,6 +118,14 @@ const TOOL_DEFINITIONS: Record<string, { validArgs: Record<string, unknown>; inv
     get_reporting_summary: {
         validArgs: { from: '2026-01-01', to: '2026-02-01', network: 'testnet' },
         invalidArgs: { network: 'unsupported-network-xyz' }, // invalid enum
+    },
+    check_x402_price: {
+        validArgs: { url: 'https://seller.example/free' },
+        invalidArgs: { url: 12345 },
+    },
+    pay_x402_url: {
+        validArgs: { url: 'https://seller.example/free' },
+        invalidArgs: { url: 12345 },
     },
     get_mpp_market: {
         validArgs: {},
@@ -158,7 +166,7 @@ test('Nirium MCP Server: verifies tool registry completeness', () => {
     const tools = (server as any)._registeredTools;
 
     const registeredNames = Object.keys(tools);
-    assert.equal(registeredNames.length, 16, `Expected exactly 16 tools, found ${registeredNames.length}`);
+    assert.equal(registeredNames.length, 18, `Expected exactly 18 tools, found ${registeredNames.length}`);
 
     const expectedNames = Object.keys(TOOL_DEFINITIONS);
     for (const name of expectedNames) {
@@ -194,6 +202,9 @@ test('Nirium MCP Server: checks input schema validation for every tool', () => {
 test('Nirium MCP Server: calls every tool handler with valid input and verifies result shape', async () => {
     const server = createNiriumMcpServer({
         treasury: true,
+        resolveHost: async () => ['93.184.216.34'],
+        pay: { maxPerPayment: '0.05', maxPerDay: '1' },
+        paySigner: { createPaymentPayload: async () => { throw new Error('nothing to sign here'); } },
         fetchFn: mockAgentApiFetch,
         paidFetch: mockPaidFetch,
         mppFetch: mockPaidFetch,
@@ -333,7 +344,7 @@ test('Nirium MCP Server: paid tools refuse when STELLAR_SECRET_KEY is invalid (s
     await client.close();
 });
 
-test('Nirium MCP Server: end-to-end client lists all 16 tools over InMemoryTransport', async () => {
+test('Nirium MCP Server: end-to-end client lists all 18 tools over InMemoryTransport', async () => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const server = createNiriumMcpServer({ treasury: true, fetchFn: mockAgentApiFetch });
     const client = new Client({ name: 'test-client', version: '1.0.0' });
@@ -341,15 +352,15 @@ test('Nirium MCP Server: end-to-end client lists all 16 tools over InMemoryTrans
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
 
     const result = await client.listTools();
-    assert.equal(result.tools.length, 16, `Expected 16 tools listed, got ${result.tools.length}`);
+    assert.equal(result.tools.length, 18, `Expected 18 tools listed, got ${result.tools.length}`);
 
     // Verify wallet info tool response format
     const walletInfoRes = await client.callTool({ name: 'get_wallet_info', arguments: {} });
     assert.equal(walletInfoRes.isError, undefined);
     const walletData = JSON.parse(walletInfoRes.content[0].text as string);
-    assert.equal(walletData.freeTools.length, 9);
+    assert.equal(walletData.freeTools.length, 10);
     assert.equal(walletData.authenticatedTools.length, 4);
-    assert.equal(walletData.paidToolsX402.length, 1);
+    assert.equal(walletData.paidToolsX402.length, 2);
     assert.equal(walletData.paidToolsMpp.length, 1);
 
     await client.close();
@@ -357,7 +368,7 @@ test('Nirium MCP Server: end-to-end client lists all 16 tools over InMemoryTrans
 
 const TREASURY_TOOLS = Object.keys(TOOL_DEFINITIONS).filter((n) => n.includes('treasury'));
 
-test('Nirium MCP Server: treasury tools are off by default (9 tools)', async () => {
+test('Nirium MCP Server: treasury tools are off by default (11 tools)', async () => {
     assert.equal(TREASURY_TOOLS.length, 7);
     const prev = process.env.NIRIUM_MCP_TREASURY;
     delete process.env.NIRIUM_MCP_TREASURY;
@@ -368,11 +379,11 @@ test('Nirium MCP Server: treasury tools are off by default (9 tools)', async () 
         await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
 
         const names = (await client.listTools()).tools.map((t) => t.name);
-        assert.equal(names.length, 9, `Expected 9 tools without treasury, got ${names.length}`);
+        assert.equal(names.length, 11, `Expected 11 tools without treasury, got ${names.length}`);
         for (const t of TREASURY_TOOLS) assert.ok(!names.includes(t), `${t} must not load by default`);
 
         const wallet = JSON.parse((await client.callTool({ name: 'get_wallet_info', arguments: {} })).content[0].text as string);
-        assert.equal(wallet.freeTools.length, 5);
+        assert.equal(wallet.freeTools.length, 6);
         assert.equal(wallet.authenticatedTools.length, 1);
         assert.match(wallet.treasuryTools, /^off/);
         await client.close();
@@ -386,13 +397,13 @@ test('Nirium MCP Server: NIRIUM_MCP_TREASURY=1 turns treasury tools on, on testn
     process.env.NIRIUM_MCP_TREASURY = '1';
     try {
         const testnet = Object.keys((createNiriumMcpServer({ fetchFn: mockAgentApiFetch }) as any)._registeredTools);
-        assert.equal(testnet.length, 16);
+        assert.equal(testnet.length, 18);
 
         const mainnet = Object.keys((createNiriumMcpServer({ fetchFn: mockAgentApiFetch, isMainnet: true }) as any)._registeredTools);
-        assert.equal(mainnet.length, 9, 'treasury tools must never load on mainnet');
+        assert.equal(mainnet.length, 11, 'treasury tools must never load on mainnet');
 
         const optionWins = Object.keys((createNiriumMcpServer({ fetchFn: mockAgentApiFetch, isMainnet: true, treasury: true }) as any)._registeredTools);
-        assert.equal(optionWins.length, 9, 'treasury: true must not override mainnet');
+        assert.equal(optionWins.length, 11, 'treasury: true must not override mainnet');
     } finally {
         if (prev === undefined) delete process.env.NIRIUM_MCP_TREASURY; else process.env.NIRIUM_MCP_TREASURY = prev;
     }

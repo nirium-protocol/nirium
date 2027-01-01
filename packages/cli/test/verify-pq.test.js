@@ -63,6 +63,7 @@ test.before(async () => {
                 .end(JSON.stringify({ _embedded: { records }, _links: { next: { href: `${horizon}${req.url}` } } }));
             return;
         }
+        if (horizonMode === 'no-list') { res.writeHead(200, { 'content-type': 'application/json' }).end('{}'); return; }
         const records = {
             before: [registration('2026-12-04T18:06:22Z')],
             after: [registration('2026-12-05T00:00:00Z')],
@@ -202,4 +203,20 @@ test('--require-pq: passes only with a pq key registered before the anchor', asy
     assert.match(r.out, /No post-quantum signature/);
     horizonMode = 'down';
     assert.equal((await run('testnet-QmPW2nfY', '--require-pq')).code, 1);
+});
+
+test('an answer without the list of operations is NOT CHECKED, never "not registered"', async () => {
+    horizonMode = 'no-list';
+    const r = await run('testnet-QmPW2nfY');
+    assert.match(r.out, /ℹ PQ KEY: +NOT CHECKED \(Horizon answered without a list of operations\)/);
+    assert.equal((await run('testnet-QmPW2nfY', '--require-pq')).code, 1);
+});
+
+test('a network name that is not one of ours has no Horizon, whatever the word is', async () => {
+    const bytes = Buffer.from(JSON.stringify({ ...REAL, network: 'constructor' }));
+    cidOf.set('network-constructor', cidV0(bytes));
+    byCid.set(cidV0(bytes), bytes);
+    const r = await run('network-constructor', '--horizon', '');
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.out, /ℹ PQ KEY: +NOT CHECKED \(No Horizon for network "constructor"/);
 });

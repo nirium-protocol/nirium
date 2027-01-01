@@ -1,0 +1,32 @@
+{
+  "name": "nirium-build-invoice-receipts-example",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "new-key": "node --import tsx src/cli.ts new-key",
+    "demo": "node --import tsx src/cli.ts demo",
+    "issue": "node --import tsx src/cli.ts issue",
+    "check": "node --import tsx src/cli.ts check",
+    "tamper": "node --import tsx src/cli.ts tamper",
+    "test": "node --import tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0",
+    "nirium": "^0.25.1",
+    "nirium-cli": "^4.3.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "license": "Apache-2.0",
+  "overrides": {
+    "axios": "^1.21.0"
+  }
+}

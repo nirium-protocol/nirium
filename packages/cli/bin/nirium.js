@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 
 // ═══════════════════════════════════════════════════════════════
-// Nirium — Autonomous Agent CLI (v2.0.1)
+// nirium-cli — receipts and x402 payments from the terminal
 // ═══════════════════════════════════════════════════════════════
 //
 // Everything below is one flat file on purpose, not a build artifact:
-// "files" in package.json ships only bin/ + README.md, so any command
+// "files" in package.json ships bin/ and text files only, so any command
 // implemented in a separate compiled module never reaches npm unless
 // dist/ is added to that list too. Inlining avoids depending on a build
 // step existing at publish time at all.
@@ -40,19 +40,19 @@ const program = new Command();
 
 program
     .name('nirium')
-    .description('Nirium protocol development tool')
+    .description('Anchor and verify receipts, pay or serve an x402 API on Stellar, check an agent and export reports')
     .version(readCliVersion());
 
 // --- COMMAND: create bot ---
 program
     .command('create')
-    .argument('<type>', 'What to create: x402 (a server that charges) or bot (a signal listener)')
+    .argument('<type>', 'What to create: x402 (a server that charges) or bot (a listener for a server that speaks /ws/signals; the hosted feed closed on 1 Dec 2026)')
     .option('-n, --name <name>', 'Name of the project', 'nirium-bot-v1')
     .option('-t, --template <template>', 'Language template (ts, py) — bot only', 'ts')
     .description('Scaffold a new Nirium project')
     .action(async (type, options) => {
         if (type !== 'bot' && type !== 'x402') {
-            console.error('❌ Error: type must be "x402" (charge for your API) or "bot" (listen to signals).');
+            console.error('❌ Error: type must be "x402" (charge for your API) or "bot" (listen to a /ws/signals server).');
             process.exit(1);
         }
 
@@ -78,6 +78,9 @@ program
         }
 
         console.log(`\n✅ Project initialized in ./${options.name}`);
+        if (type === 'bot') {
+            console.log('\n⚠️  Nirium\'s hosted signal feed closed on 1 Dec 2026. Set NIRIUM_API_URL in .env to a server that speaks /ws/signals.');
+        }
         console.log(`\n🚀 Get started:`);
         console.log(`   cd ${options.name}`);
         if (options.template === 'ts') {
@@ -180,7 +183,7 @@ program
     .option('--json', 'Output result as JSON')
     .option('--hash <hex>', 'Expected sha-256 of the evidence (hex, optional sha-256: prefix), for hash-only anchors')
     .option('--evidence <file>', 'Original evidence file; its sha-256 is compared with the anchored hash')
-    .option('--allow-unsigned', 'Accept a document with no agent signature on its hash alone (integrity only: it does not say who declared it)')
+    .option('--allow-unsigned', 'Accept a document with no agent signature on its hash alone (integrity only: it does not say which key declared it)')
     .option('--require-signature', 'Default since 4.0.0 (kept so existing scripts keep working): fail unless the document carries a valid agent signature')
     .option('--require-pq', 'Fail unless the document carries a valid post-quantum signature (pq, ML-DSA-65) whose key is the first one the signer registered on their own account, before the anchor')
     .option('--seller-receipt <file>', "The seller's signed x402 receipt (JSON), to check it against the digest in the record")
@@ -194,11 +197,11 @@ program
             if (options.hash) expectedHash = normalizeHashInput(options.hash);
             if (options.evidence) expectedHash = crypto.createHash('sha256').update(fs.readFileSync(options.evidence)).digest('hex');
             if (options.sellerReceipt) {
-                try { sellerReceipt = JSON.parse(fs.readFileSync(options.sellerReceipt, 'utf8')); } catch (err) { throw new Error(`--seller-receipt: ${err.message}`); }
+                try { sellerReceipt = parseStrictJson(fs.readFileSync(options.sellerReceipt, 'utf8')); } catch (err) { throw new Error(`--seller-receipt: ${err.message}`); }
             }
             if (options.responseBody) responseBody = new Uint8Array(fs.readFileSync(options.responseBody));
         } catch (err) {
-            console.error(`❌ ${err.message}`);
+            console.error(`❌ ${printable(err.message)}`);
             process.exit(1);
         }
 
@@ -220,7 +223,8 @@ program
         }
         const result = await fetchAndVerifyCid(cid, gateways, globalThis.fetch, { expectedHash, requireSignature: !options.allowUnsigned, retries, timeoutMs, requirePq: !!options.requirePq, horizonUrl: options.horizon, sellerReceipt, responseBody });
         if (options.json) {
-            console.log(JSON.stringify(result, null, 2));
+            // Same JSON value: only how the invisible characters inside its strings are written changes.
+            console.log(JSON.stringify(result, null, 2).split('\n').map((l) => printable(l)).join('\n'));
         } else {
             console.log(formatVerifyOutput(result));
         }
@@ -368,9 +372,10 @@ const reportCommand = program
 reportCommand
     .command('summary')
     .description('Aggregate payroll, payments, and anchors for a period')
-    .option('--from <date>', 'ISO date, start of period (default: a 30-day window)')
+    .option('--from <date>', 'ISO date, start of period (default: set by the node, currently 2026-01-01)')
     .option('--to <date>', 'ISO date, end of period')
     .option('--network <network>', 'testnet or mainnet (default: all)')
+    .option('--check', 'Download the exports for the same period and fail unless they add up to the summary')
     .option('-u, --url <url>', 'Agent URL', 'https://nirium-agent.fly.dev')
     .option('--json', 'Output as JSON')
     .action(async (options) => {
@@ -381,7 +386,7 @@ reportCommand
     .command('export')
     .argument('<type>', 'anchors, payments, or payroll')
     .description('Export rows for a period - "export anchors" prints when and on which network each anchor was made (no CIDs: a CID belongs to whoever anchored it)')
-    .option('--from <date>', 'ISO date, start of period (default: a 30-day window)')
+    .option('--from <date>', 'ISO date, start of period (default: set by the node, currently 2026-01-01)')
     .option('--to <date>', 'ISO date, end of period')
     .option('--limit <n>', 'Max rows (server caps at 1000)')
     .option('--network <network>', 'testnet or mainnet (default: all)')
@@ -392,9 +397,8 @@ reportCommand
         await executeReportExportCommand(type, options);
     });
 
-// Un servidor que COBRA, no uno que escucha. Es el camino corto de
-// "instalé algo" a "me pagaron": levantas esto, le pegas con un cliente
-// x402 y el pago se liquida on-chain antes de que salga la respuesta.
+// A server that charges: start it, call it with any x402 client, and the USDC
+// settles on Stellar before the response leaves.
 function scaffoldX402(dir, name) {
     const pkgJson = {
         name,
@@ -403,7 +407,7 @@ function scaffoldX402(dir, name) {
         type: 'module',
         scripts: { dev: 'tsx watch src/server.ts', build: 'tsc' },
         dependencies: {
-            nirium: '^0.19.0',
+            nirium: '^0.25.1',
             express: '^5.1.0',
             '@x402/express': '^2.17.0',
             '@x402/core': '^2.17.0',
@@ -423,32 +427,48 @@ import { x402Serve } from 'nirium';
 import 'dotenv/config';
 
 const app = express();
+const port = Number(process.env.PORT || 3000);
 
-// Todo lo que va debajo de /premium cobra antes de responder.
-// El pago se liquida on-chain: si no pagaron, tu handler nunca corre.
+// Behind a proxy that ends TLS (Fly, Railway, Render, nginx), this makes the 402 say https.
+app.set('trust proxy', 1);
+
+// Only needed if a browser will pay: without these headers it cannot read the 402 or send the payment.
+app.use((req, res, next) => {
+  res.set({
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Headers': 'Content-Type, PAYMENT-SIGNATURE',
+    'Access-Control-Expose-Headers': 'PAYMENT-REQUIRED, PAYMENT-RESPONSE',
+  });
+  if (req.method === 'OPTIONS') return void res.sendStatus(204);
+  next();
+});
+
+// Everything listed in \`routes\` charges before it answers. No payment, and your handler never runs.
 app.use('/premium', x402Serve({
-  payTo: process.env.STELLAR_PAY_TO!,            // tu cuenta G...
+  payTo: process.env.STELLAR_PAY_TO!,            // your G... account
   facilitatorApiKey: process.env.X402_FACILITATOR_API_KEY!,
   network: (process.env.STELLAR_NETWORK === 'mainnet' ? 'stellar:pubnet' : 'stellar:testnet'),
   routes: {
-    'GET /signals': '$0.02',
+    'GET /report': { price: '$0.02', description: 'Example report' },
   },
 }));
 
-app.get('/premium/signals', (_req, res) => {
-  res.json({ signals: [{ pair: 'USDC/CETES', edge: '0.42%' }] });
+// Replace this with what you sell.
+app.get('/premium/report', (_req, res) => {
+  res.json({ title: 'Example report', rows: [{ item: 'A', count: 3 }, { item: 'B', count: 5 }] });
 });
 
-app.listen(3000, () => console.log('💸 cobrando en http://localhost:3000/premium/signals'));
+app.listen(port, () => console.log(\`Charging at http://localhost:\${port}/premium/report\`));
 `.trimStart());
 
     fs.writeFileSync(path.join(dir, '.env'),
         'STELLAR_PAY_TO=\n'
-        + '# Llave GRATIS y POR RED — una de mainnet da 401 contra testnet:\n'
+        + '# Free, and one per network. A mainnet key returns 401 on testnet:\n'
         + '#   testnet  https://channels.openzeppelin.com/testnet/gen\n'
         + '#   mainnet  https://channels.openzeppelin.com/gen\n'
         + 'X402_FACILITATOR_API_KEY=\n'
         + 'STELLAR_NETWORK=testnet\n');
+    fs.writeFileSync(path.join(dir, '.gitignore'), 'node_modules\ndist\n.env\n');
 
     fs.writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({
         compilerOptions: {
@@ -469,7 +489,7 @@ function scaffoldTS(dir, name) {
             "build": "tsc"
         },
         dependencies: {
-            "nirium": "^0.19.0",
+            "nirium": "^0.25.1",
             "tsx": "^4.19.0",
             "typescript": "^5.7.0",
             "dotenv": "^16.4.5"
@@ -487,7 +507,7 @@ import { Agent } from 'nirium';
 import 'dotenv/config';
 
 const agent = new Agent({
-  baseUrl: process.env.NIRIUM_API_URL || 'https://nirium-agent.fly.dev',
+  baseUrl: process.env.NIRIUM_API_URL || 'http://localhost:3002',
   apiKey: process.env.NIRIUM_API_KEY
 });
 
@@ -496,10 +516,10 @@ agent.subscribe((signal) => {
   // Logic to execute on signals...
 });
 
-console.log('✅ Listening for Nirium signals...');
+console.log('✅ Listening for signals...');
 `;
     fs.writeFileSync(path.join(dir, 'src', 'index.ts'), indexSrc);
-    fs.writeFileSync(path.join(dir, '.env'), 'NIRIUM_API_URL=https://nirium-agent.fly.dev\nNIRIUM_API_KEY=');
+    fs.writeFileSync(path.join(dir, '.env'), '# A server that speaks /ws/signals. Nirium\'s hosted feed closed on 1 Dec 2026.\nNIRIUM_API_URL=http://localhost:3002\nNIRIUM_API_KEY=');
     fs.writeFileSync(path.join(dir, 'tsconfig.json'), JSON.stringify({
         compilerOptions: {
             target: "es2022",
@@ -525,7 +545,7 @@ load_dotenv()
 
 async def main():
     agent = Agent(
-        api_url=os.getenv("NIRIUM_API_URL", "https://nirium-agent.fly.dev"),
+        api_url=os.getenv("NIRIUM_API_URL", "http://localhost:3002"),
         api_key=os.getenv("NIRIUM_API_KEY")
     )
 
@@ -535,7 +555,7 @@ async def main():
 
     @agent.on("connected")
     async def on_connect(data):
-        print("✅ Connected to Nirium Neural Loop")
+        print("✅ Connected")
 
     await agent.subscribe()
 
@@ -543,7 +563,7 @@ if __name__ == "__main__":
     asyncio.run(main())
 `;
     fs.writeFileSync(path.join(dir, 'main.py'), mainSrc);
-    fs.writeFileSync(path.join(dir, '.env'), 'NIRIUM_API_URL=https://nirium-agent.fly.dev\nNIRIUM_API_KEY=');
+    fs.writeFileSync(path.join(dir, '.env'), '# A server that speaks /ws/signals. Nirium\'s hosted feed closed on 1 Dec 2026.\nNIRIUM_API_URL=http://localhost:3002\nNIRIUM_API_KEY=');
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -1005,7 +1025,7 @@ async function executeServeCommand(options) {
             price,
             paidTo: payTo,
             timestamp: new Date().toISOString(),
-            sampleData: { signal: 'CETES_REBALANCE_OPPORTUNITY', yieldApy: '5.55%', network },
+            sampleData: { report: 'Example report', rows: [{ item: 'A', count: 3 }, { item: 'B', count: 5 }], network },
         });
     });
 
@@ -1661,12 +1681,43 @@ function formatDoctorOutput(report) {
     }
     lines.push(`--------------------------------------------------`);
     lines.push(report.ok ? `✅ All checks passed!` : `❌ Diagnostic failed. See fix suggestions above.`);
-    return lines.join('\n');
+    return lines.map((l) => printable(l)).join('\n'); // with --seller, some of this text comes from the seller
 }
 
 // ═══════════════════════════════════════════════════════════════
 // verify — independently check an audit CID's hash + agent signature
 // ═══════════════════════════════════════════════════════════════
+
+// Anyone can write a receipt, or answer as a seller, so what they say is printed through here: control characters, line breaks and
+// marks that are invisible or change the direction of the text are shown as \uXXXX. That way a value stays
+// on its own line and cannot be mistaken for a line of this program.
+const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+function printable(value, max = Infinity) {
+    const text = String(show(value)).replace(NOT_PRINTABLE, (c) => c.split('').map((u) => `\\u${u.charCodeAt(0).toString(16).padStart(4, '0')}`).join(''));
+    return text.length > max ? `${text.slice(0, max)}... (cut)` : text;
+}
+
+// JSON.parse keeps the last of two equal keys and turns a number it cannot hold into Infinity (hashed as
+// null), so a file can show a reader something other than what was signed. I-JSON (RFC 7493) forbids both.
+function parseStrictJson(text) {
+    const value = JSON.parse(text);
+    const open = []; // one Set of keys per open object, null per open array
+    let expectKey = false;
+    for (const [t] of text.matchAll(/"[^"\\]*(?:\\.[^"\\]*)*"?|-?\d[\d.eE+-]*|[{}[\],:]/g)) {
+        if (t === '{') { open.push(new Set()); expectKey = true; }
+        else if (t === '[') { open.push(null); expectKey = false; }
+        else if (t === '}' || t === ']') { open.pop(); expectKey = false; }
+        else if (t === ',') expectKey = !!open.at(-1);
+        else if (t === ':') expectKey = false;
+        else if (t[0] === '"') {
+            if (!expectKey) continue;
+            const key = JSON.parse(t);
+            if (open.at(-1).has(key)) throw new Error(`the key ${JSON.stringify(key)} appears twice in the same object`);
+            open.at(-1).add(key);
+        } else if (!Number.isFinite(Number(t))) throw new Error(`the number ${t.slice(0, 40)} is too big to be read`);
+    }
+    return value;
+}
 
 function decodeStellarPublicKey(gAddress) {
     if (!/^G[A-Z2-7]{55}$/.test(gAddress)) {
@@ -1747,8 +1798,9 @@ const PQ_REGISTRATION_KEY = 'nirium-pq-v1';
 const HORIZON_BY_NETWORK = { 'stellar:pubnet': 'https://horizon.stellar.org', 'stellar:testnet': 'https://horizon-testnet.stellar.org' };
 async function checkPqRegistration(doc, fetchFn, { horizonUrl, timeoutMs = 8000, maxPages = 25 } = {}) {
     const account = doc.agent && doc.agent.key;
-    const base = (horizonUrl || HORIZON_BY_NETWORK[doc.network] || '').replace(/\/+$/, '');
-    if (!base) return { status: 'unknown', error: `No Horizon for network "${doc.network}" - pass --horizon <url>` };
+    const known = isStr(doc.network) && Object.hasOwn(HORIZON_BY_NETWORK, doc.network) ? HORIZON_BY_NETWORK[doc.network] : '';
+    const base = (horizonUrl || known).replace(/\/+$/, '');
+    if (!base) return { status: 'unknown', error: `No Horizon for network "${show(doc.network)}" - pass --horizon <url>` };
     const want = crypto.createHash('sha256').update(Buffer.from(doc.pq.key, 'base64')).digest('base64');
     let url = `${base}/accounts/${account}/operations?order=asc&limit=200`;
     try {
@@ -1757,7 +1809,9 @@ async function checkPqRegistration(doc, fetchFn, { horizonUrl, timeoutMs = 8000,
             if (res.status === 404) return { status: 'not-found', horizon: base };
             if (!res.ok) return { status: 'unknown', horizon: base, error: `Horizon answered ${res.status}` };
             const body = await res.json();
-            const records = (body && body._embedded && body._embedded.records) || [];
+            const records = body?._embedded?.records;
+            // Without the list nothing was read, which is not the same as "not registered".
+            if (!Array.isArray(records)) return { status: 'unknown', horizon: base, error: 'Horizon answered without a list of operations' };
             const first = records.find((op) => op.type === 'manage_data' && op.name === PQ_REGISTRATION_KEY
                 && typeof op.value === 'string' && op.value !== ''
                 && op.transaction_successful !== false && op.source_account === account);
@@ -1785,7 +1839,10 @@ const LONE_SURROGATE = /\p{Cs}/u;
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
 const HOST = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
 const isStr = (v) => typeof v === 'string' && v.length > 0;
+const isHex64 = (v) => isStr(v) && HEX64.test(v);
 const isPlain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+// Any JSON value as text: `${v}` throws on an object like {"toString": 1}.
+const show = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
 const onlyKeys = (o, allowed) => Object.keys(o).every((k) => allowed.includes(k));
 const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex');
 function canonicalJson(value) {
@@ -1847,7 +1904,7 @@ function x402DecisionCodeProblem(outcome, code, evidence) {
     if (!outcomes)
         return `unknown decision.code ${JSON.stringify(code)}`;
     if (!outcomes.includes(outcome))
-        return `decision.code ${code} does not go with outcome ${outcome}`;
+        return `decision.code ${code} does not go with outcome ${show(outcome)}`;
     if (code !== 'PAYTO_MISMATCH')
         return evidence === undefined ? null : `decision.evidence only goes with PAYTO_MISMATCH, not ${code}`;
     if (!isPlain(evidence))
@@ -1856,9 +1913,9 @@ function x402DecisionCodeProblem(outcome, code, evidence) {
         return 'decision.evidence has unknown fields';
     if (evidence.check !== 'x402payto1')
         return `decision.evidence.check must be x402payto1, got ${JSON.stringify(evidence.check)}`;
-    if (!ISO_UTC.test(String(evidence.fetchedAt)) || Number.isNaN(Date.parse(evidence.fetchedAt)))
+    if (!isStr(evidence.fetchedAt) || !ISO_UTC.test(evidence.fetchedAt) || Number.isNaN(Date.parse(evidence.fetchedAt)))
         return 'decision.evidence.fetchedAt must be an ISO-8601 UTC time';
-    if (!HOST.test(String(evidence.host)))
+    if (!isStr(evidence.host) || !HOST.test(evidence.host))
         return 'decision.evidence.host must be a lowercase host name';
     if (evidence.source !== 'dns' && evidence.source !== 'site')
         return 'decision.evidence.source must be dns or site';
@@ -1936,17 +1993,17 @@ function checkReceiptExtensions(record, { sellerReceipt, responseBody } = {}) {
     const isDecision = isPlain(intent) && isPlain(decision) && payment === undefined;
     add('record is one payment or one decision', isPayment || isDecision);
     if (isDecision) {
-        add('intent.attempt == attempt(intent)', intent.attempt === attempt(intent), `record=${intent.attempt} computed=${attempt(intent)}`);
+        add('intent.attempt == attempt(intent)', intent.attempt === attempt(intent), `record=${show(intent.attempt)} computed=${attempt(intent)}`);
         const problem = x402DecisionCodeProblem(decision.outcome, decision.code, decision.evidence);
         add('decision.code is known and matches the outcome', problem === null, problem ?? '');
     }
     if (isPayment) {
-        add('payment.attempt == attempt(payment)', payment.attempt === attempt(payment), `record=${payment.attempt} computed=${attempt(payment)}`);
-        add('payment.tx is a transaction hash', HEX64.test(String(payment.tx)));
+        add('payment.attempt == attempt(payment)', payment.attempt === attempt(payment), `record=${show(payment.attempt)} computed=${attempt(payment)}`);
+        add('payment.tx is a transaction hash', isHex64(payment.tx));
     }
     if (seller !== undefined) {
         const shape = isPayment && isPlain(seller) && onlyKeys(seller, ['format', 'sha256'])
-            && (seller.format === 'jws' || seller.format === 'eip712') && HEX64.test(String(seller.sha256));
+            && (seller.format === 'jws' || seller.format === 'eip712') && isHex64(seller.sha256);
         add('seller is { format: jws|eip712, sha256: 64 hex }, on a payment', shape);
         if (shape && sellerReceipt === undefined) {
             add('seller receipt digest (NOT checked: the receipt was not provided)', true, 'present, not checked');
@@ -1972,7 +2029,7 @@ function checkReceiptExtensions(record, { sellerReceipt, responseBody } = {}) {
         }
     }
     if (response !== undefined) {
-        const shape = isPayment && isPlain(response) && onlyKeys(response, ['sha256']) && HEX64.test(String(response.sha256));
+        const shape = isPayment && isPlain(response) && onlyKeys(response, ['sha256']) && isHex64(response.sha256);
         add('response is { sha256: 64 hex }, on a payment', shape);
         if (shape && responseBody === undefined)
             add('response body hash (NOT checked: the body was not provided)', true, 'present, not checked');
@@ -1984,7 +2041,7 @@ function checkReceiptExtensions(record, { sellerReceipt, responseBody } = {}) {
 
 // requireSignature defaults to true since 4.0.0 (same as the Action's
 // require-signature, nirium#569): an unsigned receipt only proves its bytes
-// match its hash, not who declared it. --allow-unsigned turns it off.
+// match its hash, not which key declared it. --allow-unsigned turns it off.
 function verifyAuditDocument(doc, cid, { expectedHash, requireSignature = true, sellerReceipt, responseBody } = {}) {
     const fail = (error) => ({ ok: false, verified: false, cid, hashMatch: false, hashStatus: 'mismatch', expectedHash: '', computedHash: '', signatureStatus: 'absent', error });
     if (!doc || typeof doc !== 'object') return fail('Invalid audit document format');
@@ -2055,7 +2112,7 @@ function verifyAuditDocument(doc, cid, { expectedHash, requireSignature = true, 
         ok, verified: ok, cid, mode, hashMatch: hashStatus === 'match', hashStatus, expectedHash: anchoredHash, computedHash, providedHash: expectedHash || '', signatureStatus, signatureScheme, signerKey, statement, declaredStatement, agentId, pqStatus, extensions,
         // Asked to check a file the record does not bind: saying "passed" would mislead.
         ...(!anyFailed && unbound ? { ok: false, verified: false, error: unbound } : {}),
-        ...(signatureMissing && !anyFailed && anyPassed ? { error: 'Not signed: the content matches its hash (integrity only), but no agent signature says who declared it. Pass --allow-unsigned to accept unsigned receipts.' } : {}),
+        ...(signatureMissing && !anyFailed && anyPassed ? { error: 'Not signed: the content matches its hash (integrity only), but no agent signature says which key declared it. Pass --allow-unsigned to accept unsigned receipts.' } : {}),
     };
 }
 
@@ -2112,8 +2169,18 @@ async function fetchAndVerifyCid(cid, gateways = 'https://gateway.pinata.cloud',
                     attempts.push({ gateway: gatewayUrl, attempt, status: 200, cidMismatch: true, error: `served bytes do not match the CID (they hash to ${served})` });
                     break;
                 }
-                const doc = JSON.parse(bytes.toString('utf8'));
-                const result = { ...verifyAuditDocument(doc, cid, opts), cidMatch: true, gateway: gatewayUrl, attempts: [...attempts, { gateway: gatewayUrl, attempt, status: 200 }] };
+                // These are the bytes of the CID: from here on, a problem is in the file, not in the gateway.
+                const source = { cidMatch: true, gateway: gatewayUrl, attempts: [...attempts, { gateway: gatewayUrl, attempt, status: 200 }] };
+                let doc, result;
+                try {
+                    doc = parseStrictJson(bytes.toString('utf8'));
+                    result = { ...verifyAuditDocument(doc, cid, opts), ...source };
+                } catch (err) {
+                    return {
+                        ok: false, verified: false, cid, hashMatch: false, expectedHash: '', computedHash: '', signatureStatus: 'absent',
+                        availability: 'unreadable', error: `The file is not a receipt that can be read: ${err?.message || err}`, ...source,
+                    };
+                }
                 if (result.pqStatus === 'valid') {
                     result.pqRegistration = await checkPqRegistration(doc, fetchFn, { horizonUrl: opts.horizonUrl, timeoutMs });
                 }
@@ -2152,6 +2219,8 @@ async function fetchAndVerifyCid(cid, gateways = 'https://gateway.pinata.cloud',
     };
 }
 
+// Long enough for every line below; a longer one is text from the receipt pushing the rest off the screen.
+const MAX_LINE = 500;
 function formatVerifyOutput(result) {
     const lines = [];
     lines.push(`🔍 Nirium Audit Verifier`);
@@ -2168,6 +2237,8 @@ function formatVerifyOutput(result) {
             ? `ℹ NOT YET AVAILABLE: ${result.error}`
             : result.availability === 'cid_mismatch' || result.availability === 'invalid_cid'
                 ? `❌ CID:              ${result.error}`
+                : result.availability === 'unreadable'
+                    ? `❌ CONTENT:          ${result.error}`
                 : `❌ GATEWAY ERROR:     ${result.error}`);
         if (Array.isArray(result.attempts) && result.attempts.length > 0) {
             lines.push(`--------------------------------------------------`);
@@ -2183,8 +2254,10 @@ function formatVerifyOutput(result) {
                 ? `❌ VERIFICATION FAILED (a gateway served content that is not this CID)`
                 : result.availability === 'invalid_cid'
                     ? `❌ VERIFICATION FAILED (not a CIDv0)`
+                    : result.availability === 'unreadable'
+                        ? `❌ VERIFICATION FAILED (these are the bytes of this CID, but not a readable receipt)`
                     : `❌ VERIFICATION FAILED (could not reach the content, not a hash mismatch)`);
-        return lines.join('\n');
+        return lines.map((l) => printable(l, MAX_LINE)).join('\n');
     }
 
     if (result.cidMatch) lines.push(`✔ CID:         MATCH (recomputed from the bytes served by ${result.gateway})`);
@@ -2208,9 +2281,10 @@ function formatVerifyOutput(result) {
     if (result.signatureStatus === 'valid') {
         lines.push(`✔ SIGNATURE:   VALID${result.signatureScheme === 'sep53' ? ' (SEP-53)' : ''} (Signed by ${result.signerKey})`);
         if (result.statement) lines.push(`   Statement:  ${result.statement}`);
-        if (result.agentId) lines.push(`   Agent ID:   ${result.agentId}`);
+        // The label is outside the signed statement, and the node keeps it to 64 characters.
+        if (result.agentId) lines.push(`   Agent ID:   ${printable(result.agentId, 64)} (a label, not signed)`);
     } else if (result.signatureStatus === 'invalid') {
-        lines.push(`❌ SIGNATURE:   INVALID (Signature check failed for key ${result.signerKey})`);
+        lines.push(`❌ SIGNATURE:   INVALID (Signature check failed for key ${show(result.signerKey)})`);
     } else {
         lines.push(`ℹ SIGNATURE:   ABSENT (No agent attestation embedded)`);
     }
@@ -2242,13 +2316,15 @@ function formatVerifyOutput(result) {
     if (result.error) {
         lines.push(`❌ ERROR:       ${result.error}`);
     } else if (result.ok) {
-        lines.push(`✅ VERIFICATION PASSED`);
+        const only = result.signatureStatus !== 'valid' ? ' (integrity only: no signature says which key declared it)'
+            : result.hashStatus === 'unchecked' ? ' (a signed hash: nothing else in the file was checked)' : '';
+        lines.push(`✅ VERIFICATION PASSED${only}`);
     } else if (result.hashStatus === 'unchecked' && result.signatureStatus === 'absent') {
         lines.push(`❌ NOTHING VERIFIED (pass --hash, --evidence, or anchor with an agent signature)`);
     } else {
         lines.push(`❌ VERIFICATION FAILED`);
     }
-    return lines.join('\n');
+    return lines.map((l) => printable(l, MAX_LINE)).join('\n');
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -2654,7 +2730,9 @@ async function findFirstPqRegistration(base, account, fetchFn, { timeoutMs = 800
             if (res.status === 404) return { status: 'no-account' };
             if (!res.ok) return { status: 'unknown', error: `Horizon answered ${res.status}` };
             const body = await res.json();
-            const records = (body && body._embedded && body._embedded.records) || [];
+            const records = body?._embedded?.records;
+            // Without the list nothing was read, which is not the same as "not registered".
+            if (!Array.isArray(records)) return { status: 'unknown', error: 'Horizon answered without a list of operations' };
             const first = records.find((op) => op.type === 'manage_data' && op.name === PQ_REGISTRATION_KEY
                 && typeof op.value === 'string' && op.value !== ''
                 && op.transaction_successful !== false && op.source_account === account);
@@ -2807,6 +2885,95 @@ async function fetchReportJson(url, fail) {
     return data;
 }
 
+// The most rows the server puts in one export. It does not say when it left some out.
+const REPORT_EXPORT_CAP = 1000;
+
+// Amounts are added as integers of 7 decimals, like the ledger, not as floats.
+function amountToUnits(amount) {
+    const match = /^(\d+)(?:\.(\d{1,7}))?$/.exec(String(amount));
+    if (!match) throw new Error(`the node sent an amount that cannot be read: ${JSON.stringify(amount)}`);
+    return BigInt(match[1] + (match[2] || '').padEnd(7, '0'));
+}
+
+function unitsToAmount(units) {
+    const digits = String(units).padStart(8, '0');
+    return `${digits.slice(0, -7)}.${digits.slice(-7)}`.replace(/0{1,5}$/, '');
+}
+
+// Row count and total amount per group: { x402: { count, units } }
+function addUpRows(rows, groupKey, amountKey) {
+    const groups = {};
+    for (const row of rows) {
+        const group = (groups[row[groupKey]] ??= { count: 0, units: 0n });
+        group.count += 1;
+        group.units += amountToUnits(row[amountKey]);
+    }
+    return groups;
+}
+
+// Compares a summary with the JSON exports ({ payments, payroll, anchors }) for the same period.
+function compareSummaryWithExports(summary, exports) {
+    const differences = [];
+    const notCompared = [];
+    const compare = (what, inSummary, inExports) => {
+        if (inSummary !== inExports) differences.push({ what, summary: inSummary, exports: inExports });
+    };
+    const compareAmount = (what, inSummary, units) => compare(what, unitsToAmount(amountToUnits(inSummary)), unitsToAmount(units));
+    const comparableRows = (type) => {
+        const { rows } = exports[type];
+        if (rows.length < REPORT_EXPORT_CAP) return rows;
+        notCompared.push({ type, reason: `the export has ${rows.length} rows, the most the server sends, so it may be cut off. Try a shorter --from/--to.` });
+        return null;
+    };
+
+    const payments = comparableRows('payments');
+    if (payments) {
+        const { count, totalUsdc, byGateway } = summary.payments;
+        const groups = addUpRows(payments, 'gateway', 'amount_usdc');
+        compare('payments', count, payments.length);
+        for (const gateway of new Set([...Object.keys(byGateway), ...Object.keys(groups)])) {
+            compare(`payments (${gateway})`, byGateway[gateway]?.count ?? 0, groups[gateway]?.count ?? 0);
+            // A float in the summary, such as 21.390000000000022.
+            compareAmount(`USDC paid (${gateway})`, Number(byGateway[gateway]?.totalUsdc ?? 0).toFixed(7), groups[gateway]?.units ?? 0n);
+        }
+        // The summary rounds this total to cents, so up to half a cent is not a difference.
+        const units = Object.values(groups).reduce((sum, group) => sum + group.units, 0n);
+        const gap = amountToUnits(totalUsdc) - units;
+        if (gap > 50_000n || gap < -50_000n) compareAmount('USDC paid', totalUsdc, units);
+    }
+
+    const payroll = comparableRows('payroll');
+    if (payroll) {
+        const { settledRuns, recipientsPaid, totalsByAsset } = summary.payroll;
+        const groups = addUpRows(payroll, 'asset', 'total_amount');
+        compare('payroll runs', settledRuns, payroll.length);
+        compare('payroll recipients', recipientsPaid, payroll.reduce((sum, row) => sum + row.recipient_count, 0));
+        for (const asset of new Set([...Object.keys(totalsByAsset), ...Object.keys(groups)])) {
+            compareAmount(`payroll ${asset}`, totalsByAsset[asset] ?? 0, groups[asset]?.units ?? 0n);
+        }
+    }
+
+    const anchors = comparableRows('anchors');
+    if (anchors) compare('anchors', summary.anchors.count, anchors.length);
+
+    return { ok: differences.length === 0 && notCompared.length === 0, differences, notCompared };
+}
+
+async function checkReportSummary(summary, options, fail) {
+    // The period the node resolved, so that both sides end at the same instant without --to.
+    const { from, to } = summary.period;
+    const exports = {};
+    await Promise.all([...REPORT_EXPORT_TYPES].map(async (type) => {
+        const qs = buildQueryString({ type, format: 'json', from, to, limit: REPORT_EXPORT_CAP, network: options.network });
+        exports[type] = await fetchReportJson(`${options.url}/api/reporting/export${qs}`, (error) => fail(`export ${type}: ${error}`));
+    }));
+    try {
+        return compareSummaryWithExports(summary, exports);
+    } catch (err) {
+        fail(`--check could not read the node's answer: ${err.message}`);
+    }
+}
+
 async function executeReportSummaryCommand(options) {
     const fail = (error) => {
         if (options.json) {
@@ -2821,8 +2988,11 @@ async function executeReportSummaryCommand(options) {
     const data = await fetchReportJson(`${options.url}/api/reporting/summary${qs}`, fail);
     if (!data) return; // fail() already exited
 
+    const check = options.check ? await checkReportSummary(data, options, fail) : undefined;
+    if (check && !check.ok) process.exitCode = 1;
+
     if (options.json) {
-        console.log(JSON.stringify(data, null, 2));
+        console.log(JSON.stringify({ ...data, check }, null, 2));
         return;
     }
 
@@ -2843,6 +3013,14 @@ async function executeReportSummaryCommand(options) {
     if (Array.isArray(data.warnings) && data.warnings.length > 0) {
         console.log('   ⚠ Warnings:');
         for (const w of data.warnings) console.log(`      - ${w}`);
+    }
+    if (check) {
+        const verdict = check.ok ? '✅ the exports add up to this summary'
+            : check.differences.length > 0 ? '❌ the exports do not add up to this summary'
+                : '⚠ not everything could be compared';
+        console.log(`   Check:    ${verdict}`);
+        for (const d of check.differences) console.log(`             ${d.what}: ${d.summary} in the summary, ${d.exports} in the export`);
+        for (const n of check.notCompared) console.log(`             ${n.type}: not compared, ${n.reason}`);
     }
     console.log(`\n   ${data.disclaimer || ''}`);
 }
