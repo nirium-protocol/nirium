@@ -6,6 +6,7 @@ All notable changes to the `nirium-cli` package are documented here.
 
 - The package now ships the full `LICENSE` text and a `NOTICE` file with the credit to keep.
 - New: `nirium report summary --check` downloads the payments, payroll and anchors exports for the same period and network, adds them up and prints any difference with the summary. It exits `0` only if everything was compared and agrees: an export with 1000 rows, the server's maximum, may be cut off and is reported as not compared.
+- `nirium report --help` and the README give the real default period: the node starts at 2026-01-01, not 30 days ago.
 
 ## 4.4.1 - 2026-12-25
 
