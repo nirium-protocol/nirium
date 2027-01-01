@@ -16,7 +16,7 @@
     "demo-one-signature": "node --import tsx src/cli.ts demo-one-signature"
   },
   "dependencies": {
-    "@stellar/stellar-sdk": "^14.5.0"
+    "@stellar/stellar-sdk": "^17.4.0"
   },
   "devDependencies": {
     "@types/node": "^20.19.30",
@@ -26,5 +26,8 @@
   "engines": {
     "node": ">=22.12.0"
   },
-  "license": "Apache-2.0"
+  "license": "Apache-2.0",
+  "overrides": {
+    "axios": "^1.23.0"
+  }
 }

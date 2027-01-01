@@ -27,7 +27,7 @@ function fakeLedger() {
   const submitted: Transaction[] = [];
   const ledger: Ledger = {
     async loadDao() { return daoState; },
-    async submit(tx) { submitted.push(tx); return { hash: tx.hash().toString('hex'), ledger: 1 }; },
+    async submit(tx) { submitted.push(tx); return { hash: Buffer.from(tx.hash()).toString('hex'), ledger: 1 }; },
   };
   return { ledger, submitted };
 }
@@ -124,7 +124,7 @@ test('two different DAO signers: submitted once, with exactly those two signatur
   assert.equal(submitted[0]!.signatures.length, 2);
   assert.equal(r.tally.weight, 2);
   // the submitted transaction is the proposed one, byte for byte apart from signatures
-  assert.equal(submitted[0]!.hash().toString('hex'), p.hash);
+  assert.equal(Buffer.from(submitted[0]!.hash()).toString('hex'), p.hash);
 });
 
 test('the same signer twice, an outsider, or a bad signature do not add weight', async () => {
@@ -134,10 +134,10 @@ test('the same signer twice, an outsider, or a bad signature do not add weight',
   assert.equal(tally(dup, daoState).weight, 1);
   assert.deepEqual(tally(dup, daoState).rejected.map((r) => r.reason), ['duplicate']);
 
-  const outsiderSig = { signer: outsider.publicKey(), signature: outsider.sign(Buffer.from(p.hash, 'hex')).toString('base64') };
+  const outsiderSig = { signer: outsider.publicKey(), signature: Buffer.from(outsider.sign(Buffer.from(p.hash, 'hex'))).toString('base64') };
   assert.equal(tally({ ...a, signatures: [...a.signatures, outsiderSig] }, daoState).weight, 1);
 
-  const forged = { signer: signers[1]!.publicKey(), signature: signers[0]!.sign(Buffer.from(p.hash, 'hex')).toString('base64') };
+  const forged = { signer: signers[1]!.publicKey(), signature: Buffer.from(signers[0]!.sign(Buffer.from(p.hash, 'hex'))).toString('base64') };
   const t = tally({ ...a, signatures: [...a.signatures, forged] }, daoState);
   assert.equal(t.weight, 1);
   assert.deepEqual(t.rejected.map((r) => r.reason), ['signature does not verify']);
@@ -174,5 +174,5 @@ test('proposal XDR round-trips and carries no signatures until signers add them'
   const { p } = await proposed();
   const tx = TransactionBuilder.fromXDR(p.xdr, PASSPHRASE) as Transaction;
   assert.equal(tx.signatures.length, 0);
-  assert.equal(tx.hash().toString('hex'), p.hash);
+  assert.equal(Buffer.from(tx.hash()).toString('hex'), p.hash);
 });
